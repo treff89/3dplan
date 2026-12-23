@@ -208,7 +208,10 @@ body.app main { height: 100%; min-height: 0; overflow: hidden; }
 .fld.inline { font-size: 14px; }
 .busy .panel { opacity: .75; transition: opacity .2s .25s; }
 .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-@media (max-width: 1000px) { .imp-pop { width: min(320px, calc(100% - 20px)); } .slices { align-content: start; } }
+@media (max-width: 1000px) { .imp-pop { width: min(320px, calc(100% - 20px)); top: auto; bottom: 34px; max-height: 46%; } .slices { align-content: start; } }
 @media (max-width: 640px) { .slices { grid-template-columns: minmax(0, 1fr); } .sl:first-child { grid-row: auto; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 #side-pick { margin-top: 14px; }
+.plans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); } .plans select { flex: 1; min-width: 180px; } .plans .chips { display: contents; } .plans > .row { flex: 0 1 auto; } .plans > .row:has(select) { flex: 1 1 100%; } .plans .chip { font-size: 13px; padding: 4px 12px; }
+.plans-t th { vertical-align: bottom; min-width: 78px; } .plans-t th.on, .plans-t td.on { color: var(--accent); } .plans-t th button.row { text-align: right; } .plans-t td .st { display: inline-block; margin-right: 6px; } .plans-t td:first-child { min-width: 120px; }
+.fold.sel { border-color: var(--accent); }

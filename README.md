@@ -22,13 +22,14 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 | **Anatomy** | Glenoid version and inclination (also before wear), RSA angle, wear pattern, subluxation, critical shoulder angle, neck-shaft angle, head size, canal, scapular posture. |
 | **Native humeral version** | Measured when the elbow is in the scan. Otherwise estimated from the shape of the proximal humerus, with its uncertainty. You can type your own value. |
 | **Bone quality** | Density of the glenoid, head, metaphysis and tuberosities, cortical thickness and cysts, with warnings for poor bone. |
-| **Implant** | Automatic choice and position of baseplate, augment, post, screws, glenosphere, stem, tray and liner. Everything can be adjusted with buttons or by dragging handles on the implant, with undo. |
+| **Implant** | Automatic choice and position of baseplate, augment, post, screws, glenosphere, stem, tray and liner. Everything can be adjusted with buttons or by dragging handles on the implant, with undo. Selecting a component shows it face-on, with whatever is in front of it hidden, and opens its sizes and settings in the panel. |
+| **Several implants** | *Plan another implant* adds a plan for the same scan and keeps the others, up to eight. The *Compare* tab puts motion and measurements side by side, all with the same posture, resting arm and native version. |
 | **Alignment** | Live measurements against evidence-based targets: version, tilt, overhang, seating, lateralisation, lengthening, LSA, DSA, stem filling and more, each with its source. |
 | **Motion** | Abduction, adduction, flexion, extension and rotations until bone or implant touches, with the contact points in 3D. |
 | **Resting position** | The arm rests at an adjustable abduction angle (HARA) on a scapula in the patient's posture type. One click normalises both, so that plans and patients can be compared. |
 | **Muscles** | Fat and size of the cuff and deltoid in the scan; length, leverage and capacity of each muscle before and with the plan. |
 | **X-ray and slices** | Radiographs computed from the CT with the implants on them, and CT slices along the implants. |
-| **Files** | PDF summary, plan as JSON (settings only: no images, no name), and 3MF or STL of the final position for 3D printing, as two models: scapula with baseplate and sphere, humerus with stem, tray and liner. |
+| **Files** | PDF summary, all plans for the scan as JSON (settings only: no images, no name), and 3MF or STL of the final position for 3D printing, as two models: scapula with baseplate and sphere, humerus with stem, tray and liner. |
 
 ## Implants
 
@@ -95,6 +96,7 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
+- The automatic stem size is cautious when the canal does not lie exactly on the shaft axis: between the left and right side of the same person it differed by two or more sizes in 5 of 8 test patients. Check the filling on the slices.
 
 ## Development
 

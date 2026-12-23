@@ -40,7 +40,7 @@ export class PlanViewer {
     canvas.addEventListener('pointerup', (e) => this._gizUp(e), { capture: true });
     canvas.addEventListener('pointercancel', (e) => this._gizUp(e, true), { capture: true });
     canvas.addEventListener('pointerdown', (e) => { this._down = [e.clientX, e.clientY]; });
-    canvas.addEventListener('pointerup', (e) => { if (!this._down || e.button !== 0) return; const d = Math.hypot(e.clientX - this._down[0], e.clientY - this._down[1]); this._down = null; if (d < 4 && this.onPick) this.onPick(this.hitImplant(e), e); });
+    canvas.addEventListener('pointerup', (e) => { if (!this._down || e.button !== 0) return; const d = Math.hypot(e.clientX - this._down[0], e.clientY - this._down[1]); this._down = null; if (d < 4 && this.onPick) this.onPick(this.hitImplant(e), this._ray(e).intersectObjects(this._solid(), true).some((h) => h.object.visible)); });
     const loop = () => { requestAnimationFrame(loop); const moved = this.controls.update(); this._stepAnim(); if (moved || this.needsRender) { this.needsRender = false; this.render(); } };
     requestAnimationFrame(loop);
   }
@@ -54,7 +54,10 @@ export class PlanViewer {
     c.target.copy(target); c.addEventListener('change', () => this.requestRender()); c.update(); this.controls = c; this.requestRender();
   }
   resize() { const el = this.canvas.parentElement, w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.requestRender(); }
-  render() { this._gizSync(); this.key.position.copy(this.camera.position); this.key.target.position.copy(this.controls.target); this.renderer.render(this.scene, this.camera); }
+  render() {
+    this._gizSync(); const cam = this.camera, m = cam.matrixWorld, d = this.isolate ? 0.7 * cam.position.distanceTo(this.controls.target) : 0; // seen straight on, flat metal would reflect a light at the camera
+    this.key.position.copy(cam.position).addScaledVector(new THREE.Vector3().setFromMatrixColumn(m, 0), -0.7 * d).addScaledVector(new THREE.Vector3().setFromMatrixColumn(m, 1), d);
+    this.key.target.position.copy(this.controls.target); this.renderer.render(this.scene, this.camera); }
   _w(p) { return v3(p).applyMatrix4(this.root.matrixWorld); }
   _wd(d) { return v3(d).transformDirection(this.root.matrixWorld); }
 
@@ -68,11 +71,25 @@ export class PlanViewer {
   }
   /** Standard views in the scapular frame. */
   view(name, dist = null) {
-    const f = this.case && this.case.summary.frame; if (!f) return; if (this.faceOn !== (name === 'glenoid')) { this.faceOn = name === 'glenoid'; this.applyMode(); } const g = this.case.summary.glenoid, L = v3(f.L), A = v3(f.A), U = v3(f.U);
+    const f = this.case && this.case.summary.frame; if (!f) return; this.isolate = name === 'glenoid' ? 'glenoid' : null; this.back = null; this.applyMode(); const g = this.case.summary.glenoid, L = v3(f.L), A = v3(f.A), U = v3(f.U);
     const dir = { front: A, back: A.clone().negate(), side: L, top: U, medial: L.clone().negate(), glenoid: v3(g.n) }[name] || A, up = name === 'top' ? A.clone() : U;
     const t = v3(g.faceCentre).addScaledVector(L, name === 'side' || name === 'glenoid' ? 0 : 8).addScaledVector(U, -18), s = this.root.scale.x; for (const q of [dir, up, t]) q.x *= s;
     this.viewName = name; this._controlsFor(t, dir, up, dist || (this.camera.aspect < 0.9 ? 620 : 470));
   }
+  /** Look straight at one component and hide what is in front of it: the humerus for the glenoid side, and for the baseplate and
+   *  screws also the sphere; the scapula for the humeral side. unface() brings everything back, with the camera where it was. */
+  face(comp) {
+    const s = this.out && this.out.sites, hum = HUMERAL.includes(comp); if (!s || (!hum && !s.glen)) return;
+    if (!this.back) this.back = this._cam(); this.isolate = comp; this.applyMode();
+    const g = s.glen, h = s.hum, M = this.anim ? this.anim.M : this.arm.matrix, ax = v3(h.axis), k = v3(h.k); let t, dir, up, dist = 210;
+    if (!hum) { t = v3(comp === 'sphere' ? g.centre : g.b); dir = v3(g.n); up = v3(g.u); } else if (comp === 'stem') { dir = v3(h.m).cross(ax); up = ax; t = v3(h.o).addScaledVector(ax, -38); dist = 330; } else { dir = k; up = ax.clone().addScaledVector(k, -ax.dot(k)); t = v3(h.centre); }
+    if (this.camera.aspect < 0.9 && comp !== 'stem') t.addScaledVector(up.normalize(), -15); // on a phone the settings cover the lower part
+    if (hum) { t.applyMatrix4(M); dir.transformDirection(M); up.transformDirection(M); } const W = this.root.matrixWorld;
+    this.viewName = null; this._controlsFor(t.applyMatrix4(W), dir.transformDirection(W), up.transformDirection(W), dist * (this.camera.aspect < 0.9 ? 1.3 : 1));
+  }
+  unface() { const b = this.back; this.back = null; if (this.isolate) { this.isolate = null; this.applyMode(); } if (b) this._restore(b); }
+  _cam() { return { p: this.camera.position.clone(), u: this.camera.up.clone(), t: this.controls.target.clone(), v: this.viewName }; }
+  _restore(c) { this._controlsFor(c.t, c.p.clone().sub(c.t), c.u, c.p.distanceTo(c.t)); this.viewName = c.v; }
   _solid() { return [this.fixed, this.arm].filter((g) => g.visible); }
   _ray(e) { const r = this.canvas.getBoundingClientRect(), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera); return rc; }
 
@@ -83,9 +100,10 @@ export class PlanViewer {
     this.planBones.clear();
     for (const m of out.meshes) {
       if (m.bone) { const mesh = new THREE.Mesh(geometry(m), boneMat(m.part)); mesh.userData = { planBone: m.part }; this.planBones.set(m.part, mesh); (m.part === 'humerus' ? this.arm : this.fixed).add(mesh); continue; }
-      const poly = m.part === 'liner', mat = new THREE.MeshStandardMaterial({ color: PART_COLOR[m.part] || 0xaaaaaa, metalness: poly || m.part === 'head' ? 0.05 : 0.55, roughness: poly ? 0.6 : m.part === 'glenosphere' ? 0.18 : 0.38, side: poly ? THREE.DoubleSide : THREE.FrontSide });
+      const poly = m.part === 'liner', mat = new THREE.MeshStandardMaterial({ color: PART_COLOR[m.part] || 0xaaaaaa, metalness: poly || m.part === 'head' ? 0.05 : 0.55, roughness: poly ? 0.6 : m.part === 'glenosphere' ? 0.18 : 0.38, side: poly ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: m.part === 'tray' || m.part === 'stem', polygonOffsetFactor: 2, polygonOffsetUnits: 8 }); // where the liner lies on the tray, the liner is drawn
       const mesh = new THREE.Mesh(geometry(m), mat); mesh.userData = { part: m.part, id: m.id || null }; (m.side === 'humerus' ? this.arm : this.fixed).add(mesh);
     }
+    if (this.isolate && !out.sites.glen && !HUMERAL.includes(this.isolate)) this.unface();
     this.restM = rigid(out.pose.rest, out.pose.Hc, out.pose.C);
     this.applyMode(); this._tint();
   }
@@ -94,18 +112,19 @@ export class PlanViewer {
   setApart(mm, animate = true) { this.apart = mm; this.applyMode(animate); }
   setShow(side, on) { this.hide = { ...(this.hide || {}), [side]: !on }; this.applyMode(); }
   applyMode(animate = false) {
-    const pre = this.mode === 'before' || !this.out, hide = this.hide || {};
+    const pre = this.mode === 'before' || !this.out, hide = this.hide || {}, iso = this.mode === 'plan' && !pre ? this.isolate : null, hum = HUMERAL.includes(iso);
     for (const [k, m] of this.bones) m.visible = (pre || !this.planBones.has(k)) && !(k === 'clavicle' && hide.clavicle);
     for (const m of this.planBones.values()) m.visible = !pre;
-    for (const g of [this.fixed, this.arm]) for (const c of g.children) if (c.userData.part) c.visible = !pre;
-    this.fixed.visible = !hide.glenoid; this.arm.visible = !hide.humerus && !(this.faceOn && this.mode === 'plan' && !pre); this.muscles.visible = !pre; this.lines.visible = !pre;
+    for (const g of [this.fixed, this.arm]) for (const c of g.children) if (c.userData.part) c.visible = !pre && !(c.userData.part === 'glenosphere' && (iso === 'baseplate' || iso === 'screws'));
+    this.fixed.visible = !hide.glenoid && !hum; this.arm.visible = !hide.humerus && !(iso && !hum); this.muscles.visible = !pre; this.lines.visible = !pre;
     let M = pre ? new THREE.Matrix4() : (this.mode === 'motion' && this.pose) || this.restM || new THREE.Matrix4();
     if (!pre && this.mode === 'plan' && this.apart) { const L = this.case.summary.frame.L, o = new THREE.Matrix4().makeTranslation(L[0] * this.apart, L[1] * this.apart, L[2] * this.apart); M = o.multiply(M); }
+    for (const c of this.fixed.children) if (['baseplate', 'post'].includes(c.userData.part)) { const see = iso === 'screws'; Object.assign(c.material, { transparent: see, opacity: see ? 0.3 : 1, depthWrite: !see, needsUpdate: true }); c.renderOrder = see ? 6 : 0; }
     this.setArm(M, animate); this.setBoneOpacity();
   }
   setBoneOpacity(o = {}) {
     Object.assign(this.opacity, o);
-    for (const [k, m] of [...this.bones, ...this.planBones]) { const q = k === 'humerus' ? this.opacity.humerus : this.opacity.scapula, mt = m.material; mt.transparent = q < 0.999; mt.opacity = q; mt.depthWrite = q >= 0.999; mt.needsUpdate = true; m.renderOrder = q < 0.999 ? 5 : 0; }
+    for (const [k, m] of [...this.bones, ...this.planBones]) { const q = k === 'humerus' ? Math.min(this.opacity.humerus, this.mode === 'plan' && this.isolate === 'stem' ? 0.35 : 1) : Math.min(this.opacity.scapula, this.mode === 'plan' && this.isolate === 'screws' ? 0.4 : 1), mt = m.material; mt.transparent = q < 0.999; mt.opacity = q; mt.depthWrite = q >= 0.999; mt.needsUpdate = true; m.renderOrder = q < 0.999 ? 5 : 0; }
     this.requestRender();
   }
   /** Pose of the humerus: rotation (row-major) about the joint. */
@@ -140,7 +159,7 @@ export class PlanViewer {
   /** Implant part under the cursor, or null; opaque bone in front hides it. */
   hitImplant(e) {
     if (this.mode === 'before' || !this.out) return null; const rc = this._ray(e), vis = [];
-    for (const g of this._solid()) for (const c of g.children) if (c.visible && (c.userData.part || (c.material.opacity >= 0.999 && (c.userData.bone || c.userData.planBone)))) vis.push(c);
+    for (const g of this._solid()) for (const c of g.children) if (c.visible && c.material.opacity >= 0.999 && (c.userData.part || c.userData.bone || c.userData.planBone)) vis.push(c);
     const h = rc.intersectObjects(vis, false)[0]; return h && h.object.userData.part ? { part: h.object.userData.part, comp: PICK[h.object.userData.part], id: h.object.userData.id, point: h.point } : null;
   }
   select(comp) { this.sel = comp; this._tint(); }
@@ -202,13 +221,14 @@ export class PlanViewer {
 
   /** JPEG of the current scene at a fixed size, optionally from a standard view, without handles. */
   snapshot({ w = 1200, h = 900, view = null, dist = null, bg = '#ffffff' } = {}) {
-    const old = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), cam = { p: this.camera.position.clone(), u: this.camera.up.clone(), t: this.controls.target.clone(), v: this.viewName, f: this.faceOn };
+    const old = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), cam = this._cam(), iso = this.isolate, back = this.back;
     this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.gizmo.visible = false; const sel = this.sel; this.select(null);
     if (view) this.view(view, dist); const b = this.scene.background; this.scene.background = new THREE.Color(bg); this.render(); const url = this.canvas.toDataURL('image/jpeg', 0.9);
     this.scene.background = b; this.gizmo.visible = true; this.select(sel); this.renderer.setPixelRatio(pr); this.renderer.setSize(old.x, old.y, false); this.camera.aspect = old.x / Math.max(1, old.y); this.camera.updateProjectionMatrix();
-    if (view) { this._controlsFor(cam.t, cam.p.clone().sub(cam.t), cam.u, cam.p.distanceTo(cam.t)); this.viewName = cam.v; if (this.faceOn !== cam.f) { this.faceOn = cam.f; this.applyMode(); } } this.render(); return url;
+    if (view) { this._restore(cam); this.back = back; if (this.isolate !== iso) { this.isolate = iso; this.applyMode(); } } this.render(); return url;
   }
 }
+const HUMERAL = ['stem', 'liner', 'head'];
 const boneMat = (part) => new THREE.MeshStandardMaterial({ color: PART_COLOR[part] || 0xcccccc, roughness: 0.82, metalness: 0.02 });
 function remove(o) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
 function clear(g) { for (const c of [...g.children]) { c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); g.remove(c); } }

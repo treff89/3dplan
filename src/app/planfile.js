@@ -1,6 +1,7 @@
 // Saved plans (JSON). A plan holds settings only: no images and nothing that identifies the patient. Values read from a file
 // are checked one by one, so an edited or damaged file cannot put anything unexpected into the page.
 import { PRESETS, glenoid, humerus, hemi } from '../implants/catalogue.js';
+import { MAX_PLANS } from './plans.js';
 
 export const FORMAT = '3dplan';
 const n = (v, lo, hi, d) => { const x = typeof v === 'number' && Number.isFinite(v) ? v : d; return x == null ? x : Math.min(hi, Math.max(lo, x)); };
@@ -15,14 +16,18 @@ export function mismatch(fp, s) {
   if (Math.abs(fp.glenoidHeight - s.glenoid.height) > 1.5 || Math.abs(fp.headDiameter - s.humerus.headD) > 1.5) return 'The bone sizes differ from those stored with the plan: it may belong to another scan.';
   return null;
 }
-export function toFile({ plan, summary, notes, app, series }) {
-  return JSON.stringify({ format: FORMAT, version: 1, app: app || null, savedAt: new Date().toISOString(), scan: fingerprint(summary), shoulderSide: summary.side, slices: (series && series.sliceMm) || null, plan, notes: String(notes || '').slice(0, 4000) }, null, 1);
+/** others: further plans for the same scan, in order; at: the place of `plan` among them. */
+export function toFile({ plan, others = [], at = 0, summary, notes, app, series }) {
+  return JSON.stringify({ format: FORMAT, version: 1, app: app || null, savedAt: new Date().toISOString(), scan: fingerprint(summary), shoulderSide: summary.side, slices: (series && series.sliceMm) || null, plan, ...(others.length ? { others, at } : {}), notes: String(notes || '').slice(0, 4000) }, null, 1);
 }
-/** Text of a file -> { plan, notes, scan }. Throws a readable error. */
+/** Text of a file -> { plan, plans, at, notes, scan }; plans[at] is the plan that was on screen. Throws a readable error. */
 export function fromFile(text) {
   let j; try { j = JSON.parse(text); } catch { throw new Error('This file is not a saved plan.'); }
   if (!j || j.format !== FORMAT || !j.plan) throw new Error('This file is not a plan saved by 3dplan.');
-  return { plan: cleanPlan(j.plan), notes: typeof j.notes === 'string' ? j.notes.slice(0, 4000) : '', scan: j.scan && typeof j.scan === 'object' ? { side: j.scan.side === 'L' ? 'L' : 'R', glenoidHeight: +j.scan.glenoidHeight || 0, headDiameter: +j.scan.headDiameter || 0, voxel: +j.scan.voxel || 0 } : null };
+  const plan = cleanPlan(j.plan), plans = []; let at = 0; // a further plan that cannot be read is left out, the rest still opens
+  (Array.isArray(j.others) ? j.others.slice(0, MAX_PLANS - 1) : []).forEach((p, i) => { try { plans.push(cleanPlan(p)); if (i < j.at) at++; } catch { /* unknown system */ } });
+  plans.splice(at, 0, plan);
+  return { plan, plans, at, notes: typeof j.notes === 'string' ? j.notes.slice(0, 4000) : '', scan: j.scan && typeof j.scan === 'object' ? { side: j.scan.side === 'L' ? 'L' : 'R', glenoidHeight: +j.scan.glenoidHeight || 0, headDiameter: +j.scan.headDiameter || 0, voxel: +j.scan.voxel || 0 } : null };
 }
 export function cleanPlan(p) {
   const pre = PRESETS.find((x) => x.id === p.preset); if (!pre) throw new Error('The plan uses an implant system this version does not know.');

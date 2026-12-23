@@ -27,7 +27,7 @@ export function planes(sites, which) {
 export class SliceView {
   constructor(root) { this.root = root; this.win = 'bone'; this.off = {}; this.which = 'glenoid'; this.outlines = true; this.panes = []; new ResizeObserver(() => this.draw()).observe(root); }
   setCase(a) { this.a = a; this.off = {}; this.left = a.summary.side === 'L'; }
-  setPlan(out) { this.out = out; this.cache = null; this.draw(); }
+  setPlan(out, which) { this.out = out; this.cache = null; if (which !== this.which) { this.which = which; this.build(); } this.draw(); }
   show(which) { this.which = which; this.build(); this.draw(); }
   build() {
     this.root.textContent = ''; this.panes = []; if (!this.out) return;

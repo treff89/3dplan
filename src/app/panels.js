@@ -3,6 +3,7 @@ import { PRESETS, glenoid, humerus, hemi } from '../implants/catalogue.js';
 import { TARGETS, MUSCLE, ref } from '../evidence/evidence.js';
 import REGISTRY from '../evidence/registry.json';
 import { POSTURE_PRESETS } from '../shoulder/rom.js';
+import { MAX_PLANS, planNames } from './plans.js';
 import { el, card, fold, kv, field, chips, check, stepper, select, fmt, sgn, words } from './dom.js';
 import { controlsFor, compsOf, COMPONENTS } from './controls.js';
 import { romMapChart, dumbbell, bandBar } from './charts.js';
@@ -12,11 +13,11 @@ export const cites = (refs = []) => (refs.length ? el('span', { class: 'refs' },
 const sexWord = (s) => (s === 'F' ? 'woman' : s === 'M' ? 'man' : 'patient');
 
 export const TABS = {
-  plan: [['plan', 'Plan'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']],
-  xray: [['plan', 'Plan'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']], slices: [['plan', 'Plan'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']],
+  plan: [['plan', 'Plan'], ['plans', 'Compare'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']],
+  xray: [['plan', 'Plan'], ['plans', 'Compare'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']], slices: [['plan', 'Plan'], ['plans', 'Compare'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']],
   motion: [['motion', 'Motion'], ['compare', 'Compare spheres']], muscles: [['muscles', 'Muscles']],
 };
-export function panelFor(app, tab) { return { plan: planTab, patient: patientTab, tips: tipsTab, files: filesTab, motion: motionTab, compare: compareTab, muscles: muscleTab }[tab](app); }
+export function panelFor(app, tab) { return { plan: planTab, plans: plansTab, patient: patientTab, tips: tipsTab, files: filesTab, motion: motionTab, compare: compareTab, muscles: muscleTab }[tab](app); }
 
 // ═══ plan ═══
 const FOCUS = ['isa-inlay', 'isa-onlay', 'humelock2', 'fx-v135', 'aetos'];
@@ -32,9 +33,10 @@ function planTab(app) {
       field('System', presetSelect(P.preset, (v) => app.auto(v), P.kind)),
       gl.length > 1 && field('Glenoid side', select(gl.map((k) => ({ v: k, t: glenoid(k).name })), P.glen.sys, (v) => app.auto(PRESETS.find((p) => p.humerus === P.hum.sys && p.glenoid === v)?.id || P.preset))),
       registryLine(P.preset),
-      el('div', { class: 'row gap wrap' }, btn('Plan again automatically', () => app.auto(P.preset), { title: 'Discards your adjustments (Undo brings them back)' }))),
+      el('div', { class: 'row gap wrap' }, btn('Plan again automatically', () => app.auto(P.preset), { title: 'Discards your adjustments (Undo brings them back)' })),
+      el('p', { class: 'small muted' }, 'Another system chosen here replaces this plan. To keep both, use “Plan another implant” above.')),
     measures(app),
-    ...compsOf(P).map((c) => fold(COMPONENTS[c] === 'Pyrocarbon head' ? 'Head' : COMPONENTS[c], !!st.open[c], ...controlsFor(app, c))).map((f, i) => { const c = compsOf(P)[i]; f.addEventListener('toggle', () => { st.open[c] = f.open; }); return f; }),
+    ...compsOf(P).map((c) => fold(COMPONENTS[c] === 'Pyrocarbon head' ? 'Head' : COMPONENTS[c], !!st.open[c], ...controlsFor(app, c))).map((f, i) => { const c = compsOf(P)[i]; f.dataset.comp = c; if (st.sel === c) f.classList.add('sel'); f.addEventListener('toggle', () => { st.open[c] = f.open; }); return f; }),
   ];
 }
 function registryLine(id) {
@@ -58,6 +60,28 @@ function measures(app) {
     el('div', {}, Object.entries(M).filter(([, x]) => num(x.value)).map(([id, x]) => measureRow(id, x, st))),
     r ? el('div', {}, el('div', { class: 'sub' }, 'Simulated motion', el('span', { class: 'spacer' }), btn('Open', () => app.view('motion'), { class: 'ghost' })), Object.entries(r.m).map(([id, x]) => measureRow(id, x, st))) : el('p', { class: 'small muted' }, 'Simulated motion follows in a moment.'),
     ex.reamMl != null ? kv([['Bone reamed', `${fmt(ex.reamMl, 1)} ml, up to ${fmt(ex.reamMax, 1)} mm`], ['Correction', `${fmt(Math.abs(ex.corrV), 0)}° version, ${fmt(Math.abs(ex.corrT), 0)}° tilt`], ['Bone density under the plate', fmt(ex.seatHU, 0, ' HU')], ex.stem && ex.stem.cortex ? ['Cortex beside the stem', fmt(ex.stem.cortex, 1, ' mm')] : null]) : ex.hemi ? kv([['Centre of rotation, medial', sgn(ex.hemi.corMed, 1, ' mm')], ['Centre of rotation, up', sgn(ex.hemi.corUp, 1, ' mm')], ['Native head (fitted)', fmt(2 * ex.hemi.nativeR, 1, ' mm across')]]) : null);
+}
+
+// ═══ several plans ═══
+/** Above the panel in every view: the plans of this scan, and a way to add one. */
+export function plansBar(app, names) {
+  const { st } = app, used = new Set([...st.plans.map((s) => s.plan.preset), st.plan.preset]), full = st.plans.length >= MAX_PLANS, next = () => FOCUS.find((id) => !used.has(id)) || (PRESETS.find((p) => !used.has(p.id)) || PRESETS[0]).id, set = (v) => { st.adding = v; app.panel(); };
+  return [
+    names.length > 1 ? el('div', { class: 'chips', role: 'group', 'aria-label': 'Plans for this scan' }, names.map((t, i) => el('button', { type: 'button', class: `chip ${i === st.cur ? 'on' : ''}`, 'aria-pressed': String(i === st.cur), onclick: () => app.open(i) }, t))) : null,
+    st.adding ? el('div', { class: 'row gap wrap' }, presetSelect(st.adding, set), btn(st.addBusy ? 'Placing' : 'Add plan', () => app.add(st.adding), { class: 'primary', disabled: st.addBusy }), btn('Cancel', () => set(null), { class: 'ghost', disabled: st.addBusy }))
+      : el('div', { class: 'row gap wrap' }, btn('Plan another implant', () => set(next()), { disabled: full, title: full ? `Up to ${MAX_PLANS} plans for one scan` : 'Keeps this plan and makes a second one for the same scan' }), st.removed && !full ? btn(`Bring back ${planNames([st.removed.plan])[0]}`, () => app.restore(), { class: 'ghost' }) : null),
+  ];
+}
+const COMPARED = ['romAbd', 'romAdd', 'romFlex', 'romExt', 'romER0', 'romIR0', 'distalisation', 'lateralisation', 'lsa', 'dsa', 'overhang', 'seating', 'canalFill', 'headSizeDiff', 'corDev', 'headHeightAboveGT'];
+function plansTab(app) {
+  const { st } = app, plans = st.plans.map((s, i) => (i === st.cur ? st.plan : s.plan)), names = planNames(plans), S = app.scores(), at = (s, id) => s && ((s.m || {})[id] || (s.rom || {})[id]), on = (i) => (i === st.cur ? 'on' : '');
+  const cell = (s, id, i) => { const x = at(s, id); return el('td', { class: on(i) }, !s || (id.startsWith('rom') && !s.rom) ? '…' : x && num(x.value) ? [x.status !== 'none' ? el('i', { class: `st ${x.status}`, role: 'img', 'aria-label': STATUS[x.status], title: STATUS[x.status] }) : null, show(id, x.value)] : '—'); };
+  return [card('Compare plans', el('div', { class: 'tw' }, el('table', { class: 't plans-t' },
+    el('thead', {}, el('tr', {}, el('th', {}), names.map((t, i) => el('th', { class: on(i), scope: 'col' }, i === st.cur ? t : el('button', { type: 'button', class: 'row', title: 'Open this plan', onclick: () => app.open(i) }, t))))),
+    el('tbody', {}, COMPARED.filter((id) => S.some((s) => { const x = at(s, id); return x && num(x.value); })).map((id) => el('tr', {}, el('td', {}, SHORT[id]), S.map((s, i) => cell(s, id, i)))),
+      el('tr', {}, el('td', {}, 'Warnings'), S.map((s, i) => el('td', { class: on(i), title: s && s.warnings.length ? s.warnings.join('\n') : null }, s ? s.warnings.length || 'none' : '…'))),
+      el('tr', {}, el('td', {}), names.map((t, i) => el('td', {}, btn('Remove', () => app.remove(i), { class: 'ghost', title: `Remove ${t}` }))))))),
+  el('p', { class: 'small muted' }, 'Every plan is tested with the same scapular posture, resting arm and native version. Motion is until bone or implant touches.', plans.some((p) => p.kind === 'hemi') && plans.some((p) => p.kind === 'reverse') ? ' A hemi moves around the native joint centre and has no motion targets, so do not rank it against a reverse by these angles.' : ''))];
 }
 
 // ═══ patient ═══
@@ -160,11 +184,11 @@ function filesTab(app) {
   const hemiP = st.plan.kind === 'hemi', pr = st.print, parts = [{ v: 'scapula', t: hemiP ? 'Scapula' : 'Scapula, baseplate, glenosphere' }, { v: 'humerus', t: hemiP ? 'Humerus, stem, head' : 'Humerus, stem, tray, liner' }];
   return [
     card('Notes', notes),
-    card('Report and plan', el('div', { class: 'row gap wrap' }, btn(st.pdfBusy ? 'Making the report' : 'PDF summary', () => app.pdf(), { class: 'primary', disabled: st.pdfBusy }), btn('Save plan', () => app.save()), btn('Open plan', () => app.openPlan())), el('p', { class: 'small muted' }, 'The plan file holds the settings, your notes and three bone sizes to recognise the scan. It has no images and no name.')),
+    card('Report and plan', el('div', { class: 'row gap wrap' }, btn(st.pdfBusy ? 'Making the report' : 'PDF summary', () => app.pdf(), { class: 'primary', disabled: st.pdfBusy }), btn('Save plan', () => app.save()), btn('Open plan', () => app.openPlan())), el('p', { class: 'small muted' }, 'The PDF covers the plan on screen. The plan file holds the settings of every plan for this scan, your notes and three bone sizes to recognise the scan. It has no images and no name.')),
     card('3D print', el('p', { class: 'small muted' }, 'The planned final position at full size, as two separate models.'),
       chips([{ v: '3mf', t: '3MF' }, { v: 'stl', t: 'STL' }], pr.format, (v) => { pr.format = v; app.panel(); }, 'File format'),
       check('Fuse bone and implant into one solid', pr.solid, (v) => { pr.solid = v; app.panel(); }, 'Prints without repair. Switch off to get separate objects, for example to print them in different colours.'),
       el('div', { class: 'row gap wrap' }, parts.map((p) => btn(st.printBusy === p.v ? 'Preparing' : p.t, () => app.print(p.v), { disabled: !!st.printBusy }))), pr.note ? el('p', { class: 'small' }, pr.note) : null),
-    st.a.canSwitch && st.a.bothSides ? card('Other shoulder', el('p', { class: 'small muted' }, 'This scan holds both shoulders. The plan on screen is replaced: save it first if you need it.'), btn(`Plan the ${st.a.summary.side === 'R' ? 'left' : 'right'} shoulder`, () => app.other())) : null,
+    st.a.canSwitch && st.a.bothSides ? card('Other shoulder', el('p', { class: 'small muted' }, 'This scan holds both shoulders. The plans on screen are closed: save them first if you need them.'), btn(`Plan the ${st.a.summary.side === 'R' ? 'left' : 'right'} shoulder`, () => app.other())) : null,
   ];
 }

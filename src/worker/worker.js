@@ -81,6 +81,8 @@ const handlers = {
     const { R, out } = K.runRom(cx, plan, ev, opts || {}); motion = { R };
     post({ type: 'rom', seq, payload: out }, out.maps.map((m) => m.v.buffer));
   },
+  /** Numbers of a plan that is not on screen: leaves the plan and the motion test on screen alone. */
+  score({ plan, seq }) { const { ev, out } = K.evaluatePlan(cx, plan, { meshes: false }); post({ type: 'scored', seq, payload: { m: out.m, rom: K.runRom(cx, plan, ev, {}, { maps: false }).out.m, warnings: out.warnings } }); },
   pose({ el, plane, er, swing, seq }) { if (!motion) { post({ type: 'pose', seq, payload: null }); return; } const r = K.romPose(motion.R, { el, plane, er, swing }); post({ type: 'pose', seq, payload: r }); },
   muscles({ plan, seq }) { const ev = evOf(plan); const f = K.muscleFunction(cx, plan, ev, cx.quality); const M = K.poseAt(cx, plan, { ghAbd: 30 }), c = cx.an.humerus.head.c; f.pose = { M, Hc: ev.h.centre, C: ev.C, contacts: null }; f.nativePose = { M, Hc: c, C: c }; post({ type: 'muscles', seq, payload: f }); },
   demo({ demo, seq }) { Object.assign(cx.demo, demo); cx.sex = cx.demo.sex || null; post({ type: 'summary', seq, payload: K.summary(cx) }); }, // corrected or completed patient details
