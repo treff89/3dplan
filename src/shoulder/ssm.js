@@ -1,5 +1,5 @@
-// Statistical shape models of the scapula and proximal humerus (106 + shoulders of the TotalSegmentator v2 dataset, CC BY 4.0,
-// registered for this project). Fitting one to a patient gives anatomical landmarks even when part of the bone is outside
+// Statistical shape models of the scapula and proximal humerus (105 scapulae and 113 humeri of the TotalSegmentator v2 dataset,
+// CC BY 4.0, registered for this project). Fitting one to a patient gives anatomical landmarks even when part of the bone is outside
 // the scan, and, with the worn joint surface left out of the fit, an estimate of its shape before the disease.
 import { SSM } from './ssm-data.js';
 import { mmul, mvec, transpose } from './vec.js';
@@ -14,7 +14,7 @@ export function model(name) {
   const e = new Int8Array(bytes(m.modes).buffer), modes = new Float32Array(e.length), n3 = q.length;
   for (let k = 0; k < m.k; k++) for (let i = 0; i < n3; i++) modes[k * n3 + i] = e[k * n3 + i] * m.scale[k];
   const faces = new Uint16Array(bytes(m.faces).buffer);
-  return (cache[name] = { name, n: n3 / 3, k: m.k, mean, modes, sd: m.sd, faces, sets: m.sets, lm: m.lm, cases: m.cases });
+  return (cache[name] = { name, n: n3 / 3, k: m.k, mean, modes, sd: m.sd, faces, sets: m.sets, lm: m.lm, vec: m.vec || {}, cases: m.cases });
 }
 
 /** Points on a hash grid for nearest-neighbour queries. pts: Float32Array(3n). */

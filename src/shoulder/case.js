@@ -1,0 +1,199 @@
+// The planning case: everything between a segmented scan and the page. Runs inside the worker (and in tests).
+import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpose, RAD, DEG } from './vec.js';
+import { analyzeAnatomy, median } from './anatomy.js';
+import { autoPlan, evaluate, evalGlenoid, placeHumerus, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
+import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
+import { boneField, meshField } from './mesh.js';
+import { romContext, romTable, romMap, poseMatrix, poseContacts, thoraxFrame, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
+import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
+import { SCAP, HUM, CLAV } from './segment.js';
+import { nearest, sample } from './grid.js';
+import { TARGETS, TIPS, NATIVE, POSTURE, BONE } from '../evidence/evidence.js';
+
+const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : v);
+const num = Number.isFinite;
+
+/** Build the case. demo: { age, sex, heightCm, weightKg, contrast }. */
+export function buildCase(seg, demo = {}, onProgress = () => {}) {
+  onProgress(0.1, 'Finding the landmarks');
+  const an = analyzeAnatomy(seg), cx = { seg, an, sex: demo.sex || null, demo };
+  onProgress(0.6, 'Measuring bone density');
+  cx.density = boneDensity(cx);
+  onProgress(0.7, 'Assessing the muscles');
+  try { cx.quality = muscleQuality(cx); } catch { cx.quality = { muscles: {}, usable: false, note: 'The muscles could not be assessed in this scan.' }; }
+  if (demo.contrast) cx.quality.note = 'Contrast was given: muscle fat is underestimated. ' + cx.quality.note;
+  cx.walch = walch(an);
+  cx.postureType = an.posture.scapIR <= 36 ? 'A' : an.posture.scapIR < 47 ? 'B' : 'C';
+  return cx;
+}
+
+/** Glenoid vault and proximal humeral density in HU, and overall warnings. */
+export function boneDensity(cx) {
+  const { an, seg } = cx, g = an.glenoid, v = { sub: [], vault: [] };
+  for (let x = -12; x <= 12; x += 1.5) for (let y = -9; y <= 9; y += 1.5) for (let h = 1; h <= 18; h += 1) {
+    if (Math.hypot(x, y) > 12) continue; const p = add(madd(g.centre, g.n, -h), add(mul(g.up, x), mul(g.ant, y)));
+    if (nearest(seg.grid, seg.labels, p) !== SCAP) continue; (h <= 5 ? v.sub : v.vault).push(sample(seg.grid, seg.hu, p));
+  }
+  const h = humeralDensity(cx), canal = an.humerus.canal.filter((c) => num(c.cortex) && c.h < -30), cort = canal.length ? median(canal.map((c) => c.cortex)) : NaN;
+  const cysts = v.vault.filter((x) => x < 0).length / Math.max(1, v.vault.length);
+  return { subchondral: v.sub.length ? median(v.sub) : NaN, vault: v.vault.length ? median(v.vault) : NaN, lowShare: 100 * cysts, vaultDepth: vaultDepth(cx), ...h, cortex: cort };
+}
+function vaultDepth(cx) { // bone available behind the centre of the glenoid, along the scapular axis
+  const { an, seg } = cx, d = mul(an.fossa, -1); let last = 0; for (let h = 0.5; h < 60; h += 0.5) { if (nearest(seg.grid, seg.labels, madd(an.glenoid.centre, d, h)) === SCAP) last = h; else if (h - last > 2.5) break; } return last;
+}
+
+/** Glenoid wear pattern (Walch-like), from version, biconcavity and head position. A suggestion for the surgeon to confirm. */
+export function walch(an) {
+  const g = an.glenoid, bi = g.versionAnt - g.versionPost, s = an.subluxation;
+  if (g.version > 5) return 'D';
+  if (g.pre.version < -25) return 'C';
+  if (bi > 9 && s > 55) return 'B2';
+  if (g.version <= -15 || (s >= 70 && g.version < -12)) return 'B3';
+  if (s > 60) return 'B1';
+  return g.wearMm > 3 ? 'A2' : 'A1';
+}
+/** Superior wear pattern of cuff arthropathy (Favard-like). */
+export function favard(an) { const d = an.glenoid.inclination - an.glenoid.pre.inclination, i = an.glenoid.inclination - 7; if (an.glenoid.wearSup > 2.5 || i > 12) return an.glenoid.wearSup > 5 ? 'E3' : 'E2'; if (an.glenoid.wearMm > 3) return 'E1'; return d > 5 ? 'E2' : 'E0'; }
+
+/** Everything the page shows about the patient before planning. */
+export function summary(cx) {
+  const { an } = cx, g = an.glenoid, h = an.humerus, d = cx.density, native = {}; for (const n of NATIVE) native[n.id] = { label: n.label, unit: n.unit, ref: cx.sex === 'F' ? n.female : cx.sex === 'M' ? n.male : [(n.male[0] + n.female[0]) / 2, Math.max(n.male[1], n.female[1]) + Math.abs(n.male[0] - n.female[0]) / 2] };
+  const bmi = cx.demo.heightCm && cx.demo.weightKg ? cx.demo.weightKg / (cx.demo.heightCm / 100) ** 2 : null;
+  return {
+    side: cx.seg.side, voxel: cx.seg.grid.voxel, demo: { ...cx.demo, bmi: bmi ? r1(bmi) : null },
+    glenoid: { version: r1(g.version), inclination: r1(g.inclination), rsaAngle: r1(g.inferiorIncl), height: r1(g.height), width: r1(g.width), preVersion: r1(g.pre.version), preInclination: r1(g.pre.inclination), wear: r1(g.wearMm), walch: cx.walch, favard: favard(an), biconcave: r1(g.versionAnt - g.versionPost), vault: r1(d.vaultDepth), centre: g.centre, faceCentre: g.faceCentre, n: g.n, up: g.up, ant: g.ant },
+    humerus: { headD: r1(2 * h.head.r), headPreD: r1(2 * h.headPre.r), nsa: r1(h.nsa), offset: r1(h.offset.medial), headAboveGT: r1(h.headAboveGT), shaftLen: r1(h.shaftLen), axis: h.axis, axisPoint: h.axisPoint, headC: h.head.c, canal: h.canal.map((c) => ({ h: c.h, inner: c.inner, outer: c.outer, cortex: c.cortex })) },
+    joint: { subluxation: r1(an.subluxation), csa: r1(an.csa), ahd: r1(an.acromion.ahd), acromion: r1(an.acromion.thickness), gap: r1(an.headOffset.gap) },
+    posture: { ...Object.fromEntries(Object.entries(an.posture).map(([k, v]) => [k, r1(v)])), type: cx.postureType },
+    density: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, r1(v)])), bone: boneWarnings(cx), muscles: cx.quality,
+    frame: an.frame, fossa: an.fossa, lm: an.lm, est: an.est, quality: an.quality, native,
+    scan: scanWarnings(cx),
+  };
+}
+function scanWarnings(cx) {
+  const { an, seg } = cx, w = [];
+  if (an.est.TS || an.est.AI) w.push('The medial border or the tip of the scapula is outside the scan: the scapular plane and the version were estimated from a shape model (usually within a few degrees). Check them.');
+  if (an.humerus.shaftLen < 75) w.push('Only a short piece of the humeral shaft was scanned: the stem axis and size are uncertain.');
+  if (an.quality.scapulaRms > 1.6) w.push('The scapula differs from the shape model more than usual: check the landmarks and the bone separation.');
+  if (seg.grid.voxel > 1.05) w.push('Low resolution scan: small measurements are uncertain.');
+  if (an.humerus.head.rms > 1.4) w.push('The humeral head is not round (collapse, fracture or osteophytes): the native centre is an estimate.');
+  return w;
+}
+export function boneWarnings(cx) {
+  const d = cx.density, by = Object.fromEntries(BONE.map((b) => [b.id, b])), out = [];
+  const low = (v, id, text) => { if (num(v) && v < by[id].hu) out.push({ level: 'warn', text: `${text} (${Math.round(v)} HU, below ${by[id].hu}).`, why: by[id].meaning, refs: by[id].refs }); };
+  low(d.meta, 'stemlessMeta', 'Very soft metaphyseal bone: avoid a stemless implant and consider cement or a longer stem');
+  low(d.head, 'osteoHead', 'Low bone density in the humeral head suggests osteoporosis');
+  low(d.gt, 'osteoGT', 'Very low density in the greater tuberosity: handle it with care');
+  if (num(d.vault) && d.vault < 150) out.push({ level: 'warn', text: `Soft bone in the glenoid vault (${Math.round(d.vault)} HU): plan long, divergent screws and avoid over-reaming.`, why: 'Planning rule of this tool, not a validated cut-off.', refs: [] });
+  if (d.lowShare > 12) out.push({ level: 'warn', text: `Cysts or voids fill about ${Math.round(d.lowShare)}% of the glenoid vault: check central fixation on the slices.`, why: 'Share of the vault below 0 HU.', refs: [] });
+  if (num(d.vaultDepth) && d.vaultDepth < 18) out.push({ level: 'warn', text: `Little depth in the glenoid vault (${Math.round(d.vaultDepth)} mm): a graft or augment may be needed.`, why: 'Planning rule of this tool, not a validated cut-off.', refs: [] });
+  if (num(d.cortex) && d.cortex < 2.5) out.push({ level: 'warn', text: `Thin humeral cortex (${r1(d.cortex)} mm): risk of fracture when broaching.`, why: 'Planning rule of this tool, not a validated cut-off.', refs: [] });
+  return out;
+}
+
+// ═══ a plan ═══
+/** Measurements, targets, tips and meshes of a plan. withMeshes false for quick comparisons. */
+export function evaluatePlan(cx, plan, { meshes = true } = {}) {
+  const ev = evaluate(cx, plan), ge = ev.ge, m = {}, add_ = (id, value, extra = {}) => { m[id] = { value, ...extra }; };
+  if (ge) {
+    add_('glenVersion', plan.glen.version); add_('glenInclination', plan.glen.tilt); add_('overhang', ge.overhang); add_('seating', ge.seat.pct); add_('lateralisation', ge.lateralFace); add_('distalisation', ev.distalisation);
+    add_('lsa', ev.lsa); add_('dsa', ev.dsa); add_('humRetroversion', plan.hum.retro);
+    const inf = ge.screws.find((s) => s.id === 'I'); add_('screwLen', Math.max(inf && inf.on ? inf.l : 0, ge.central ? ge.central.l : 0, plan.glen.post || 0));
+  } else { add_('headSizeDiff', ev.hemi.headDiff); add_('corDev', ev.hemi.corDev); add_('headHeightAboveGT', ev.hemi.aboveGT); }
+  if (ev.stem && num(ev.stem.fill)) add_('canalFill', ev.stem.fill);
+  const out = { m: rate(plan, m), extra: extras(cx, plan, ev), pose: { C: ev.C, Hc: ev.h.centre, T: ev.T }, sites: sites(cx, plan, ev), warnings: planWarnings(cx, plan, ev), ctx: context(cx, plan, ev) };
+  if (meshes) out.meshes = planMeshes(cx, plan, ev);
+  return { ev, out };
+}
+/** Traffic light against the evidence targets. */
+export function rate(plan, m) {
+  for (const [id, x] of Object.entries(m)) { const t = TARGETS.find((q) => q.id === id); if (!t || !num(x.value)) { x.status = 'none'; continue; } const v = x.value; x.label = t.label; x.unit = t.unit; x.good = t.good; x.warn = t.warn; x.why = t.why; x.refs = t.refs; x.strength = t.strength; x.consensus = t.consensus; x.status = v >= t.good[0] - 1e-6 && v <= t.good[1] + 1e-6 ? 'ok' : v >= t.warn[0] - 1e-6 && v <= t.warn[1] + 1e-6 ? 'near' : 'out'; }
+  return m;
+}
+function extras(cx, plan, ev) {
+  const e = { global: r1(ev.lateralisation), anterior: r1(ev.anterior), gtAcromion: r1(ev.tension.acromion), stem: ev.stem ? { fill: ev.stem.fill, canal: ev.stem.canal, canalMm: r1(ev.stem.canalMm), beyondScan: ev.stem.beyondScan, cortex: r1(ev.stem.cortex) } : null };
+  if (ev.ge) { const g = ev.ge; Object.assign(e, { reamMl: r1(g.seat.reamMl), reamMax: r1(g.seat.reamMax), seatHU: Math.round(g.seat.hu), screws: g.screws.map((s) => ({ ...s, inside: r1(s.inside), hu: Math.round(s.hu), angle: Math.round(s.angle) })), post: g.post && { inside: g.post.inside, exit: g.post.exit }, central: g.central, corrV: r1(g.correctionV), corrT: r1(g.correctionT), corMedial: r1(g.lateral), sizeMatch: ev.sizeMatch, plateLow: r1(g.plateLow) }); }
+  else Object.assign(e, { hemi: Object.fromEntries(Object.entries(ev.hemi).map(([k, v]) => [k, typeof v === 'number' ? r1(v) : v])) });
+  return e;
+}
+/** Geometry the handles and the alignment lines need. */
+function sites(cx, plan, ev) {
+  const h = ev.h, s = { hum: { o: h.o, axis: h.axis, m: h.m, k: h.k, e: h.e, w: h.w, seat: h.seat, q: h.q, centre: h.centre, cutPoint: h.cutPoint, R: h.R } };
+  if (ev.ge) { const g = ev.ge.g; s.glen = { b: g.b, n: g.n, u: g.u, a: g.a, centre: g.centre, R: g.R, plateR: g.plateR, screws: g.screws.map((x) => ({ id: x.id, on: x.on, p: x.p, dir: x.dir, l: x.l })) }; }
+  return s;
+}
+function planWarnings(cx, plan, ev) {
+  const w = [], g = ev.ge;
+  if (g) {
+    if (!ev.sizeMatch) w.push('The polyethylene does not match the glenosphere diameter.');
+    if (g.seat.pct < 50) w.push('Less than half of the baseplate rests on bone.');
+    if (g.post && g.post.inside < 0.85) w.push('The central post or peg leaves the glenoid vault.');
+    if (g.central && g.central.inside < 0.7) w.push('Much of the central screw lies outside bone.');
+    if (g.screws.filter((s) => s.on && s.inside > 14).length < 2) w.push('Fewer than two peripheral screws hold more than 14 mm of bone.');
+    for (const s of g.screws) if (s.on && s.exit) w.push(`The ${{ S: 'superior', I: 'inferior', A: 'anterior', P: 'posterior' }[s.id]} screw projects more than 3 mm beyond the far cortex.`);
+    if (g.seat.reamMax > 7) w.push(`Reaming reaches ${r1(g.seat.reamMax)} mm deep: consider an augment, a graft or less correction.`);
+  }
+  if (ev.stem) { if (ev.stem.tight > 1.12) w.push('The stem is wider than the narrowest part of the canal: choose a smaller stem or ream.'); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }
+  if (ev.hemi && ev.hemi.cover.max > 3) w.push('The head overhangs the cut bone by more than 3 mm.');
+  return w;
+}
+
+/** Flat facts for the evidence tips. */
+export function context(cx, plan, ev, rom = null) {
+  const { an } = cx, d = cx.density, q = cx.quality.muscles || {}, f = (k) => (q[k] ? q[k].fat : NaN), bmi = cx.demo.heightCm && cx.demo.weightKg ? cx.demo.weightKg / (cx.demo.heightCm / 100) ** 2 : NaN, g = ev.ge, plate = g && g.g.plate, aug = plate && plate.wedge ? val(plate.wedge.deg) : NaN;
+  const c = {
+    procedure: plan.kind, type: ev.h.sys.type, stemType: ev.h.sys.type, sex: cx.demo.sex, age: cx.demo.age, heightCm: cx.demo.heightCm, bmi,
+    glenVersion: an.glenoid.version, glenInclination: an.glenoid.inclination, walch: cx.walch, subluxation: an.subluxation, acromionThickness: an.acromion.thickness,
+    scapIR: plan.rom ? plan.rom.ir : an.posture.scapIR, hara: plan.rom ? plan.rom.hara : an.posture.haraScan, postureType: plan.rom ? plan.rom.posture : null,
+    huHead: d.head, huGT: d.gt, huMeta: d.meta, huGlenoid: d.vault, deltoidFat: f('deltoid'), ssFat: f('supraspinatus'), isFat: f('infraspinatus'), tmFat: f('teres_minor'), scFat: f('subscapularis'), deltoidVolIndex: q.deltoid ? q.deltoid.volumeMl : NaN,
+    canalFill: ev.stem ? ev.stem.fill : NaN, distalisation: g ? ev.distalisation : NaN, lateralisation: g ? g.lateralFace : NaN, lsa: g ? ev.lsa : NaN, dsa: g ? ev.dsa : NaN, retroversion: plan.hum.retro,
+  };
+  if (g) Object.assign(c, { planVersion: plan.glen.version, planTilt: plan.glen.tilt, seating: g.seat.pct, overhang: g.overhang, sphereD: 2 * g.g.R, augmentDeg: aug, correctionDeg: Math.hypot(g.correctionV, g.correctionT) });
+  else Object.assign(c, { headDiff: ev.hemi.headDiff, corDev: ev.hemi.corDev });
+  if (rom) Object.assign(c, { romER0: rom.er0.angle, romIR0: rom.ir0.angle, romAdd: rom.add.angle, romAbd: rom.abd.angle, romFlex: rom.flex.angle, romExt: rom.ext.angle });
+  return c;
+}
+export function tipsFor(c) { const o = { warn: 0, tip: 1, info: 2 }; return TIPS.filter((t) => { try { return t.test(c); } catch { return false; } }).map(({ id, level, text, refs, when }) => ({ id, level, text, refs, when })).sort((a, b) => o[a.level] - o[b.level]); }
+
+// ═══ meshes ═══
+export function boneMeshes(cx) {
+  const out = []; for (const [part, l] of [['scapula', SCAP], ['humerus', HUM], ['clavicle', CLAV]]) { const s = cx.an.surfaces[part]; if (!s) continue; const m = part === 'clavicle' ? meshField(s.field, [], { stride: 2 }) : meshField(s.field, [], { stride: 1 }); if (m) out.push({ part, label: l, positions: m.positions, indices: m.indices }); }
+  return out;
+}
+export function planMeshes(cx, plan, ev) {
+  const out = [], S = cx.an.surfaces;
+  if (ev.ge) { out.push({ part: 'scapula', bone: true, ...pick(meshField(S.scapula.field, glenoidEdits(ev.ge.g), { stride: 1 })) }); for (const m of glenoidMeshes(ev.ge.g)) out.push({ ...m, side: 'glenoid' }); }
+  const hm = meshField(S.humerus.field, humeralEdits(cx, ev.h), { stride: 1 }); if (hm) out.push({ part: 'humerus', bone: true, ...pick(hm) });
+  for (const m of humeralMeshes(ev.h)) out.push({ ...m, side: 'humerus' });
+  return out;
+}
+const pick = (m) => ({ positions: m.positions, indices: m.indices });
+
+// ═══ motion ═══
+export function posturePlan(cx, prefs = {}) { // default simulation posture from the patient's own scapula, corrected for lying down
+  const t = cx.postureType, p = POSTURE_PRESETS[t]; return { posture: t, ir: p.ir, tilt: p.tilt, up: p.up, hara: 0, rhythm: false, shr: 1.9, ...prefs };
+}
+export function runRom(cx, plan, ev, opts = {}, { maps = true } = {}) {
+  const R = romContext(cx, plan, ev, opts), t = romTable(R), m = {};
+  for (const [id, k] of [['romAbd', 'abd'], ['romAdd', 'add'], ['romFlex', 'flex'], ['romExt', 'ext'], ['romER0', 'er0'], ['romIR0', 'ir0']]) m[id] = { value: t[k].angle };
+  return { R, out: { table: t, m: rate(plan, m), maps: maps ? [romMap(R, 0), romMap(R, 90)] : null, opts: R.o, rest: t.rest, tips: tipsFor(context(cx, plan, ev, t)) } };
+}
+export function romPose(R, { el = 0, plane = 0, er = 0 }) { const M = poseMatrix(R, el, plane, er), Mt = null; void Mt; return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre }; }
+
+/** Compare glenospheres (size, offset, eccentricity) by simulated motion: a quick table to choose from. */
+export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
+  const sys = sysG(plan.glen.sys), hs = sysH(plan.hum.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), list = sys.spheres.filter((s) => liners.has(val(s.d))), out = [];
+  list.forEach((s, k) => {
+    onProgress(k / list.length, `Testing ${s.label}`);
+    const p = { ...plan, glen: { ...plan.glen, sphere: s.id }, hum: { ...plan.hum } }, ins = insertsFor(p, hs, val(s.d)); if (!ins.some((i) => i.id === p.hum.insert)) { const h0 = val((hs.inserts.find((i) => i.id === plan.hum.insert) || ins[0]).h); p.hum.insert = ins.reduce((m, i) => (Math.abs(val(i.h) - h0) < Math.abs(val(m.h) - h0) ? i : m)).id; }
+    const ev = evaluate(cx, p), t = romTable(romContext(cx, p, ev, opts)), g = (k2) => t[k2].angle;
+    // reward the arcs patients use, with diminishing returns beyond the target
+    const sc = [['abd', 90, 1], ['add', 15, 2.2], ['flex', 120, 0.8], ['ext', 40, 1.2], ['er0', 40, 1.5], ['ir0', 60, 1.2]].reduce((a, [q, tgt, w]) => a + w * Math.min(1.15, Math.max(-0.4, g(q) / tgt)), 0);
+    out.push({ id: s.id, label: s.label, insert: p.hum.insert, abd: g('abd'), add: g('add'), flex: g('flex'), ext: g('ext'), er: g('er0'), ir: g('ir0'), overhang: r1(ev.ge.overhang), distal: r1(ev.distalisation), lateral: r1(ev.ge.lateralFace), score: sc - 0.12 * Math.max(0, ev.distalisation - 22) - 0.12 * Math.max(0, 2 - ev.distalisation) - 0.15 * Math.max(0, 3.5 - ev.ge.overhang) });
+  });
+  return out.sort((a, b) => b.score - a.score);
+}
+
+export { autoPlan, evaluate, evalGlenoid, placeHumerus, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
+export { sub, cross, unit, len, perpTo, mvec, mmul, transpose, RAD, DEG, dot };

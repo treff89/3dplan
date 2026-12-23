@@ -1,0 +1,331 @@
+// Implant placement: turns a plan (sizes, angles, offsets) into component positions, measures it against the anatomy,
+// and proposes a first plan automatically. Right-shoulder space, mm and degrees.
+//   version  + anteversion, - retroversion (relative to the scapular axis: trigonum to glenoid centre)
+//   tilt     + superior, - inferior (relative to the supraspinatus fossa line)
+import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mvec, RAD, DEG } from './vec.js';
+import { glenoid as sysG, humerus as sysH, hemi as sysP, PRESETS, val } from '../implants/catalogue.js';
+import { backSurface, cupMouth, glenPoint } from '../implants/geometry.js';
+import { SCAP, HUM } from './segment.js';
+import { nearest, sample } from './grid.js';
+import { median } from './anatomy.js';
+
+export const NATIVE_RETRO = 26; // mean native humeral retroversion when the elbow is not in the scan (see evidence.js NATIVE)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const byId = (a, id) => a.find((x) => x.id === id) || a[0];
+const isScap = (cx, p) => nearest(cx.seg.grid, cx.seg.labels, p) === SCAP;
+const isHum = (cx, p) => nearest(cx.seg.grid, cx.seg.labels, p) === HUM;
+
+/** Direction of the glenoid component axis for a version and tilt. */
+export function glenAxis(an, version, tilt) {
+  const { A } = an.frame, F = an.fossa, Uf = unit(perpTo(an.frame.U, F)), v = version * RAD, t = tilt * RAD;
+  return unit(add(add(mul(F, Math.cos(t) * Math.cos(v)), mul(A, Math.sin(v) * Math.cos(t))), mul(Uf, Math.sin(t))));
+}
+/** Version and tilt of a direction, same reference. */
+export function glenAngles(an, n) { const Uf = unit(perpTo(an.frame.U, an.fossa)); return { version: Math.atan2(dot(n, an.frame.A), dot(n, an.fossa)) * DEG, tilt: Math.asin(clamp(dot(n, Uf), -1, 1)) * DEG }; }
+
+// ═══ glenoid ═══
+export function placeGlenoid(cx, plan) {
+  const an = cx.an, G = plan.glen, sys = sysG(G.sys), plate = byId(sys.baseplates, G.plate), sph = byId(sys.spheres, G.sphere);
+  const n = glenAxis(an, G.version, G.tilt), Uf = unit(perpTo(an.frame.U, an.fossa));
+  let u = unit(perpTo(Uf, n)); if (G.roll) u = mvec(rotAxis(n, G.roll * RAD), u);
+  const a = unit(cross(u, n)), fu = an.glenoid.up, fa = an.glenoid.ant;
+  const b = madd(add(add(an.glenoid.centre, mul(fu, G.si)), mul(fa, G.ap)), n, -G.depth);
+  const lat = val(plate.lat), R = val(sph.d) / 2, cor = val(sph.cor), ecc = val(sph.ecc), cover = val(sph.cover);
+  const ue = G.eccRoll ? mvec(rotAxis(n, G.eccRoll * RAD), u) : u;
+  const centre = add(madd(b, n, cor + lat), mul(ue, -ecc)), back = backSurface(plate, G.augDir);
+  const po = plate.post, pl = { d: val(po.d), l: clampTo(po.lOptions || [po.l], G.post) };
+  const g = { sys, plate, sphere: sph, b, n, u, a, R, cover, centre, lat, cor, ecc, augDir: G.augDir, back, plateR: (val(plate.d) || (val(plate.w) + val(plate.h)) / 2) / 2, post: po.type === 'screw' ? { d: pl.d, l: 0 } : pl, screws: [], central: null };
+  const cs = sys.centralScrew;
+  if (cs && /screw/.test(po.type) && G.central !== 0) g.central = { d: val(cs.d), l: G.central || cs.lengths[Math.floor(cs.lengths.length / 2)] };
+  // peripheral screws
+  const sc = sys.screws, hr = val(sc.holeR), d = val(sc.d), lock = val(sc.lockAngle), z = val(plate.t) * 0.5 + lat;
+  const pos = { S: [hr, 0], I: [-hr, 0], A: [0, hr], P: [0, -hr] };
+  for (const id of ['S', 'I', 'A', 'P']) {
+    const s = (G.screws && G.screws[id]) || {}, p = glenPoint(g, pos[id][0], pos[id][1], z);
+    const up = clamp(s.up || 0, -40, 40), ant = clamp(s.ant || 0, -40, 40);
+    const dir = unit(add(add(mul(n, -1), mul(u, Math.tan(up * RAD))), mul(a, Math.tan(ant * RAD))));
+    g.screws.push({ id, on: s.on !== false && !(sc.n === 2 && (id === 'A' || id === 'P')), p, dir, l: s.l || sc.lengths[0], d, up, ant, lock, angle: Math.acos(clamp(-dot(dir, n), -1, 1)) * DEG, lengths: sc.lengths });
+  }
+  return g;
+}
+const clampTo = (opts, want) => { const v = opts.map(val); return want == null ? v[0] : v.reduce((m, x) => (Math.abs(x - want) < Math.abs(m - want) ? x : m), v[0]); };
+
+/** Bone volumes removed on the glenoid side, as edits for meshField and as a point test. */
+export function glenoidEdits(g) {
+  const local = (p) => { const d = sub(p, g.b); return [dot(d, g.u), dot(d, g.a), dot(d, g.n)]; };
+  const rp = g.plateR, Rs = g.R + 0.8, zs = Math.max(0.6, dot(sub(g.centre, g.b), g.n) - g.R * Math.sin(g.cover * RAD) - 0.5), ec = local(g.centre);
+  const box = (r) => ({ min: g.b.map((v) => v - r), max: g.b.map((v) => v + r) });
+  const ream = (p) => { // under the plate down to its back surface, and a clearance ring for the glenosphere
+    const [x, y, z] = local(p), rho = Math.hypot(x, y), s = rho < rp ? 1 : rp / rho;
+    const plate = Math.max(rho - rp - 0.4, g.back(x * s, y * s) - z), ring = Math.max(Math.hypot(x - ec[0], y - ec[1]) - Rs, zs - z);
+    return Math.max(Math.min(plate, ring), z - 26);
+  };
+  const edits = [{ sdf: ream, box: box(g.R + 28) }], z0 = g.back(0, 0);
+  if (g.post.l) edits.push(drill(glenPoint(g, 0, 0, z0), mul(g.n, -1), g.post.l, g.post.d / 2));
+  if (g.central) edits.push(drill(glenPoint(g, 0, 0, z0), mul(g.n, -1), g.central.l, g.central.d / 2 - 0.4));
+  for (const s of g.screws) if (s.on) edits.push(drill(s.p, s.dir, s.l, s.d / 2 - 0.3));
+  return edits;
+}
+export function drill(p, dir, l, r) {
+  const q = madd(p, dir, l);
+  return { sdf: (x) => { const d = sub(x, p), h = dot(d, dir), e = Math.hypot(d[0] - h * dir[0], d[1] - h * dir[1], d[2] - h * dir[2]); return Math.max(e - r, h - l, -h - 1); }, box: { min: p.map((v, a) => Math.min(v, q[a]) - r - 1), max: p.map((v, a) => Math.max(v, q[a]) + r + 1) } };
+}
+
+/** Points on the plate's bearing surface: [x, y] in polar rings. */
+const discPts = (r, k = 7) => { const out = []; for (let i = 0; i < k; i++) { const q = ((i + 0.5) / k) * r, n = Math.round(6 + 6 * i); for (let j = 0; j < n; j++) out.push([q * Math.cos((2 * Math.PI * j) / n), q * Math.sin((2 * Math.PI * j) / n), q / n]); } return out; };
+
+/** Seating (%) of the back surface on bone after reaming, reaming depth and volume, and density under the plate. */
+export function seating(cx, g) {
+  const P = discPts(g.plateR - 0.4); let w = 0, on = 0, dMax = 0, vol = 0; const hu = [], miss = [];
+  for (const [x, y, a] of P) {
+    const z = g.back(x, y); w += a;
+    const c1 = isScap(cx, glenPoint(g, x, y, z - 0.6)), c2 = isScap(cx, glenPoint(g, x, y, z - 1.6));
+    if (c1 && c2) { on += a; for (let h = 1.5; h <= 7; h += 1.5) hu.push(sample(cx.seg.grid, cx.seg.hu, glenPoint(g, x, y, z - h))); } else miss.push([x, y]);
+    let t = 0; for (let h = 0.4; h < 16; h += 0.8) if (isScap(cx, glenPoint(g, x, y, z + h))) t = h; // bone lateral to the back surface is reamed
+    dMax = Math.max(dMax, t); vol += t * a * 2 * Math.PI * ((g.plateR - 0.4) / 7);
+  }
+  const m = miss.length ? miss.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]) : null;
+  return { pct: (100 * on) / w, reamMax: dMax, reamMl: vol / 1000, hu: hu.length ? median(hu) : NaN, gapDir: m ? Math.atan2(m[1], m[0]) * DEG : null };
+}
+
+/** Bone path of a screw or post: length held in bone, first exit, mean density. */
+export function bonePath(cx, p, dir, l, step = 0.6) {
+  let inside = 0, started = false, exit = null; const hu = [];
+  for (let h = 0; h <= l; h += step) { const q = madd(p, dir, h), s = isScap(cx, q); if (s) { inside += step; started = true; exit = null; hu.push(sample(cx.seg.grid, cx.seg.hu, q)); } else if (started && exit == null) exit = h; }
+  return { inside, exit, hu: hu.length ? hu.reduce((a, b) => a + b, 0) / hu.length : NaN };
+}
+
+/** Aim the peripheral screws: longest dense path inside the cone allowed by the plate; length to the far cortex. */
+export function aimScrews(cx, plan) {
+  const g = placeGlenoid(cx, plan), out = {}, L = g.sys.screws.lengths, max = L[L.length - 1];
+  for (const s of g.screws) {
+    let best = null; const lock = s.lock;
+    // away from the central post: superior screws up, inferior down
+    for (let u = -lock; u <= lock; u += lock / 3) for (let a = -lock; a <= lock; a += lock / 3) {
+      if (Math.hypot(u, a) > lock + 0.1) continue;
+      if ((s.id === 'S' && u < 0) || (s.id === 'I' && u > lock * 0.35) || (s.id === 'A' && a < -lock * 0.4) || (s.id === 'P' && a > lock * 0.4)) continue;
+      const dir = unit(add(add(mul(g.n, -1), mul(g.u, Math.tan(u * RAD))), mul(g.a, Math.tan(a * RAD))));
+      let hold = 0, end = 0, gap = 0, score = 0;
+      for (let h = 0; h <= max; h += 0.8) { const q = madd(s.p, dir, h); if (isScap(cx, q)) { hold += 0.8; end = h; gap = 0; score += 0.8 * clamp(sample(cx.seg.grid, cx.seg.hu, q) / 400, 0.3, 2); } else if (hold > 0) { gap += 0.8; if (gap > 2.4) break; } else if (h > 10) break; }
+      const near = Math.hypot(u, a) / lock; // ties: prefer the straighter screw
+      if (hold > 0 && (!best || score - 0.8 * near > best.score)) best = { score: score - 0.8 * near, u, a, end, hold };
+    }
+    const need = best ? best.end + 1.5 : 0, l = L.filter((x) => x <= need + 1.5).pop();
+    out[s.id] = best && l ? { on: s.on, up: Math.round(best.u), ant: Math.round(best.a), l } : { on: false, up: 0, ant: 0, l: L[0] };
+    if (best && best.hold < 9 && (s.id === 'A' || s.id === 'P')) out[s.id].on = false;
+  }
+  return out;
+}
+
+export function evalGlenoid(cx, plan) {
+  const g = placeGlenoid(cx, plan), an = cx.an, seat = seating(cx, g);
+  const rimInf = madd(an.glenoid.faceCentre, an.glenoid.up, an.glenoid.infEdge), sphInf = madd(g.centre, g.u, -g.R);
+  const bodyPath = g.post.l ? bonePath(cx, glenPoint(g, 0, 0, g.back(0, 0) - 1), mul(g.n, -1), g.post.l - 1) : null;
+  // centre of the bone face without any implant: how far the joint centre moves relative to the native face
+  const screws = g.screws.map((s) => { const q = bonePath(cx, s.p, s.dir, s.l); return { id: s.id, on: s.on, l: s.l, inside: q.inside, hu: q.hu, exit: q.exit != null && s.l - q.exit > 3, angle: s.angle }; });
+  const cp = g.central ? bonePath(cx, glenPoint(g, 0, 0, g.back(0, 0)), mul(g.n, -1), g.central.l) : null;
+  return {
+    g, seat, version: plan.glen.version, tilt: plan.glen.tilt, overhang: dot(sub(rimInf, sphInf), an.frame.U),
+    lateral: dot(sub(g.centre, an.glenoid.pre.c), an.fossa), lateralFace: g.cor + g.lat, post: bodyPath ? { inside: bodyPath.inside / Math.max(1, g.post.l - 1), exit: bodyPath.exit } : null,
+    screws, central: cp ? { inside: cp.inside / g.central.l, l: g.central.l, hu: cp.hu } : null,
+    plateLow: dot(sub(madd(g.b, g.u, -g.plateR), rimInf), an.frame.U), correctionV: plan.glen.version - an.glenoid.inferiorVersion, correctionT: plan.glen.tilt - an.glenoid.inferiorIncl,
+  };
+}
+
+// ═══ humerus ═══
+export const humFrame = (cx, plan) => { const h = cx.an.humerus, r = plan.hum.retro - (plan.nativeRetro ?? NATIVE_RETRO); return { a: h.axis, m: unit(mvec(rotAxis(h.axis, r * RAD), h.headDir)) }; };
+const neckDir = (a, m, deg) => add(mul(a, Math.cos((180 - deg) * RAD)), mul(m, Math.sin((180 - deg) * RAD)));
+
+export function placeHumerus(cx, plan) {
+  const an = cx.an, h = an.humerus, H = plan.hum, { a, m } = humFrame(cx, plan), hemi = plan.kind === 'hemi';
+  const sys = hemi ? sysP(H.sys) : sysH(H.sys);
+  const stemless = sys.type === 'stemless' || sys.type === 'resurfacing';
+  const stem = !stemless && sys.stems ? byId(sys.stems, H.stem) : null;
+  const cutDeg = val(stem && stem.angle != null ? stem.angle : sys.cutDeg) || h.nsa;
+  const k = stemless && sys.type === 'resurfacing' ? h.neck.n : neckDir(a, m, cutDeg), e = unit(perpTo(m, k)), w = cross(k, e);
+  const at = h.axisPoint, ap = unit(cross(a, m)), base = add(at, add(mul(m, H.ml || 0), mul(ap, H.ap || 0))), onCut = madd(h.neck.c, k, H.cut || 0);
+  const t = dot(sub(onCut, base), k) / dot(a, k), o = madd(base, a, t); // stem axis meets the resection plane
+  const s = stem ? { id: stem.id, label: stem.label, len: val(stem.len), distal: val(stem.distal), prox: stem.prox ? val(stem.prox) : Math.min(val(stem.distal) * 1.25, val(stem.distal) + 4), cemented: stem.cemented } : null;
+  const med = stemless ? dot(sub(onCut, o), e) : val((stem && stem.medialOffset) || sys.medialOffset || 0) || 0;
+  const out = { kind: plan.kind, sys, axis: a, m, k, e, w, o, cutDeg, cutPoint: onCut, stem: s, retro: H.retro, stemless };
+  const seat = stemless ? add(o, add(mul(e, med), mul(w, dot(sub(onCut, o), w)))) : madd(o, e, med); out.seat = seat;
+  if (hemi) {
+    const hd = byId(sys.heads, H.head), d = val(hd.d), hh = val(hd.h), R = (hh * hh + (d * d) / 4) / (2 * hh), eccs = (hd.ecc || []).map(val), ec = eccs.length ? eccs.reduce((x, y) => (Math.abs(y - (H.ecc ?? eccs[0])) < Math.abs(x - (H.ecc ?? eccs[0])) ? y : x)) : 0, dir = (H.eccDir || 0) * RAD;
+    const q = add(seat, add(mul(e, ec * Math.cos(dir)), mul(w, ec * Math.sin(dir))));
+    return { ...out, R, headD: d, headH: hh, ecc: ec, q, centre: madd(q, k, hh - R + (H.gap || 0)), metaR: Math.min(d / 2 - 4, 17), metaDepth: 16, peg: sys.type === 'resurfacing' ? { d: 9, l: 22 } : null, onlay: false };
+  }
+  const tray = byId(sys.trays, H.tray), ins = byId(sys.inserts, H.insert), fc = byId(sys.faceDeg, H.face), f = neckDir(a, m, val(fc.v)), spacer = H.spacer || 0;
+  const ec = val(tray.ecc) || 0, dir = (H.trayDir || 0) * RAD, q = add(seat, add(mul(e, ec * Math.cos(dir)), mul(w, ec * Math.sin(dir)))), onlay = sys.type === 'onlay';
+  const R = val(ins.d) / 2, jump = val(ins.jump), trayH = (val(tray.h) || 0) + spacer, rim = add(madd(q, k, trayH), mul(f, val(ins.h)));
+  return { ...out, onlay, face: val(fc.v), f, tray, insert: ins, trayH, q, rim, R, jump, centre: madd(rim, f, R - jump), metaR: (val(sys.meta && sys.meta.d) || 37) / 2, metaDepth: val(sys.meta && sys.meta.depth) || 16 };
+}
+/** Bone volumes removed on the humeral side (cut and preparation). */
+export function humeralEdits(cx, h) {
+  const far = 70, hc = cx.an.humerus.head.c, box = { min: hc.map((v) => v - far), max: hc.map((v) => v + far) };
+  if (h.sys.type === 'resurfacing') { const r = h.R - 2.5; return [{ sdf: (p) => { const d = dot(sub(p, h.q), h.k); return Math.max(-d, r - len(sub(p, h.centre))); }, box }, drill(h.q, mul(h.k, -1), h.peg.l, h.peg.d / 2)]; }
+  const ed = [{ sdf: (p) => -dot(sub(p, h.cutPoint), h.k), box }]; // everything above the resection plane
+  if (h.stem && h.kind === 'reverse' && !h.onlay) { // reamed metaphysis for an inlay cup
+    const dp = Math.min(h.metaDepth, 18);
+    ed.push({ sdf: (p) => { const d = sub(p, h.seat), z = -dot(d, h.k), r = len(madd(d, h.k, z)); return Math.max(r - h.metaR * (1 - 0.35 * clamp(z / dp, 0, 1)), z - dp); }, box });
+  }
+  return ed;
+}
+
+/** Fit of the stem in the canal: filling ratios at the stem's distal quarter. */
+export function stemFit(cx, h) {
+  if (!h.stem) return null;
+  const an = cx.an.humerus, P = an.canal, base = dot(sub(h.o, an.axisPoint), an.axis), lv = (x) => P.reduce((m, c) => (Math.abs(c.h - x) < Math.abs(m.h - x) ? c : m), P[0]);
+  if (!P.length) return null;
+  const at = [], hEnd = base - h.stem.len; let beyond = false;
+  for (const f of [0.7, 0.8, 0.9]) { const x = base - h.stem.len * f, c = lv(x); if (Math.abs(c.h - x) > 6) { beyond = true; continue; } const d = h.stem.distal * (f > 0.85 ? 0.98 : 1.02); at.push({ inner: d / c.inner, min: d / c.minInner, outer: d / c.outer, cortex: c.cortex, innerMm: c.inner }); }
+  const beyondScan = P[P.length - 1].h > hEnd + 4;
+  return { fill: at.length ? Math.max(...at.map((x) => x.outer)) : NaN, canal: at.length ? Math.max(...at.map((x) => x.inner)) : NaN, tight: at.length ? Math.max(...at.map((x) => x.min)) : NaN, canalMm: at.length ? median(at.map((x) => x.innerMm)) : NaN, cortex: at.length ? median(at.map((x) => x.cortex)) : NaN, beyondScan: beyondScan || beyond };
+}
+
+/** Cancellous density of the metaphysis under the resection plane, the head and the tuberosities. */
+export function humeralDensity(cx) {
+  const an = cx.an.humerus, g = cx.seg.grid, hu = cx.seg.hu, core = (c, r, keep = () => true) => { const v = []; for (let x = -r; x <= r; x += 1.2) for (let y = -r; y <= r; y += 1.2) for (let z = -r; z <= r; z += 1.2) if (x * x + y * y + z * z <= r * r) { const p = [c[0] + x, c[1] + y, c[2] + z]; if (keep(p) && isHum(cx, p)) v.push(sample(g, hu, p)); } return v.length > 30 ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+  const inw = unit(sub(an.head.c, an.gtLat));
+  return { head: core(an.head.c, an.head.r * 0.55), meta: core(madd(an.neck.c, an.neck.n, -9), 8), gt: core(madd(an.gtLat, inw, 8.5), 5), lt: core(madd(an.lt, unit(sub(an.neck.c, an.lt)), 6), 4) };
+}
+
+// ═══ the reduced joint ═══
+/** Where the hemi head rests on the glenoid: first contact of a sphere of radius R along the face normal. */
+export function hemiCentre(cx, R) {
+  const g = cx.an.glenoid, S = cx.an.surfaces.scapula, P = S.positions; let t = -1e9; const c = g.faceCentre;
+  for (let i = 0; i < P.length; i += 3) { const d = [P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]], h = dot(d, g.n), rho = len(madd(d, g.n, -h)); if (rho < 15 && h > -8 && h < 8) t = Math.max(t, h + Math.sqrt(Math.max(0, R * R - rho * rho))); }
+  return madd(c, g.n, t > -1e8 ? t : R);
+}
+
+export function evaluate(cx, plan) {
+  const an = cx.an, hemi = plan.kind === 'hemi', h = placeHumerus(cx, plan), ge = hemi ? null : evalGlenoid(cx, plan);
+  const C = hemi ? hemiCentre(cx, h.R) : ge.g.centre, Hc = an.humerus.head.c;
+  // displacement of the arm compared with the scan, both with the humerus held as scanned
+  const move = sub(add(sub(Hc, h.centre), C), Hc), T = sub(C, h.centre);
+  const { L, U, A } = an.frame, F = an.fossa, Uf = unit(perpTo(U, F));
+  const p2 = (p) => { const d = sub(p, an.glenoid.faceCentre); return [dot(d, L), dot(d, U)]; }, ang = (a, b, c) => { const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]]; return Math.acos(clamp((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v)), -1, 1)) * DEG; };
+  // LSA and DSA on the plane of the scapula with the arm at SHARA 104 (arm vertical, average scapula)
+  const Rn = poseAt(cx, plan, { ghAbd: 14 }), mv = (p) => add(mvec(Rn, sub(p, h.centre)), C), sgt = p2(an.glenoid.supTub), acr = p2(an.lm.AL);
+  const out = {
+    h, ge, C, T, translate: T, lateralisation: dot(move, F), distalisation: -dot(move, Uf), anterior: dot(move, A),
+    lsa: ang(sgt, acr, p2(mv(an.humerus.gtLat))), dsa: ang(acr, sgt, p2(mv(an.humerus.gtTop))),
+    stem: stemFit(cx, h), rmove: { gtLat: mv(an.humerus.gtLat), gtTop: mv(an.humerus.gtTop) },
+    glenLateral: ge ? ge.lateralFace : null, sizeMatch: hemi || Math.abs(2 * ge.g.R - 2 * h.R) < 0.1,
+  };
+  if (hemi) {
+    const nat = an.humerus.headPre && an.humerus.headPre.rms < 1.5 ? an.humerus.headPre : an.humerus.head, dv = sub(h.centre, nat.c);
+    out.hemi = { corDev: len(dv), corMed: dot(dv, h.m), corUp: dot(dv, h.axis), nativeR: nat.r, nativeC: nat.c, headDiff: 2 * h.R - 2 * nat.r, aboveGT: dot(sub(h.centre, an.humerus.gtTop), h.axis) + h.R, headR: h.R };
+    out.hemi.cover = cutOverhang(cx, h);
+  }
+  out.tension = tuberosityGap(cx, out);
+  return out;
+}
+
+/** How far the head edge overhangs or falls short of the cut bone: mean and extreme (mm, + overhang). */
+function cutOverhang(cx, h) {
+  const v = [];
+  for (let j = 0; j < 24; j++) { const a = (2 * Math.PI * j) / 24, d = add(mul(h.e, Math.cos(a)), mul(h.w, Math.sin(a))); let r = 0; const p0 = madd(h.cutPoint, h.k, -1), c = madd(p0, h.k, 0); for (let q = 6; q < 36; q += 0.5) if (isHum(cx, madd(c, d, q))) r = q; const edge = madd(sub(h.q, h.cutPoint), h.k, -dot(sub(h.q, h.cutPoint), h.k)), lim = dot(edge, d) + h.headD / 2; v.push({ x: lim - r, a: (a * DEG) | 0 }); }
+  const m = v.reduce((s, q) => (q.x > s.x ? q : s)); return { max: m.x, maxAt: m.a, mean: v.reduce((s, q) => s + q.x, 0) / v.length };
+}
+/** Closest approach of the greater tuberosity to the acromion with the arm at the side. */
+function tuberosityGap(cx, ev) { const c = cx.an.acromion.centre, p = ev.rmove.gtTop; return { acromion: dist(c, p) }; }
+
+/** Humeral rotation (about the joint centre) that brings the shaft to a glenohumeral abduction in the scapular plane, keeping the scanned axial rotation. */
+export function poseAt(cx, plan, { ghAbd }) {
+  const an = cx.an, a = an.humerus.axis, F = an.fossa, Uf = unit(perpTo(an.frame.U, F)), g = ghAbd * RAD;
+  const target = add(mul(Uf, Math.cos(g)), mul(F, -Math.sin(g))); // proximal direction of the shaft: abducting tips it medially
+  const ax = cross(a, target), s = len(ax); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : rotAxis(ax, Math.atan2(s, dot(a, target)));
+}
+
+// ═══ automatic plan ═══
+export function autoPlan(cx, presetId, prefs = {}) {
+  const pre = PRESETS.find((p) => p.id === presetId) || PRESETS[0], an = cx.an, base = { v: 1, preset: pre.id, kind: pre.tag, nativeRetro: prefs.nativeRetro ?? NATIVE_RETRO };
+  if (pre.tag === 'hemi') return autoHemi(cx, { ...base, hum: { sys: pre.humerus } });
+  const Gs = sysG(pre.glenoid), Hs = sysH(pre.humerus), g = an.glenoid, small = (prefs.sex || cx.sex) === 'F' || (!(prefs.sex || cx.sex) && g.height < 34);
+  // glenosphere: anatomy first (glenoid height), then sex; must exist as a liner too
+  const liners = new Set(Hs.inserts.map((i) => val(i.d))), wantD = g.height < 31 ? 34 : small ? 36 : g.height > 38 ? 42 : 39;
+  const sph = Gs.spheres.filter((s) => liners.has(val(s.d))), pool = sph.length ? sph : Gs.spheres;
+  const ranked = [...pool].sort((a, b) => Math.abs(val(a.d) - wantD) - Math.abs(val(b.d) - wantD) || Math.abs(val(a.cor) - 3.5) - Math.abs(val(b.cor) - 3.5) || val(a.ecc) - val(b.ecc)), S0 = ranked[0];
+  const plan = { ...base, glen: { sys: Gs.key, plate: Gs.defaults.baseplate, sphere: S0.id, version: 0, tilt: 0, roll: 0, ap: 0, si: 0, depth: 0, augDir: 0, post: null, central: null, screws: {}, eccRoll: 0 }, hum: {} };
+  // baseplate angles: towards neutral, without over-correcting what little bone there is
+  const V = clamp(g.inferiorVersion, -10, 2), I = clamp(g.inferiorIncl, -10, 0);
+  let best = null;
+  const plates = Gs.baseplates.filter((b) => (val(b.d) || val(b.h)) / 2 <= g.width / 2 + 2.5 && !(b.lat && val(b.lat) > 3.5)), list = plates.length ? plates : [Gs.baseplates[0]];
+  const maxD = Math.max(...list.map((b) => val(b.d) || val(b.h)));
+  for (const pl of list) {
+    const r = (val(pl.d) || val(pl.h)) / 2, aug = pl.wedge ? val(pl.wedge.deg) : 0;
+    const si = g.infEdge + r - 0.5 - g.circle.c[1]; // lower edge of the plate flush with the inferior rim
+    // an augment points at the deficient side: superior and posterior components of the correction needed
+    const needT = I - g.inferiorIncl, needV = V - g.inferiorVersion, dirs = aug ? [Math.round(Math.atan2(-needV, -needT) * DEG / 15) * 15] : [0];
+    if (aug && Math.hypot(needT, needV) < aug * 0.55) continue;
+    for (const d of dirs) for (let depth = -aug / 5; depth <= 9; depth += 0.5) {
+      const p = { ...plan, glen: { ...plan.glen, plate: pl.id, version: V, tilt: I, si, augDir: d, depth } }, gg = placeGlenoid(cx, p), s = seating(cx, gg);
+      const cost = 0.6 * Math.max(0, 85 - s.pct) + 4 * s.reamMl + 2.2 * Math.max(0, s.reamMax - 3) + (aug ? 4 : 0) + 1.2 * Math.max(0, depth - 1) + 1.5 * (maxD - 2 * r) + (r > g.width / 2 + 1 ? 6 : 0) + (pl.lat ? 0.5 * val(pl.lat) : 0);
+      if (!best || cost < best.cost) best = { cost, glen: p.glen, seat: s };
+      if (s.pct > 97 && depth > 1) break;
+    }
+  }
+  plan.glen = best.glen; plan.glen.depth = Math.round(plan.glen.depth * 2) / 2; plan.glen.version = Math.round(V); plan.glen.tilt = Math.round(I); plan.glen.si = Math.round(plan.glen.si * 2) / 2;
+  // overhang of at least 3.5 mm: eccentric sphere of the same size, else a lower plate
+  const over = () => evalGlenoid(cx, plan).overhang;
+  if (over() < 3.5) { const e = pool.filter((s) => val(s.d) === val(S0.d) && val(s.ecc) > 0 && Math.abs(val(s.cor) - val(S0.cor)) < 2).sort((a, b) => val(a.ecc) - val(b.ecc))[0]; if (e) plan.glen.sphere = e.id; }
+  for (let k = 0; k < 5 && over() < 3.5; k++) plan.glen.si -= 0.5;
+  // central fixation: longest post that stays inside bone
+  const plate = byId(Gs.baseplates, plan.glen.plate), opts = (plate.post.lOptions || [plate.post.l]).map(val);
+  plan.glen.post = opts[0]; for (const l of opts) { plan.glen.post = l; const p = evalGlenoid(cx, plan).post; if (!p || p.inside < 0.97) { plan.glen.post = opts[Math.max(0, opts.indexOf(l) - 1)]; break; } }
+  if (Gs.centralScrew && /screw/.test(plate.post.type)) { let pick = Gs.centralScrew.lengths[0]; for (const l of Gs.centralScrew.lengths) { plan.glen.central = l; const c = evalGlenoid(cx, plan).central; if (c.inside * l < l - 3) break; pick = l; } plan.glen.central = pick; }
+  plan.glen.screws = aimScrews(cx, plan);
+  autoHumerus(cx, plan, Hs);
+  return plan;
+}
+
+/** Stem size from the canal, face, and the thinnest construct that restores tension. */
+export function autoHumerus(cx, plan, Hs) {
+  const D = val(byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).d), def = Hs.defaults;
+  const ins = Hs.inserts.filter((i) => val(i.d) === D && !i.constrained);
+  plan.hum = { sys: Hs.key, stem: def.stem, tray: def.tray, insert: (ins[0] || byId(Hs.inserts, def.insert)).id, face: def.face, retro: 20, cut: 0, ml: 0, ap: 0, trayDir: 0, spacer: 0 };
+  plan.hum.stem = bestStem(cx, plan, Hs);
+  linerSet(plan, Hs, D);
+  // thinnest first; thicker only while the arm would be shortened
+  const opts = []; for (const t of Hs.trays.filter((x) => Math.abs((val(x.ecc) || 0) - (val(byId(Hs.trays, def.tray).ecc) || 0)) < 0.01)) for (const i of insertsFor(plan, Hs, D)) opts.push({ t: t.id, i: i.id, h: (val(t.h) || 0) + val(i.h) });
+  opts.sort((a, b) => a.h - b.h);
+  for (const o of opts) { plan.hum.tray = o.t; plan.hum.insert = o.i; if (evaluate(cx, plan).distalisation >= 8) break; if (o === opts[opts.length - 1]) { plan.hum.tray = opts[0].t; plan.hum.insert = opts[0].i; } }
+  return plan;
+}
+/** Liners of a sphere size that fit the chosen stem (size groups such as "1/2", "S"/"L" and the face angle). */
+export function insertsFor(plan, Hs, D, constrained = false) {
+  const st = Hs.stems ? byId(Hs.stems, plan.hum.stem) : null, all = Hs.inserts.filter((i) => val(i.d) === D && Boolean(i.constrained) === constrained);
+  const fits = all.filter((i) => !i.meta || !st || !st.meta || i.meta === st.meta);
+  return (fits.length ? fits : all).slice().sort((a, b) => val(a.h) - val(b.h));
+}
+function linerSet(plan, Hs, D) { const l = insertsFor(plan, Hs, D); if (l.length && !l.some((i) => i.id === plan.hum.insert)) plan.hum.insert = l[0].id; }
+
+export function bestStem(cx, plan, sys) {
+  const st = sys.stems.filter((s) => !s.cemented && s.variant !== 'fracture' && s.variant !== 'long' && s.variant !== 'revision'), list = st.length ? st : sys.stems;
+  const def = byId(sys.stems, (sys.defaults || {}).stem), same = list.filter((s) => s.variant === def.variant && (s.angle == null || def.angle == null || val(s.angle) === val(def.angle))), L = same.length ? same : list;
+  let best = null;
+  for (const s of L) {
+    const f = stemFit(cx, placeHumerus(cx, { ...plan, hum: { ...plan.hum, stem: s.id } })); if (!f || !Number.isFinite(f.fill)) continue;
+    // snug in the canal without exceeding a stem-to-bone filling ratio of about 0.7
+    const c = 10 * Math.max(0, f.tight - 1.0) + Math.abs(f.canal - 0.88) + 5 * Math.max(0, f.fill - 0.7);
+    if (!best || c < best.c) best = { c, id: s.id };
+  }
+  return best ? best.id : def.id;
+}
+
+function autoHemi(cx, plan) {
+  const Ps = sysP(plan.hum.sys), an = cx.an.humerus, nat = an.headPre && an.headPre.rms < 1.5 ? an.headPre : an.head;
+  plan.hum = { sys: Ps.key, stem: Ps.stems ? (Ps.defaults.stem || Ps.stems[0].id) : null, head: Ps.heads[0].id, ecc: 0, eccDir: 0, retro: plan.nativeRetro, cut: 0, ml: 0, ap: 0, gap: 0 };
+  const resurf = Ps.type === 'resurfacing';
+  // closest neck angle to the native one, if the stem comes in several
+  if (Ps.stems) { const ang = [...new Set(Ps.stems.map((s) => (s.angle ? val(s.angle) : null)).filter((x) => x != null))]; if (ang.length) { const a = ang.reduce((m, x) => (Math.abs(x - an.nsa) < Math.abs(m - an.nsa) ? x : m)); const s = Ps.stems.filter((q) => val(q.angle) === a && q.variant === byId(Ps.stems, plan.hum.stem).variant); if (s.length) { plan.hum.stem = s[0].id; plan.hum.stem = bestStem(cx, plan, { ...Ps, stems: s, defaults: { stem: s[0].id } }); } } else plan.hum.stem = bestStem(cx, plan, Ps); }
+  let best = null;
+  for (const hd of Ps.heads) for (const ec of hd.ecc && hd.ecc.length ? hd.ecc.map(val) : [0]) for (let dir = 0; dir < 360; dir += ec ? 15 : 360) for (const cut of resurf ? [-1, 0, 1] : [-3, -2, -1, 0, 1, 2]) {
+    const p = { ...plan, hum: { ...plan.hum, head: hd.id, ecc: ec, eccDir: dir, cut } }, h = placeHumerus(cx, p), dev = dist(h.centre, nat.c), over = 2 * (h.R - nat.r);
+    const cost = dev + 0.9 * Math.max(0, over) + 0.45 * Math.max(0, -over) + 0.35 * Math.abs(cut); // oversizing costs more than undersizing
+    if (!best || cost < best.cost) best = { cost, hum: p.hum };
+  }
+  plan.hum = best.hum;
+  return plan;
+}
+export { PRESETS, sysG, sysH, sysP, val, cupMouth };

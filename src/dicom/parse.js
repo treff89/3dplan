@@ -117,7 +117,7 @@ const TAG = {
   inStackPos: 'x00209057',
   // identifying values read transiently for descriptor screening (never stored)
   patientName: 'x00100010', patientId: 'x00100020', accession: 'x00080050', otherIds: 'x00101000',
-  birthDate: 'x00100030', patientAge: 'x00101010', patientSex: 'x00100040', studyDate: 'x00080020',
+  birthDate: 'x00100030', patientAge: 'x00101010', patientSex: 'x00100040', patientSize: 'x00101020', patientWeight: 'x00101030', contrast: 'x00180010', studyDate: 'x00080020',
   seriesDate: 'x00080021', acquisitionDate: 'x00080022', contentDate: 'x00080023', studyUID: 'x0020000d', seriesUID: 'x0020000e',
 };
 
@@ -219,6 +219,11 @@ export function extractHeader(ds) {
       str(ds, TAG.studyDate) || str(ds, TAG.seriesDate) || str(ds, TAG.acquisitionDate) || str(ds, TAG.contentDate));
     const sx = safeCode(str(ds, TAG.patientSex), 1);
     rec.sex = sx === 'M' || sx === 'F' ? sx : '';
+    // height and weight (rounded) for body mass index; whether contrast was given (yes/no: it changes muscle and bone density)
+    const hm = parseFloat(str(ds, TAG.patientSize)), kg = parseFloat(str(ds, TAG.patientWeight));
+    rec.heightCm = hm > 0.9 && hm < 2.4 ? Math.round(hm * 100) : hm > 90 && hm < 240 ? Math.round(hm) : null; // some scanners store cm
+    rec.weightKg = kg > 25 && kg < 300 ? Math.round(kg) : null;
+    rec.contrast = !!(str(ds, TAG.contrast) || '').replace(/[\0\s]|none|without|^no$/gi, '');
     const d = screenDescriptor(str(ds, TAG.seriesDescription), tokens, 48);
     rec.description = d.value;
     descFlagged = d.flagged;

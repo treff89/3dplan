@@ -1,9 +1,9 @@
 // Anatomy of the segmented shoulder: scapular frame, glenoid face and its pre-disease estimate, humeral head, shaft and
 // tuberosities. Right-shoulder space (see grid.js): lateral -x, anterior -y, superior +z.
-import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mmul, colsOf, fitPlane, fitCircle2, solve3, RAD, DEG } from './vec.js';
+import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mmul, mvec, colsOf, fitPlane, fitCircle2, solve3, RAD, DEG } from './vec.js';
 import { SCAP, HUM, CLAV } from './segment.js';
 import { boneField, meshField, normals } from './mesh.js';
-import { model, fitSSM, vertexOf, startsAt, Near } from './ssm.js';
+import { model, fitSSM, vertexOf, startsAt, rigid, Near } from './ssm.js';
 import { sample, nearest, LAT, ANT, SUP } from './grid.js';
 
 const rot = (ax, d) => rotAxis(ax, d * RAD), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
@@ -128,8 +128,8 @@ export function analyzeAnatomy(seg, S = surfaces(seg)) {
   const hskip = new Set(Hm.sets.H), hpre = fitSSM(Hm, S.humerus, null, { box, skip: hskip, start: hfit }), sphP = fitSphere(Hm.sets.H.map((i) => vertexOf(hpre, i)), 0.95);
   // shaft axis from slice centres below the surgical neck
   const axis = shaftAxis(seg, ax0, headPt, sph.c, sph.r);
-  const neckN0 = fitPlane(Hm.sets.neck.map((i) => vertexOf(hfit, i))); let nn = neckN0.n; if (dot(nn, sub(sph.c, neckN0.c)) < 0) nn = mul(nn, -1);
-  const neckC = mean(Hm.sets.neck.map((i) => vertexOf(hfit, i))), a = axis.dir;
+  // direction the articular surface faces: the model's, carried over by the best alignment of the whole surface
+  const Rh = rigid(Hm.sets.H.map((i) => at3(Hm.mean, i)), artM, null, true).R, nn = unit(mvec(Rh, Hm.vec.headN)), a = axis.dir, neckC = madd(sph.c, nn, Hm.vec.neckFrac * sph.r);
   const headDir = unit(perpTo(nn, a)), nsa = 180 - Math.acos(Math.max(-1, Math.min(1, dot(nn, a)))) * DEG;
   const hsnap = (p) => { const h = S.humerus.near.find(p[0], p[1], p[2], 5); return h ? at3(S.humerus.positions, h.i / 3) : p; };
   const GTs = Hm.sets.GT.map((i) => vertexOf(hfit, i)), LTs = Hm.sets.LT.map((i) => vertexOf(hfit, i));
@@ -138,7 +138,7 @@ export function analyzeAnatomy(seg, S = surfaces(seg)) {
   const humerus = {
     axis: a, axisPoint: axis.point, axisRms: axis.rms, shaftLen: axis.length, headDir, head: sph, headModel: sphM, headPre: sphP, neck: { c: neckC, n: nn }, nsa,
     gtTop, gtLat, lt: hsnap(mean(LTs)), top: headTop, headAboveGT: dot(sub(headTop, gtTop), a), fit: hfit, canal: canalProfile(seg, a, axis.point, dot(sub(gtTop, axis.point), a)),
-    offset: { medial: dot(sub(sph.c, axis.at(sph.c)), headDir), height: 0 }, deltoidInsertion: hsnap(vertexOf(hfit, Hm.lm.DI)), distalCut: axis.length < 60,
+    offset: { medial: dot(sub(sph.c, axis.at(sph.c)), headDir), height: 0 }, deltoidInsertion: madd(madd(axis.at(sph.c), a, -4.4 * sph.r), headDir, -8), distalCut: axis.length < 60,
   };
   // ── relations ──
   const rel = sub(sph.c, glenoid.faceCentre), post = -dot(rel, A), subl = 50 + (100 * post) / (2 * sph.r);
