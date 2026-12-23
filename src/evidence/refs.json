@@ -1,0 +1,548 @@
+{
+ "10.1016/j.jseint.2025.05.001": {
+  "cite": "Shao W et al. JSES Int 2025;9:1636-1644",
+  "title": "Translating humeral posture into prosthetic planning: BMI, humeral abduction resting angle, and simulated range of motion in an Altivate 135° reverse shoulder arthroplasty model.",
+  "quote": "HARA ranged from 0° to 43° (mean 12°), and RSA-HARA from 0° to 54° (mean 26°).",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2025.12.014": {
+  "cite": "Vervaecke AJ et al. J Shoulder Elbow Surg 2026;35:1642-1652",
+  "title": "SECEC Grammont Award 2025: the resting arm position influences impingement-free range of motion and the distalization and lateralization shoulder angle in reverse shoulder arthroplasty using Imascap preoperative planning software.",
+  "quote": "a more abducted resting arm position led to higher LSA and lower DSA values without altering implant position.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2026.03.012": {
+  "cite": "Mitrousias V et al. J Shoulder Elbow Surg 2026;35:2139-2149",
+  "title": "Humeral resting abduction influences LSA and DSA: a radiographic and CT-derived 3D model analysis of rTSA using the Medacta shoulder system.",
+  "quote": "mean DSA decreased from 48° at 10° of HARA to 44° at 20°, and 39° at 30° (P < .001), whereas mean LSA increased from 84° at 10° of HARA to 86° at 20°, and 89° at 30° (P < .001).",
+  "from": "abstract"
+ },
+ "10.1007/s00264-025-06650-w": {
+  "cite": "Vervaecke AJ et al. Int Orthop 2025;49:2697-2705",
+  "title": "The influence of humeral implant alignment on the arm position in the coronal plane after reverse total shoulder arthroplasty.",
+  "quote": "Preoperative HTA (9.5° ± 8.6°) increased significantly to 13.2° ± 10.2° postoperatively (p < .001).",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2026.06.011": {
+  "cite": "Shekhbihi A et al. J Shoulder Elbow Surg 2026;35:2813-2823",
+  "title": "The global glenoid component inclination: why scapulothoracic orientation should be considered when defining glenoid component inclination in reverse total shoulder arthroplasty.",
+  "quote": "Preoperatively, S-HARA averaged 113 ± 10° and HARA 7 ± 8°",
+  "from": "abstract"
+ },
+ "10.1097/CORR.0000000000002003": {
+  "cite": "Moroder P et al. Clin Orthop Relat Res 2022;480:619-631",
+  "title": "Patient Posture Affects Simulated ROM in Reverse Total Shoulder Arthroplasty: A Modeling Study Using Preoperative Planning Software.",
+  "quote": "The following published threshold values were used for classification purposes: Type A ≤ 36°, Type B > 36° to 46°, and Type C ≥ 47°.",
+  "from": "fulltext"
+ },
+ "10.1016/j.jse.2020.01.089": {
+  "cite": "Moroder P et al. J Shoulder Elbow Surg 2020;29:1992-2001",
+  "title": "The influence of posture and scapulothoracic orientation on the choice of humeral component retrotorsion in reverse total shoulder arthroplasty.",
+  "quote": "A highly significant correlation was seen between the CA and scapular internal rotation (R = 0.71, P < .001)",
+  "from": "abstract"
+ },
+ "10.1302/0301-620X.106B11.BJJ-2024-0110.R1": {
+  "cite": "Moroder P et al. Bone Joint J 2024;106-B:1284-1292",
+  "title": "SECEC Grammont Award 2024: The critical role of posture adjustment for range of motion simulation in reverse total shoulder arthroplasty preoperative planning.",
+  "quote": "The largest mean difference was seen in external rotation, being 62° (SD 16°) without adjustment compared to 25° (SD 9°) with posture adjustment (p < 0.001)",
+  "from": "abstract"
+ },
+ "10.1186/s13018-023-03762-0": {
+  "cite": "Siegert P et al. J Orthop Surg Res 2023;18:279",
+  "title": "Practical considerations for determination of scapular internal rotation and its relevance in reverse total shoulder arthroplasty planning.",
+  "quote": "Mean SIR was 44.8° ± 5.9° and 45.6° ± 6.6° in the 3D and 2D model, respectively",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2025.08.010": {
+  "cite": "Johnson MA et al. J Shoulder Elbow Surg 2026;35:1117-1128",
+  "title": "Impact of reverse total shoulder arthroplasty on scapulohumeral rhythm: a systematic review and meta-analysis.",
+  "quote": "patients who underwent rTSA had greater ST upward rotation, quantified as a significantly lower SHR (1.9 vs. 3.2, P = .0238).",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2024.12.018": {
+  "cite": "Manceron A et al. J Shoulder Elbow Surg 2025;34:2258-2268",
+  "title": "Involvement of the scapulothoracic articulation after well-functioning reverse total shoulder arthroplasty.",
+  "quote": "the SHR in the rTSA cohort remains stable throughout abduction, from 2.4 at the beginning to 2.8 at the end",
+  "from": "abstract"
+ },
+ "10.1016/j.xrrt.2021.10.009": {
+  "cite": "Gonzalez FF et al. JSES Rev Rep Tech 2022;2:8-16",
+  "title": "Three-dimensional kinematic evaluation of scapulohumeral rhythm after reverse shoulder arthroplasty: a systematic review and meta-analysis.",
+  "quote": "RSA shoulders have an increased contribution of ST joint during arm elevation, compared with asymptomatic shoulders.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2018.11.074": {
+  "cite": "Boileau P et al. J Shoulder Elbow Surg 2019;28:1281-1290",
+  "title": "The reverse shoulder arthroplasty angle: a new measurement of glenoid inclination for reverse shoulder arthroplasty.",
+  "quote": "The RSA angle (20° ± 5°) needs to be corrected to achieve neutral inclination of the baseplate (RSA angle = 0°).",
+  "from": "abstract"
+ },
+ "10.1302/2633-1462.510.BJO-2024-0097.R1": {
+  "cite": "Mouchantaf M et al. Bone Jt Open 2024;5:851-857",
+  "title": "Optimizing range of motion in reverse shoulder arthroplasty.",
+  "quote": "correcting glenoid inclination (RSA angle 0°) and lateralizing the glenoid component by using an angled bony or metallic augment of 8 to 10 mm provides optimal impingement-free ROM.",
+  "from": "abstract"
+ },
+ "10.1097/CORR.0000000000000340": {
+  "cite": "Tashjian RZ et al. Clin Orthop Relat Res 2018;476:1622-1629",
+  "title": "Superior Baseplate Inclination Is Associated With Instability After Reverse Total Shoulder Arthroplasty.",
+  "quote": "the only factors associated with instability were greater superior baseplate inclination (larger β angle; odds ratio [OR], 1.15",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2020.10.007": {
+  "cite": "Lopiz Y et al. J Shoulder Elbow Surg 2021;30:e378-e391",
+  "title": "Radiographic changes around the glenoid component in primary reverse shoulder arthroplasty at mid-term follow-up.",
+  "quote": "an increased risk of loosening signs associated with superior tilt (OR = 8.92",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2025.11.028": {
+  "cite": "Secci G et al. J Shoulder Elbow Surg 2026;35:1409-1419",
+  "title": "Survival and long-term (minimum 10-year) outcomes of bony increased-offset-reverse shoulder arthroplasty.",
+  "quote": "Superior glenoid tilt is a risk factor for scapular notching and baseplate loosening and should be corrected.",
+  "from": "abstract"
+ },
+ "10.1007/s12178-019-09585-z": {
+  "cite": "Sheth U et al. Curr Rev Musculoskelet Med 2019;12:554-561",
+  "title": "Reverse Total Shoulder Arthroplasty: Implant Design Considerations.",
+  "quote": "placed in 10° of inferior tilt with > 3.5 mm of inferior overhang have been found to provide excellent results.",
+  "from": "abstract"
+ },
+ "10.4055/cios20245": {
+  "cite": "Collotte P et al. Clin Orthop Surg 2021;13:505-512",
+  "title": "Long-term Reverse Total Shoulder Arthroplasty Outcomes: The Effect of the Inferior Shifting of Glenoid Component Fixation.",
+  "quote": "The overhang group had a lower rate of radiographic notching (37% vs. 82.5%, p < 0.05)",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2022.03.014": {
+  "cite": "Dean EW et al. J Shoulder Elbow Surg 2022;31:2106-2115",
+  "title": "Clinical outcomes related to glenosphere overhang in reverse shoulder arthroplasty using a lateralized humeral design.",
+  "quote": "No ideal glenosphere overhang range was identified to maximize function in this study.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2023.11.018": {
+  "cite": "Pak T et al. J Shoulder Elbow Surg 2024;33:S1-S8",
+  "title": "Robert H. Cofield, MD, Award for Best Oral Presentation 2023: Up to 8 mm of glenoid-sided lateralization does not increase the risk of acromial or scapular spine stress fracture following reverse shoulder arthroplasty with a 135° inlay humeral component.",
+  "quote": "For every centimeter increase in delta AHD, there was a 121% increased risk for fracture (OR 2.21, 95% CI 1.33-3.68; P = .012)",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2025.01.018": {
+  "cite": "Noble MB et al. J Shoulder Elbow Surg 2025;34:2414-2421",
+  "title": "Preoperative planning and inferior glenosphere overhang increases the odds of achieving high internal rotation after Univers reverse total shoulder arthroplasty.",
+  "quote": "increased inferior glenoid overhang (OR 1.39, 95% CI 1.07-1.80, P = .013) were associated with a greater chance of being in the high-IR group.",
+  "from": "abstract"
+ },
+ "10.1016/j.jseint.2024.08.185": {
+  "cite": "Galasso LA et al. JSES Int 2025;9:147-154",
+  "title": "Increased glenoid baseplate retroversion improves internal rotation following reverse shoulder arthroplasty.",
+  "quote": "Patients with >10° of postoperative baseplate retroversion gained 20° of IR90 (P = .005) without loss of ER90 (P < .001) compared to patients with <10° of baseplate retroversion.",
+  "from": "abstract"
+ },
+ "10.21037/aoj-23-20": {
+  "cite": "Rojas J et al. Ann Jt 2023;8:37",
+  "title": "Preoperative planning in reverse shoulder arthroplasty: plain radiographs vs. computed tomography scan vs. navigation vs. augmented reality.",
+  "quote": "glenoid component retroversion exceeding 10° posing a risk to implant stability.",
+  "from": "abstract"
+ },
+ "10.2106/JBJS.L.00336": {
+  "cite": "Ho JC et al. J Bone Joint Surg Am 2013;95:e82",
+  "title": "Glenoid component retroversion is associated with osteolysis.",
+  "quote": "excessive postoperative glenoid retroversion (≥15°) was associated with an increased odds of osteolysis (odds ratio = 5.23",
+  "from": "abstract"
+ },
+ "10.1016/j.xrrt.2025.02.010": {
+  "cite": "Puckett CD et al. JSES Rev Rep Tech 2025;5:460-468",
+  "title": "Baseplate coverage in reverse total shoulder arthroplasty: a systematic review.",
+  "quote": "Three systematic reviews cited 50% baseplate coverage as the minimum needed without needing to further address the glenoid bone loss.",
+  "from": "fulltext"
+ },
+ "10.1016/j.jse.2022.01.120": {
+  "cite": "Torkan LF et al. J Shoulder Elbow Surg 2022;31:1385-1392",
+  "title": "Central fixation element type and length affect glenoid baseplate micromotion in reverse shoulder arthroplasty.",
+  "quote": "A central screw and a long central element that engaged cortical bone reduced RSA baseplate micromotion.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2018.09.012": {
+  "cite": "Lung TS et al. J Shoulder Elbow Surg 2019;28:648-653",
+  "title": "Factors contributing to glenoid baseplate micromotion in reverse shoulder arthroplasty: a biomechanical study.",
+  "quote": "Greater bone density, a longer central peg, and longer screws provide improved initial glenoid fixation in an RSA, whereas the number of screws, and the angle of screw insertion do not.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2012.08.013": {
+  "cite": "Hart ND et al. J Shoulder Elbow Surg 2013;22:814-20",
+  "title": "Glenoid screw position in the Encore Reverse Shoulder Prosthesis: an anatomic dissection study of screw relationship to surrounding structures.",
+  "quote": "The screw length was 30 mm for the superior screw holes, 28 mm for the inferior screw holes, 13 mm for the anterior screw holes, and 15 mm for the posterior screw holes.",
+  "from": "abstract"
+ },
+ "10.3390/bioengineering12010042": {
+  "cite": "Ritter D et al. Bioengineering (Basel) 2025;12:42",
+  "title": "Reverse Shoulder Arthroplasty Baseplate Stability Is Affected by Bone Density and the Type and Amount of Augmentation.",
+  "quote": "Corrections of 20° with either augmentation approach increase variability in rotational micromotion.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2019.07.003": {
+  "cite": "Schoch BS et al. J Shoulder Elbow Surg 2020;29:258-265",
+  "title": "Optimal glenosphere size cannot be determined by patient height.",
+  "quote": "on the basis of improvements in ROM and PROMs, no recommendation can be made for surgeons to select a particular glenosphere size based on a patient's height.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2020.09.041": {
+  "cite": "Nunes B et al. J Shoulder Elbow Surg 2021;30:1700-1713",
+  "title": "Lateralized versus nonlateralized glenospheres in reverse shoulder arthroplasty: a systematic review with meta-analysis.",
+  "quote": "Notching rate was significantly lower in the L-RSA group (odds ratio = 0.14), both for osseous and metallic lateralization.",
+  "from": "abstract"
+ },
+ "10.1097/CORR.0000000000001526": {
+  "cite": "Huish EG et al. Clin Orthop Relat Res 2021;479:198-204",
+  "title": "Adjusting Implant Size and Position Can Improve Internal Rotation After Reverse Total Shoulder Arthroplasty in a Three-dimensional Computational Model.",
+  "quote": "Increased glenosphere overhang, varus neck-shaft angle, and humeral anteversion improved internal rotation in a computational model, while glenoid lateralization alone did not.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2017.03.032": {
+  "cite": "Werner BS et al. J Shoulder Elbow Surg 2017;26:1726-1731",
+  "title": "The influence of humeral neck shaft angle and glenoid lateralization on range of motion in reverse shoulder arthroplasty.",
+  "quote": "The use of the 135° model with 5 mm of glenoid lateralization provided the best results in impingement-free range of motion, except for abduction.",
+  "from": "abstract"
+ },
+ "10.1007/s00264-019-04365-3": {
+  "cite": "Werthel JD et al. Int Orthop 2019;43:2349-2360",
+  "title": "Lateralization in reverse shoulder arthroplasty: a descriptive analysis of different implants in current practice.",
+  "quote": "global lateral offset of all designs in this study varied between 13.1 and 35.8 mm.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2018.02.036": {
+  "cite": "Boutsiadis A et al. J Shoulder Elbow Surg 2018;27:1226-1234",
+  "title": "The lateralization and distalization shoulder angles are important determinants of clinical outcomes in reverse shoulder arthroplasty.",
+  "quote": "values between 75° and 95° were correlated with better active external rotation",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2023.05.031": {
+  "cite": "Imiolczyk JP et al. J Shoulder Elbow Surg 2024;33:121-129",
+  "title": "Lateralization and distalization shoulder angles do not predict outcomes in reverse shoulder arthroplasty for cuff tear arthropathy.",
+  "quote": "Neither the linear nor parabolic regression calculations for the LSA or DSA revealed significant associations with any of the clinical outcomes.",
+  "from": "abstract"
+ },
+ "10.1016/j.jseint.2025.04.004": {
+  "cite": "Surucu S et al. JSES Int 2025;9:1303-1311",
+  "title": "Lateralization and distalization shoulder angles may not predict clinical outcomes in reverse total shoulder arthroplasty: a systematic review and meta-analysis.",
+  "quote": "The overall correlation coefficient for LSA and DSA with postoperative outcomes was 0.023",
+  "from": "abstract"
+ },
+ "10.2106/JBJS.23.01203": {
+  "cite": "Moverman MA et al. J Bone Joint Surg Am 2024;106:1384-1394",
+  "title": "Implant-Positioning and Patient Factors Associated with Acromial and Scapular Spine Fractures After Reverse Shoulder Arthroplasty: A Study by the ASES Complications of RSA Multicenter Research Group.",
+  "quote": "female sex (OR = 1.74, p = 0.003)",
+  "from": "abstract"
+ },
+ "10.1016/j.jseint.2023.04.006": {
+  "cite": "Kriechling P et al. JSES Int 2023;7:812-818",
+  "title": "Predictive factors of acromial fractures following reverse total shoulder arthroplasty: a subgroup analysis of 860 shoulders.",
+  "quote": "analysis of Levy III SSF revealed a higher postoperative LSA (89° ± 10° vs. 83° ± 9°, P = .015), a lower postoperative DSA (45° ± 8° vs. 53° ± 12°, P = .002)",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2011.08.049": {
+  "cite": "Jobin CM et al. J Shoulder Elbow Surg 2012;21:1269-77",
+  "title": "Reverse total shoulder arthroplasty for cuff tear arthropathy: the clinical effect of deltoid lengthening and center of rotation medialization.",
+  "quote": "Deltoid lengthening that achieved an acromion-greater tuberosity distance exceeding 38 mm had a 90% positive predictive value of obtaining 135° of active forward elevation.",
+  "from": "abstract"
+ },
+ "10.1007/s00264-013-2175-z": {
+  "cite": "Lädermann A et al. Int Orthop 2014;38:991-1000",
+  "title": "Arm lengthening after reverse shoulder arthroplasty: a review.",
+  "quote": "Excessive arm lengthening should be avoided, with zero to two centimetres of lengthening being a reasonable goal to avoid postoperative neurological impairment.",
+  "from": "abstract"
+ },
+ "10.1016/j.otsr.2022.103502": {
+  "cite": "Hao KA et al. Orthop Traumatol Surg Res 2023;109:103502",
+  "title": "Influence of humeral lengthening on clinical outcomes in reverse shoulder arthroplasty.",
+  "quote": "The previously purported 25mm threshold for humeral lengthening did not predict improved patient outcomes.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2011.04.020": {
+  "cite": "Lädermann A et al. J Shoulder Elbow Surg 2012;21:336-41",
+  "title": "Influence of arm lengthening in reverse shoulder arthroplasty.",
+  "quote": "the postoperative AAE was significantly greater after arm lengthening, 145° versus 122°",
+  "from": "abstract"
+ },
+ "10.3390/jpm13050771": {
+  "cite": "Yoon DJY et al. J Pers Med 2023;13:771",
+  "title": "Preoperative Planning for Reverse Shoulder Arthroplasty: Does the Clinical Range of Motion Match the Planned 3D Humeral Displacement?",
+  "quote": "A non-statistically significant increase in shoulder flexion was observed for humeral distalization beyond 38 mm",
+  "from": "abstract"
+ },
+ "10.2106/JBJS.23.00893": {
+  "cite": "Wiater JM et al. J Bone Joint Surg Am 2024;106:1181-1188",
+  "title": "Humeral Component Version Has No Effect on Outcomes Following Reverse Total Shoulder Arthroplasty: A Prospective, Double-Blinded, Randomized Controlled Trial.",
+  "quote": "Securing the humeral component at neutral version or 30° of retroversion in rTSA resulted in similar active shoulder external rotation, internal rotation, forward elevation, abduction, and strength measurements",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2025.03.017": {
+  "cite": "Ventura-Parellada C et al. J Shoulder Elbow Surg 2026;35:2-10",
+  "title": "Humeral component retroversion in the Comprehensive Reverse Shoulder System arthroplasty: rotations, clinical outcomes, and quality-of-life analysis in a prospective randomized study.",
+  "quote": "Humeral retroversion at 30° improved ER1.",
+  "from": "abstract"
+ },
+ "10.3390/jcm10245745": {
+  "cite": "Jassim SS et al. J Clin Med 2021;10:5745",
+  "title": "Does Humeral Component Version Affect Range of Motion and Clinical Outcomes in Reverse Total Shoulder Arthroplasty? A Systematic Review.",
+  "quote": "Humeral stem implantation in RTSA at 20° of retroversion and greater appears to be associated with higher post-operative outcome scores and a greater range of motion",
+  "from": "abstract"
+ },
+ "10.1007/s00402-023-05129-w": {
+  "cite": "Kramer M et al. Arch Orthop Trauma Surg 2024;144:663-672",
+  "title": "The effects of length and width of the stem on proximal humerus stress shielding in uncemented primary reverse total shoulder arthroplasty.",
+  "quote": "short stems should be chosen with a filling ratio at the metaphyseal and distal position below 0.7.",
+  "from": "abstract"
+ },
+ "10.1530/EOR-2025-0139": {
+  "cite": "Kramer M et al. EFORT Open Rev 2026;11:119-130",
+  "title": "Clinical relevance, classification, and risk factors for stress shielding in total shoulder arthroplasty: a systematic review and meta-analysis of clinical outcomes.",
+  "quote": "high stem-to-humerus filling ratios (FRs), with threshold values of <0.7 or <0.8.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2022.05.002": {
+  "cite": "Larose G et al. J Shoulder Elbow Surg 2022;31:2410-2420",
+  "title": "Inlay versus onlay humeral design for reverse shoulder arthroplasty: a systematic review and meta-analysis.",
+  "quote": "Onlay implants have a low rate of scapular notching but a higher rate of scapular spine fracture.",
+  "from": "abstract"
+ },
+ "10.1186/s10195-026-00968-w": {
+  "cite": "He X et al. J Orthop Traumatol 2026;27:73",
+  "title": "Complications and revisions of inlay versus onlay design for reverse shoulder arthroplasty: a meta analysis and systematic review.",
+  "quote": "the differences in fracture, dislocation, loosening rates, revision rates",
+  "from": "abstract"
+ },
+ "10.1016/j.xrrt.2023.01.009": {
+  "cite": "Gregory JM et al. JSES Rev Rep Tech 2023;3:285-288",
+  "title": "Preoperative metaphyseal cancellous bone density is associated with intraoperative conversion to stemmed total shoulder arthroplasty.",
+  "quote": "A threshold of 20 HU can be used to predict which patients are more likely to require stemmed components.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2022.05.008": {
+  "cite": "Levin JM et al. J Shoulder Elbow Surg 2022;31:2481-2487",
+  "title": "Simple preoperative radiographic and computed tomography measurements predict adequate bone quality for stemless total shoulder arthroplasty.",
+  "quote": "a cutoff value of 14.4 HU resulted in a sensitivity of 95% and a specificity of 100%.",
+  "from": "abstract"
+ },
+ "10.1111/os.14364": {
+  "cite": "Liu G et al. Orthop Surg 2025;17:1124-1132",
+  "title": "Opportunistic Screening for Local Osteoporosis of the Proximal Humerus on the Basis of Hounsfield Units: A Study of Patients With Rotator Cuff Tears.",
+  "quote": "the threshold HU values for diagnosing proximal humeral osteoporosis were obtained: proximal humerus = 47.44, humeral head = 97.62, greater tuberosity = 10.9, and lesser tuberosity = 5.38.",
+  "from": "abstract"
+ },
+ "10.1016/j.jseint.2021.09.004": {
+  "cite": "Ehrlich JH et al. JSES Int 2022;6:32-39",
+  "title": "Trabecular bone density distribution in the scapula of patients undergoing reverse shoulder arthroplasty.",
+  "quote": "The coracoid superolateral (270 ± 45.6 HU) to the suprascapular notch was significantly less dense than the inferior (356 ± 63.6 HU",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2021.07.029": {
+  "cite": "Werthel JD et al. J Shoulder Elbow Surg 2022;31:165-174",
+  "title": "Three-dimensional muscle loss assessment: a novel computed tomography-based quantitative method to evaluate rotator cuff muscle fatty infiltration.",
+  "quote": "The mean values of 3DFI and 3DML were 0.9% and 5.3% for Goutallier 0, 2.9% and 25.6% for Goutallier 1, 11.4% and 49.5% for Goutallier 2, 20.7% and 59.7% for Goutallier 3, and 29.3% and 70.2% for Goutallier 4, respectively.",
+  "from": "abstract"
+ },
+ "10.1371/journal.pone.0174361": {
+  "cite": "Yoon JP et al. PLoS One 2017;12:e0174361",
+  "title": "Deltoid muscle volume affects clinical outcome of reverse total shoulder arthroplasty in patients with cuff tear arthropathy or irreparable cuff tears.",
+  "quote": "the preoperative deltoid muscle volume significantly affected the functional outcome following RTSA",
+  "from": "abstract"
+ },
+ "10.5435/JAAOSGlobal-D-26-00145": {
+  "cite": "Knazek E et al. J Am Acad Orthop Surg Glob Res Rev 2026;10:e26.00145",
+  "title": "Deltoid Muscle Volume Correlates With Patient Outcome After Reverse Shoulder Arthroplasty.",
+  "quote": "A strong positive correlation was observed with deltoid muscle volume and abduction strength",
+  "from": "abstract"
+ },
+ "10.1007/s11999-014-4047-2": {
+  "cite": "Wiater BP et al. Clin Orthop Relat Res 2015;473:663-73",
+  "title": "Preoperative deltoid size and fatty infiltration of the deltoid and rotator cuff correlate to outcomes after reverse total shoulder arthroplasty.",
+  "quote": "Quantitative deltoid fatty infiltration (7.91%±4.32%) correlated with decreased postoperative ASES scores",
+  "from": "abstract"
+ },
+ "10.2106/JBJS.I.00001": {
+  "cite": "Ackland DC et al. J Bone Joint Surg Am 2010;92:1221-30",
+  "title": "Moment arms of the shoulder musculature after reverse total shoulder arthroplasty.",
+  "quote": "significant increases in the abductor moment arms of the anterior subregion of the deltoid (mean increase = 10.4 mm; 95% confidence interval = 7.5 to 13.3 mm) and the middle subregion of the deltoid (mean increase = 15.5 mm",
+  "from": "abstract"
+ },
+ "10.2106/JBJS.J.01861": {
+  "cite": "Ackland DC et al. J Bone Joint Surg Am 2012;94:1886-95",
+  "title": "Axial rotation moment arms of the shoulder musculature after reverse total shoulder arthroplasty.",
+  "quote": "Reverse total shoulder arthroplasty may result in complete loss of external rotation function if the teres minor and infraspinatus muscles are damaged.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2015.09.015": {
+  "cite": "Walker DR et al. J Shoulder Elbow Surg 2016;25:581-8",
+  "title": "How do deltoid muscle moment arms change after reverse total shoulder arthroplasty?",
+  "quote": "Anterior and lateral deltoid moment arms were significantly larger in the RTSA group at the initial elevation of the arm.",
+  "from": "abstract"
+ },
+ "10.2106/JBJS.F.01075": {
+  "cite": "Simovitch RW et al. J Bone Joint Surg Am 2007;89:934-9",
+  "title": "Impact of fatty infiltration of the teres minor muscle on the outcome of reverse total shoulder arthroplasty.",
+  "quote": "Group 1 had a net gain of 9 degrees of external rotation with the arm at the side compared with an average net loss of 7 degrees in group 2 (p < 0.001).",
+  "from": "abstract"
+ },
+ "10.1007/s00402-023-04935-6": {
+  "cite": "Ducharne L et al. Arch Orthop Trauma Surg 2023;143:6487-6496",
+  "title": "Factors that affect external rotation following reverse shoulder arthroplasty: a retrospective multi-centre study on 501 shoulders.",
+  "quote": "worse in shoulders with absent/atrophic teres minor muscles (β, - 10.06)",
+  "from": "abstract"
+ },
+ "10.1016/j.jseint.2020.09.019": {
+  "cite": "Kwapisz A et al. JSES Int 2021;5:109-113",
+  "title": "Infraspinatus or teres minor fatty infiltration does not influence patient outcomes after reverse shoulder arthroplasty with a lateralized glenoid.",
+  "quote": "in a more lateralized RSA, neither teres minor nor infraspinatus fatty infiltration appear to negatively influence ROM or PROs",
+  "from": "abstract"
+ },
+ "10.3390/jcm10143014": {
+  "cite": "Corona K et al. J Clin Med 2021;10:3014",
+  "title": "Clinical Outcomes and Joint Stability after Lateralized Reverse Total Shoulder Arthroplasty with and without Subscapularis Repair: A Meta-Analysis.",
+  "quote": "it seems reasonable to reinsert the subscapularis whenever it is present, in good tissue conditions, and with no evidence of fatty degeneration of its muscle belly.",
+  "from": "abstract"
+ },
+ "10.1177/1758573220906764": {
+  "cite": "Yeazell ST et al. Shoulder Elbow 2021;13:296-302",
+  "title": "The role of acromial morphometry in the development of acromial stress fracture following reverse total shoulder arthroplasty.",
+  "quote": "Fracture and non-fracture cohort measurements demonstrated a median lateral thickness of 6.8 and 8.7 mm (p = 0.010)",
+  "from": "abstract"
+ },
+ "10.1016/j.jsea.2026.100016": {
+  "cite": "Vanlommel J et al. J Shoulder Elb Arthroplast 2026;10:100016",
+  "title": "Risk factors for acromial stress fractures following primary reverse total shoulder arthroplasty: the impact of prior acromioplasty and radiographic parameters.",
+  "quote": "while AT and prior acromioplasty were not significant.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2011.07.032": {
+  "cite": "Namdari S et al. J Shoulder Elbow Surg 2012;21:1177-83",
+  "title": "Defining functional shoulder range of motion for activities of daily living.",
+  "quote": "flexion, 121° ± 6.7°; extension, 46° ± 5.3°; abduction, 128° ± 7.9°; cross-body adduction, 116° ± 9.1°; external rotation with the arm 90° abducted, 59° ± 10°; and internal rotation with the arm at the side, 102° ± 7.7°.",
+  "from": "abstract"
+ },
+ "10.1016/j.gaitpost.2019.02.024": {
+  "cite": "Doğan M et al. Gait Posture 2019;70:141-147",
+  "title": "Functional range of motion in the upper extremity and trunk joints: Nine functional everyday tasks with inertial sensors.",
+  "quote": "37.85° extension, 91.18° flexion, 1.25° adduction, 39.45° abduction, 63.6° internal rotation, 21.8° external rotation in the dominant shoulder",
+  "from": "abstract"
+ },
+ "10.1080/09593985.2017.1422206": {
+  "cite": "Oosterwijk AM et al. Physiother Theory Pract 2018;34:505-528",
+  "title": "Shoulder and elbow range of motion for the performance of activities of daily living: A systematic review.",
+  "quote": "For shoulder flexion and abduction approximately 130° was necessary.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2023.11.031": {
+  "cite": "Gauci MO et al. J Shoulder Elbow Surg 2024;33:1771-1780",
+  "title": "Is preoperative 3D planning reliable for predicting postoperative clinical differences in range of motion between two stem designs in reverse shoulder arthroplasty.",
+  "quote": "AFE and abduction were systematically underestimated (126° ± 16° and 95° ± 13° simulated vs. 150° ± 24° and 114° ± 13° postoperatively; P < .001), whereas ER was systematically overestimated (50° ± 19° simulated vs. 36° ± 19° postoperatively; P < .001).",
+  "from": "abstract"
+ },
+ "10.5435/JAAOS-D-21-00797": {
+  "cite": "Saini SS et al. J Am Acad Orthop Surg 2022;30:e415-e422",
+  "title": "Clinical Outcomes After Reverse Total Shoulder Arthroplasty in Patients With Primary Glenohumeral Osteoarthritis Compared With Rotator Cuff Tear Arthropathy: Does Preoperative Diagnosis Make a Difference?",
+  "quote": "Patients with a preoperative diagnosis of GHOA demonstrated significantly better postoperative active forward elevation (138.6° versus 127.3°; P < 0.01), external rotation (54.2° versus 43.8°; P < 0.01)",
+  "from": "abstract"
+ },
+ "10.1016/j.jses.2019.06.003": {
+  "cite": "Chelli M et al. JSES Open Access 2019;3:162-167",
+  "title": "Reverse shoulder arthroplasty in patients aged 65 years or younger: a systematic review of the literature.",
+  "quote": "The mean weighted American Shoulder and Elbow Surgeons score, active forward elevation, and external rotation were 64 points, 121°, and 29°, respectively",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2023.12.017": {
+  "cite": "Parsons M et al. J Shoulder Elbow Surg 2024;33:1781-1788",
+  "title": "Impact of accumulating risk factors on the incidence of dislocation after primary reverse total shoulder arthroplasty using a medial glenoid-lateral humerus onlay prosthesis.",
+  "quote": "rTSA patients with the greatest risk of dislocation were those of male sex, age ≤67 years at the time of surgery, patients with body mass index ≥31, patients who received cemented humeral stems, patients who received glenospheres having a diameter >40 mm",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2023.08.029": {
+  "cite": "Simovitch RW et al. J Shoulder Elbow Surg 2024;33:108-120",
+  "title": "Prognostic value of the Walch classification for patients before and after shoulder arthroplasty performed for osteoarthritis with an intact rotator cuff.",
+  "quote": "There were no statistically significant differences in humeral lucency rate, glenoid lucency rate (aTSA), scapular notching rate (rTSA), complication rates, or revision rates between Walch glenoid types after TSA",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2016.03.010": {
+  "cite": "Bercik MJ et al. J Shoulder Elbow Surg 2016;25:1601-6",
+  "title": "A modification to the Walch classification of the glenoid in primary glenohumeral osteoarthritis using three-dimensional imaging.",
+  "quote": "pathologic retroversion of at least 15° or subluxation of 70%, or both.",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2025.06.021": {
+  "cite": "Boileau P et al. J Shoulder Elbow Surg 2026;35:421-437",
+  "title": "Pyrocarbon hemiarthroplasty for the treatment of shoulder osteoarthritis in young, active patients: survival and risk factors for revision.",
+  "quote": "Nonanatomic humeral reconstruction with oversizing of the pyrocarbon head occurred in 24% and was associated with significantly higher rates of increased glenoid erosion (odds ratio 3.46",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2021.06.002": {
+  "cite": "Cointat C et al. J Shoulder Elbow Surg 2022;31:113-122",
+  "title": "Short-term outcomes and survival of pyrocarbon hemiarthroplasty in the young arthritic shoulder.",
+  "quote": "Nonanatomic reconstruction of the proximal humerus (center of rotation of the prosthesis > 3 mm from the anatomic center) occurred in 29% (18 of 62 patients)",
+  "from": "abstract"
+ },
+ "10.1016/j.jsea.2026.100067": {
+  "cite": "Droz LG et al. J Shoulder Elb Arthroplast 2026;10:100067",
+  "title": "Short- to midterm outcomes following pyrocarbon glenohumeral hemiarthroplasty: a retrospective review.",
+  "quote": "Glenoid erosion progressed in 12 patients (46.2%), 7 of whom were overstuffed (58.3%).",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2014.02.013": {
+  "cite": "Alolabi B et al. J Shoulder Elbow Surg 2014;23:1740-6",
+  "title": "Radiographic assessment of prosthetic humeral head size after anatomic shoulder arthroplasty.",
+  "quote": "A difference in COR of >3.0 mm was considered clinically significant",
+  "from": "abstract"
+ },
+ "10.1016/j.jsea.2026.100108": {
+  "cite": "Rice SW et al. J Shoulder Elb Arthroplast 2026;10:100108",
+  "title": "Stemmed pyrocarbon hemiarthroplasty for glenohumeral arthropathy: a systematic review and meta-analysis.",
+  "quote": "The pooled all-cause revision rate was 5.0% (95% CI 3.3%-7.4%",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2024.05.026": {
+  "cite": "Barret H et al. J Shoulder Elbow Surg 2025;34:739-749",
+  "title": "Long-term (minimum 10 years) survival and outcomes of pyrocarbon interposition shoulder arthroplasty.",
+  "quote": "Revision surgery was significantly higher in biconcave (type B2) glenoid (44%) compared with concentric (type A) glenoid (2%)",
+  "from": "abstract"
+ },
+ "10.1016/j.jse.2026.05.028": {
+  "cite": "Ranieri R et al. J Shoulder Elbow Surg 2026;35:S19-S31",
+  "title": "B2 and B3 glenoid osteoarthirtis: outcomes of corrective and concentric (C2) reaming of the glenoid combined with pyrocarbon hemiarthroplasty.",
+  "quote": "At a mean follow-up of 4.5 years (2-9.5 years), the prosthesis survival was 95% (39 of 41).",
+  "from": "abstract"
+ },
+ "10.2106/00004623-200403000-00017": {
+  "cite": "Nyffeler RW et al. J Bone Joint Surg Am 2004;86:575-80",
+  "title": "Influence of humeral prosthesis height on biomechanics of glenohumeral abduction. An in vitro study.",
+  "quote": "Insertion of the prosthesis in positions that were 5 and 10 mm too high resulted in significant and marked reductions of the maximum abduction angle of 10 degrees",
+  "from": "abstract"
+ },
+ "10.2106/00004623-199274040-00004": {
+  "cite": "Iannotti JP et al. J Bone Joint Surg Am 1992;74:491-500",
+  "title": "The normal glenohumeral relationships. An anatomical study of one hundred and forty shoulders.",
+  "quote": "The superior most point on the humeral articular surface was an average of 8 +/- 3.2 millimeters (range, three to twenty millimeters) cephalad to the top of the greater tuberosity.",
+  "from": "abstract"
+ },
+ "10.1186/s12891-016-1373-4": {
+  "cite": "Mathews S et al. BMC Musculoskelet Disord 2017;18:9",
+  "title": "Glenoid morphology in light of anatomical and reverse total shoulder arthroplasty: a dissection- and 3D-CT-based study in male and female body donors.",
+  "quote": "in males, glenoid height 39.5 mm ± 3.5, and width 30.3 mm ± 3.3, and in females, glenoid height 34.8 mm ± 2.2, and width 26.2 mm ± 1.6.",
+  "from": "abstract"
+ },
+ "10.7759/cureus.78181": {
+  "cite": "Aminata IW et al. Cureus 2025;17:e78181",
+  "title": "Three-Dimensional Morphometry Findings of the Proximal Humerus of the Indonesian Population.",
+  "quote": "Humeral head diameter | Male | 49.08 | 3.12 | 8.92 | <0.001 | Female | 42.21 | 3.7 |",
+  "from": "fulltext"
+ },
+ "10.1016/j.jse.2014.02.020": {
+  "cite": "Matsumura N et al. J Shoulder Elbow Surg 2014;23:1724-30",
+  "title": "Morphologic features of humeral head and glenoid version in the normal glenohumeral joint.",
+  "quote": "The values of humeral head retroversion were widely distributed from -2° to 60°, with an average of 26° ± 11°. Average glenoid retroversion was 1° ± 3°",
+  "from": "abstract"
+ },
+ "10.1007/s43465-020-00321-1": {
+  "cite": "Bodanki C et al. Indian J Orthop 2021;55:861-868",
+  "title": "Three Dimensional Anthropometric Analysis of Glenoid Anatomy in Normal Indian Population.",
+  "quote": "version 0.07 ± 5.38° (- 11° to + 10.85°) and inclination 6.68 ± 5.49°",
+  "from": "abstract"
+ }
+}
