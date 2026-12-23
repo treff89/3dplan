@@ -139,3 +139,16 @@ test('native version: predicted without the elbow, the same on every orientation
   const f = shapeFrame(Q, mvec(R, h.head.c), h.head.r, mvec(R, h.axis), mvec(R, h.axisPoint));
   assert.ok(dot(headFromShape(f).n, mvec(R, headFromShape(h.shape).n)) > 0.9999);
 });
+
+test('a head that touches the glenoid is separated along the joint line', async () => {
+  const { splitJoint } = await import('../src/shoulder/segment.js'), mm = 0.8, d = [90, 90, 90], n = d[0] * d[1] * d[2], hu = new Int16Array(n), lab = new Uint8Array(n), truth = new Uint8Array(n), c = [30, 45, 45], R = 24 / mm;
+  for (let k = 0, v = 0; k < d[2]; k++) for (let j = 0; j < d[1]; j++) for (let i = 0; i < d[0]; i++, v++) {
+    const e = Math.hypot(i - c[0], j - c[1], k - c[2]), head = e < R, joint = e >= R && e < R + 1.5 / mm, gl = e >= R + 1.5 / mm && i > c[0] && Math.hypot(j - c[1], k - c[2]) < 17 / mm && i < 84;
+    hu[v] = head ? (e > R - 2 / mm ? 500 : 60) : joint ? 40 : gl ? (e < R + 3.5 / mm || Math.hypot(j - c[1], k - c[2]) > 15 / mm || i > 80 ? 450 : 30) : 20; truth[v] = head ? 2 : gl ? 1 : 0;
+    // the faulty label: the humerus takes the joint space and the glenoid's own cortex, the marrow behind it is missed
+    lab[v] = head || ((joint || (gl && e < R + 3.5 / mm)) && i > c[0] && Math.hypot(j - c[1], k - c[2]) < 17 / mm) ? 2 : gl && hu[v] > 200 ? 1 : 0;
+  }
+  const bad = (l) => { let s = 0; for (let v = 0; v < n; v++) if (truth[v] === 1 && l[v] === 2) s++; return s; }, before = bad(lab), g = { grid: 0, dims: d, voxel: mm, origin: [0, 0, 0], hu }, r = splitJoint(lab, g);
+  assert.ok(r && Math.abs(r.r - 24) < 2, `radius ${r && r.r}`); assert.ok(before > 3000 && bad(lab) < 0.15 * before, `${before} -> ${bad(lab)}`);
+  let lost = 0, all = 0; for (let v = 0; v < n; v++) if (truth[v] === 2) { all++; if (lab[v] !== 2) lost++; } assert.ok(lost < 0.02 * all, `lost ${lost}/${all}`);
+});

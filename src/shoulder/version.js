@@ -83,10 +83,9 @@ function distalPoints(seg, volume, f) {
 /** Native retroversion (deg, + = head faces behind the epicondylar axis): { deg, sd, mae, method, label, tea }. h: anatomy of the humerus. */
 export function nativeVersion(seg, h, volume = null) {
   const f = h.shape, az = angleOf(f, h.headDir), p = predictElbow(seg, f), out = (az2, o) => ({ deg: Math.round(wrap(az - az2)), sd: o.sd, mae: o.mae, tea: dirAt(f, az2), ...o });
+  const sdHead = h.neck.from === 'surface' ? 5 : 7, plus = (sd) => Math.round(Math.hypot(sd, sdHead) * 10) / 10; // the direction of the head is itself uncertain on a CT surface
   let e = null; try { const pts = distalPoints(seg, volume, f); e = pts && elbowFromPoints(pts, f, p.az); } catch { e = null; }
-  if (e) return out(e.az, { method: 'measured', sd: e.sd, mae: e.mae, label: 'measured at the elbow, which is in the scan', estimate: Math.round(wrap(az - p.az)) });
-  const r = out(p.az, { method: 'estimated', sd: p.sd, mae: p.mae, shaftMm: p.L, label: `estimated from the shape of the proximal humerus${p.L ? ` and ${p.L} mm of shaft` : ''}; the elbow is not in the scan` });
-  if (h.neck.from !== 'surface') r.sd = Math.round(Math.hypot(r.sd, 6) * 10) / 10; // the head direction itself is estimated too
-  return r;
+  if (e) return out(e.az, { method: 'measured', sd: plus(e.sd), mae: e.mae, label: 'measured at the elbow, which is in the scan', estimate: Math.round(wrap(az - p.az)) });
+  return out(p.az, { method: 'estimated', sd: plus(p.sd), mae: p.mae, shaftMm: p.L, label: `estimated from the shape of the proximal humerus${p.L ? ` and ${p.L} mm of shaft` : ''}; the elbow is not in the scan` });
 }
 export const VERSION_CONST = { deg: VERSION.const, mae: VERSION.constMae };

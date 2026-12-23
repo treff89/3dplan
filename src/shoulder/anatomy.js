@@ -181,7 +181,7 @@ export function humerusAnatomy(seg, H, scC, box) {
   const own = []; for (let i = 0; i < HP.length; i++) if (dist(HP[i], sph.c) < sph.r + 12) own.push(i);
   const capO = articularCap(own.map((i) => HP[i]), own.map((i) => at3(H.normals, i)), null, sph.c, sph.r, hs.n, a);
   // a leak of the cap over a smooth neck shows as disagreement with the direction the whole shape predicts
-  const gapDeg = capO ? Math.acos(Math.max(-1, Math.min(1, dot(capO.n, hs.n)))) * DEG : null, wO = capO && capO.seen > 0.8 && sph.rms < 1.2 ? Math.max(0, Math.min(1, (20 - gapDeg) / 10)) : 0, okO = wO > 0.5;
+  const gapDeg = capO ? Math.acos(Math.max(-1, Math.min(1, dot(capO.n, hs.n)))) * DEG : null, wO = capO && capO.seen > 0.8 && sph.rms < 1.2 ? 0.5 * Math.max(0, Math.min(1, (20 - gapDeg) / 10)) : 0, okO = wO > 0.25;
   const nn = unit(wO ? add(mul(capO.n, wO), mul(hs.n, 1 - wO)) : hs.n), neckC = madd(sph.c, nn, Hm.vec.neckFrac * sph.r);
   const headDir = unit(perpTo(nn, a)), nsa = 180 - Math.acos(Math.max(-1, Math.min(1, dot(nn, a)))) * DEG;
   const hsnap = (p) => { const h = H.near.find(p[0], p[1], p[2], 5); return h ? at3(H.positions, h.i / 3) : p; };

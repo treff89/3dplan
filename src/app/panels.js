@@ -81,7 +81,7 @@ function versionCard(app) {
   const { st } = app, v = st.a.summary.version, P = st.plan, man = !!P.nativeManual, now = P.nativeRetro;
   return card(['Native humeral version', el('span', { class: 'spacer' }), el('span', { class: 'small muted' }, man ? 'entered by hand' : v.method)],
     kv([[v.method === 'measured' ? 'Measured' : 'Estimated', `${words(v.deg, 'retrov.', 'antev.')} ± ${fmt(v.sd, 0)}°`], man ? ['Used in the plan', words(now, 'retrov.', 'antev.')] : null, v.method === 'measured' && num(v.estimate) ? ['Shape estimate, for comparison', words(v.estimate, 'retrov.', 'antev.')] : null]),
-    el('p', { class: 'small muted' }, `${v.label.charAt(0).toUpperCase()}${v.label.slice(1)}.${v.method === 'estimated' ? ` In 234 test bones the average error was ${fmt(v.mae, 0)}°, against ${fmt(v.constMae, 0)}° when the same value is assumed for everyone.` : ''}`),
+    el('p', { class: 'small muted' }, `${v.label.charAt(0).toUpperCase()}${v.label.slice(1)}.${v.method === 'estimated' ? ` In 234 bone models the average error was ${fmt(v.mae, 0)}°, against ${fmt(v.constMae, 0)}° when the same value is assumed for everyone. In 33 CT scans it was 8°.` : ''}`),
     stepper('Version to use', Math.round(now), { min: -40, max: 100, show: (x) => words(x, 'retrov.', 'antev.') }, (x) => app.nativeVersion(x)),
     man ? btn(`Back to ${v.method === 'measured' ? 'the measured' : 'the estimated'} value`, () => app.nativeVersion(null)) : null,
     v.method === 'measured' ? null : cites(['10.1016/j.jseint.2026.101775', '10.1002/jor.70209']));

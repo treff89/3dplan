@@ -68,7 +68,7 @@ export class PlanViewer {
   }
   /** Standard views in the scapular frame. */
   view(name, dist = null) {
-    const f = this.case && this.case.summary.frame; if (!f) return; const g = this.case.summary.glenoid, L = v3(f.L), A = v3(f.A), U = v3(f.U);
+    const f = this.case && this.case.summary.frame; if (!f) return; if (this.faceOn !== (name === 'glenoid')) { this.faceOn = name === 'glenoid'; this.applyMode(); } const g = this.case.summary.glenoid, L = v3(f.L), A = v3(f.A), U = v3(f.U);
     const dir = { front: A, back: A.clone().negate(), side: L, top: U, medial: L.clone().negate(), glenoid: v3(g.n) }[name] || A, up = name === 'top' ? A.clone() : U;
     const t = v3(g.faceCentre).addScaledVector(L, name === 'side' || name === 'glenoid' ? 0 : 8).addScaledVector(U, -18), s = this.root.scale.x; for (const q of [dir, up, t]) q.x *= s;
     this.viewName = name; this._controlsFor(t, dir, up, dist || (this.camera.aspect < 0.9 ? 620 : 470));
@@ -98,7 +98,7 @@ export class PlanViewer {
     for (const [k, m] of this.bones) m.visible = (pre || !this.planBones.has(k)) && !(k === 'clavicle' && hide.clavicle);
     for (const m of this.planBones.values()) m.visible = !pre;
     for (const g of [this.fixed, this.arm]) for (const c of g.children) if (c.userData.part) c.visible = !pre;
-    this.fixed.visible = !hide.glenoid; this.arm.visible = !hide.humerus; this.muscles.visible = !pre; this.lines.visible = !pre;
+    this.fixed.visible = !hide.glenoid; this.arm.visible = !hide.humerus && !(this.faceOn && this.mode === 'plan' && !pre); this.muscles.visible = !pre; this.lines.visible = !pre;
     let M = pre ? new THREE.Matrix4() : (this.mode === 'motion' && this.pose) || this.restM || new THREE.Matrix4();
     if (!pre && this.mode === 'plan' && this.apart) { const L = this.case.summary.frame.L, o = new THREE.Matrix4().makeTranslation(L[0] * this.apart, L[1] * this.apart, L[2] * this.apart); M = o.multiply(M); }
     this.setArm(M, animate); this.setBoneOpacity();
@@ -202,11 +202,11 @@ export class PlanViewer {
 
   /** JPEG of the current scene at a fixed size, optionally from a standard view, without handles. */
   snapshot({ w = 1200, h = 900, view = null, dist = null, bg = '#ffffff' } = {}) {
-    const old = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), cam = { p: this.camera.position.clone(), u: this.camera.up.clone(), t: this.controls.target.clone(), v: this.viewName };
+    const old = this.renderer.getSize(new THREE.Vector2()), pr = this.renderer.getPixelRatio(), cam = { p: this.camera.position.clone(), u: this.camera.up.clone(), t: this.controls.target.clone(), v: this.viewName, f: this.faceOn };
     this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.gizmo.visible = false; const sel = this.sel; this.select(null);
     if (view) this.view(view, dist); const b = this.scene.background; this.scene.background = new THREE.Color(bg); this.render(); const url = this.canvas.toDataURL('image/jpeg', 0.9);
     this.scene.background = b; this.gizmo.visible = true; this.select(sel); this.renderer.setPixelRatio(pr); this.renderer.setSize(old.x, old.y, false); this.camera.aspect = old.x / Math.max(1, old.y); this.camera.updateProjectionMatrix();
-    if (view) { this._controlsFor(cam.t, cam.p.clone().sub(cam.t), cam.u, cam.p.distanceTo(cam.t)); this.viewName = cam.v; } this.render(); return url;
+    if (view) { this._controlsFor(cam.t, cam.p.clone().sub(cam.t), cam.u, cam.p.distanceTo(cam.t)); this.viewName = cam.v; if (this.faceOn !== cam.f) { this.faceOn = cam.f; this.applyMode(); } } this.render(); return url;
   }
 }
 const boneMat = (part) => new THREE.MeshStandardMaterial({ color: PART_COLOR[part] || 0xcccccc, roughness: 0.82, metalness: 0.02 });

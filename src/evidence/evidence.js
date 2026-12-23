@@ -234,7 +234,7 @@ export const TIPS = [
     'Little simulated external rotation: try glenoid lateralisation or a lower neck-shaft angle.', ['10.1016/j.jse.2017.03.032', '10.1016/j.jse.2023.11.031']),
   tip('addDeficit', 'warn', 'Simulated adduction below 0 degrees', (c) => rev(c) && n(c.romAdd) && c.romAdd < 0,
     'Impingement short of neutral: add overhang or lateralisation.', ['10.4055/cios20245', '10.1016/j.jse.2017.03.032']),
-  tip('abdLow', 'info', 'Simulated abduction under 60 degrees', (c) => n(c.romAbd) && c.romAbd < 60,
+  tip('abdLow', 'info', 'Simulated abduction under 60 degrees', (c) => rev(c) && n(c.romAbd) && c.romAbd < 60,
     'Software tends to underestimate elevation, but compare glenosphere options.', ['10.1016/j.jse.2023.11.031']),
   tip('irLow', 'tip', 'Simulated internal rotation under 60 degrees', (c) => rev(c) && n(c.romIR0) && c.romIR0 < 60,
     'To gain internal rotation consider overhang, a lower neck-shaft angle, more anteversion or a larger glenosphere.', ['10.1097/CORR.0000000000001526', '10.1016/j.jse.2025.01.018']),

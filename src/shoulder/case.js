@@ -114,7 +114,7 @@ export function evaluatePlan(cx, plan, { meshes = true } = {}) {
 }
 /** Traffic light against the evidence targets. */
 export function rate(plan, m) {
-  for (const [id, x] of Object.entries(m)) { const t = TARGETS.find((q) => q.id === id); if (!t || !num(x.value)) { x.status = 'none'; continue; } const v = x.value; x.label = t.label; x.unit = t.unit; x.good = t.good; x.warn = t.warn; x.why = t.why; x.refs = t.refs; x.strength = t.strength; x.consensus = t.consensus; x.status = v >= t.good[0] - 1e-6 && v <= t.good[1] + 1e-6 ? 'ok' : v >= t.warn[0] - 1e-6 && v <= t.warn[1] + 1e-6 ? 'near' : 'out'; }
+  for (const [id, x] of Object.entries(m)) { const t = TARGETS.find((q) => q.id === id); if (!t || !num(x.value)) { x.status = 'none'; continue; } if (plan.kind === 'hemi' && id.startsWith('rom')) { x.status = 'none'; x.why = 'The motion targets are for reverse replacements. Here the bones touch as in the native joint, mostly the tuberosity on the acromion with the arm unrotated.'; continue; } const v = x.value; x.label = t.label; x.unit = t.unit; x.good = t.good; x.warn = t.warn; x.why = t.why; x.refs = t.refs; x.strength = t.strength; x.consensus = t.consensus; x.status = v >= t.good[0] - 1e-6 && v <= t.good[1] + 1e-6 ? 'ok' : v >= t.warn[0] - 1e-6 && v <= t.warn[1] + 1e-6 ? 'near' : 'out'; }
   return m;
 }
 function extras(cx, plan, ev) {

@@ -59,7 +59,7 @@ export async function filesFromDrop(dt) {
 let tip = null;
 /** One tooltip for every chart. rows: [[value, label, colour?]] */
 export function showTip(e, title, rows) {
-  if (!tip) { tip = el('div', { class: 'tip', role: 'status' }); document.body.append(tip); }
+  if (!tip) { tip = el('div', { class: 'hint', role: 'status' }); document.body.append(tip); }
   clear(tip).append(...(title ? [el('div', { class: 'tip-t' }, title)] : []), ...rows.map(([v, l, c]) => el('div', { class: 'tip-r' }, c ? el('i', { style: { background: c } }) : null, el('b', {}, v), el('span', {}, l))));
   tip.hidden = false; const r = tip.getBoundingClientRect(), b = e.currentTarget && e.clientX == null ? e.currentTarget.getBoundingClientRect() : null, x = b ? b.right : e.clientX, y = b ? b.top : e.clientY;
   tip.style.left = `${Math.max(6, Math.min(window.innerWidth - r.width - 8, x + 14))}px`; tip.style.top = `${Math.max(6, Math.min(window.innerHeight - r.height - 8, y + 14))}px`;

@@ -225,24 +225,22 @@ export function buildReport(d) {
       ['Fit on cut bone', h.cover ? `largest ${way(h.cover.max, 'overhang', 'shortfall', mm, 'flush')}` : NONE],
     ];
   }
+  const warnings = [...(out.warnings || []), ...(s.bone || []).filter((b) => b.level === 'warn').map((b) => (cite(b.refs), b.text)), ...(s.scan || [])];
+  if (warnings.length) { doc.heading('Warnings', 11, 24); bullets(warnings); }
   doc.heading('Key positions', 11, 110);
   pair([glenTitle, glenRows.map(([a, b]) => [{ t: a, color: GREY }, b])], ['Humerus', humRows.map(([a, b]) => [{ t: a, color: GREY }, b])], { labelW: [88, 100] });
 
-  // images, sized so that the table and warnings below still fit on the page
+  // images, sized so that the table below still fits on the page
   const entries = Object.entries(out.m || {}).filter(([id]) => MEASURE[id]);
   const measures = entries.map(([id, x]) => { const t = TARGETS.find((q) => q.id === id); cite((x.refs || t?.refs)?.slice(0, 2)); return [MEASURE[id][0], { t: MEASURE[id][1](x.value), bold: true }, band(id, x.good || t?.good), statusCell(x.status)]; });
-  const warnings = [...(out.warnings || []), ...(s.bone || []).filter((b) => b.level === 'warn').map((b) => (cite(b.refs), b.text)), ...(s.scan || [])];
   const front = img.front || img.glenoid, sideImg = img.side || img.humerus;
   if (front || sideImg) {
-    const lines = warnings.reduce((n, t) => n + doc.wrap(t, W - 10, 8.5).length * 10.9 + 1.5, 0);
-    const room = doc.y - doc.bottom - (measures.length + 1) * 13.4 - lines - 50 - 18; // headings, gaps and captions
-    const h = Math.min(200, room >= 95 ? room : 150);
+    const room = doc.y - doc.bottom - (measures.length + 1) * 13.4 - 30 - 18; // heading, gaps and captions
+    const h = Math.min(200, room >= 80 ? room : 150);
     row([[front, img.front ? 'Planned implants, front view' : 'Glenoid component'], [sideImg, img.side ? 'Planned implants, side view' : 'Humeral component']], h);
   }
   doc.heading('Measurements against evidence targets', 11, 50);
   doc.table([{ w: 190, label: 'Measurement' }, { w: 105, label: 'This plan' }, { label: 'Target' }, { w: 82, label: 'Result' }], measures, { size: 8.2, pad: 2.2, gap: 3 });
-  doc.heading('Warnings', 11, 24);
-  if (warnings.length) bullets(warnings); else doc.para('No automatic warnings.', { size: 8.5 });
 
   // ═══ page 2: anatomy and radiographs ═══
   doc.page();
@@ -325,7 +323,7 @@ export function buildReport(d) {
     const c = mus.capacity || {};
     const caps = [['abduction', 'deltoid lifting the arm'], ['externalRotation', 'external rotation'], ['internalRotation', 'internal rotation'], ['cuffAbduction', 'cuff lifting the arm']]
       .filter(([k]) => c[k]?.native > 0.05).map(([k, name]) => `${name} ${fix((100 * c[k].rev) / c[k].native)}%`);
-    if (caps.length) doc.para(`Estimated strength compared with the scanned shoulder: ${list(caps)}.`, { size: 8.5 });
+    if (caps.length) doc.para(`Estimated strength compared with the scanned shoulder: ${list(caps)}. Use these to compare plans; they do not predict strength after surgery.`, { size: 8.5 });
     doc.para(`These are model estimates from typical muscle attachments fitted to this patient, assuming the tendons are intact.${mus.estimated ? ' Part of the bone was outside the scan, so they are less certain here.' : ''}`, { size: 7.5, color: GREY });
   }
   if (tips.length) {

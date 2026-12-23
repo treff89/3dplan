@@ -40,6 +40,7 @@ export class XrayView {
     c.globalAlpha = this.dim; c.fillStyle = color; c.fill('nonzero'); c.globalAlpha = 1; void dpr;
   }
   _angles(c, to, dpr, font) {
+    if (!this.out.m.lsa && !this.out.m.dsa) return; // reverse only
     const a = this.out.sites.angles, S = to(a.sgt), A = to(a.acr), L = to(a.gtLat), T = to(a.gtTop), M = this.out.m;
     const line = (pts, col, dash) => { c.strokeStyle = col; c.lineWidth = 1.8 * dpr; c.setLineDash(dash.map((v) => v * dpr)); c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p))); c.stroke(); c.setLineDash([]); };
     line([S, A, L], '#6aa9f2', []); line([A, S, T], '#f0a23b', [6, 4]);

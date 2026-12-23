@@ -162,6 +162,7 @@ export function refine(g, co, mirror, o = SEG) {
     }
   }
   // the clavicle and other bones keep their shell; scapula and humerus are closed and filled
+  const joint = splitJoint(lab, g); if (o.debug) o.debug(joint);
   for (const l of [HUM, SCAP, CLAV]) solidifyLabel(lab, g.dims, l, mm, l === HUM ? 2.2 : 1.2);
   for (const l of [HUM, SCAP, CLAV]) keepLargest(lab, g.dims, l);
   return lab;
@@ -169,6 +170,60 @@ export function refine(g, co, mirror, o = SEG) {
 
 const LUT1 = (() => { const l = new Uint8Array(256); l[1] = 1; return l; })();
 const LUT0 = (() => { const l = new Uint8Array(256); l[0] = 1; return l; })();
+
+/**
+ * Where the head nearly touches the glenoid the humerus can swallow the glenoid's own cortex. A ball fitted to the head finds
+ * the dark joint line between the two cortices, and what lies beyond it is given back to the scapula.
+ * Returns the ball and the volume moved (ml), or null when no reliable ball was found.
+ */
+export function splitJoint(lab, g, { coneDeg = 62 } = {}) {
+  const [nx, ny, nz] = g.dims, plane = nx * ny, mm = g.voxel, tmp = lab.slice(); solidifyLabel(tmp, g.dims, HUM, mm, 2.2);
+  const box = labelCrop(tmp, g.dims, HUM, 1); if (!box) return null;
+  const { o, d } = box, n = d[0] * d[1] * d[2], m = new Uint8Array(n), id = (i, j, k) => i + o[0] + nx * (j + o[1]) + plane * (k + o[2]);
+  for (let k = 0, q = 0; k < d[2]; k++) for (let j = 0; j < d[1]; j++) for (let i = 0; i < d[0]; i++, q++) m[q] = tmp[id(i, j, k)] === HUM ? 1 : 0;
+  // start: the largest ball inside the humerus sits in the head
+  const D = new Float32Array(n); edtSquared(m, LUT0, d, D, 40 / mm); let best = 0; for (let q = 1; q < n; q++) if (m[q] && D[q] > D[best]) best = q;
+  let r = Math.sqrt(D[best]), c = [best % d[0] + o[0], ((best / d[0]) | 0) % d[1] + o[1], ((best / (d[0] * d[1])) | 0) + o[2]]; if (r * mm < 13 || r * mm > 36) return null;
+  // direction of the glenoid: scapula close to the ball
+  const reach = r + 9 / mm, ax = [0, 0, 0], each = (R, f) => { for (let k = Math.max(0, Math.ceil(c[2] - R)); k <= Math.min(nz - 1, c[2] + R); k++) for (let j = Math.max(0, Math.ceil(c[1] - R)); j <= Math.min(ny - 1, c[1] + R); j++) for (let i = Math.max(0, Math.ceil(c[0] - R)); i <= Math.min(nx - 1, c[0] + R); i++) { const x = i - c[0], y = j - c[1], z = k - c[2], e = Math.hypot(x, y, z); if (e <= R) f(i + nx * j + plane * k, x, y, z, e); } };
+  let near = 0; each(reach, (v, x, y, z, e) => { if (lab[v] === SCAP && e > r * 0.8) { near++; ax[0] += x / e; ax[1] += y / e; ax[2] += z / e; } }); const al = Math.hypot(...ax); if (near * mm ** 3 < 150 || al < near * 0.3) return null; for (let a = 0; a < 3; a++) ax[a] /= al;
+  // Along rays from the ball: where the label ends, and the dark joint line between two cortices if there is one before that.
+  const S = g.hu, tri = (p) => { const i = Math.floor(p[0]), j = Math.floor(p[1]), k = Math.floor(p[2]); if (i < 0 || j < 0 || k < 0 || i > nx - 2 || j > ny - 2 || k > nz - 2) return -1000; const x = p[0] - i, y = p[1] - j, z = p[2] - k, v = i + nx * j + plane * k; const q = (w) => (S[w] * (1 - x) + S[w + 1] * x) * (1 - y) + (S[w + nx] * (1 - x) + S[w + nx + 1] * x) * y; return q(v) * (1 - z) + q(v + plane) * z; };
+  const isH = (p) => { const i = Math.round(p[0]), j = Math.round(p[1]), k = Math.round(p[2]); return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && tmp[i + nx * j + plane * k] === HUM; }, G = Math.PI * (3 - Math.sqrt(5)), st = 0.4 / mm, rays = [];
+  for (let i = 0; i < 1500; i++) {
+    const z = 1 - (2 * i + 1) / 1500, q = Math.sqrt(1 - z * z), u = [q * Math.cos(G * i), q * Math.sin(G * i), z]; if (u[0] * ax[0] + u[1] * ax[1] + u[2] * ax[2] < 0.15) continue;
+    const P = (t) => [c[0] + u[0] * t, c[1] + u[1] * t, c[2] + u[2] * t]; let t = r * 0.6; while (t < r + 14 / mm && isH(P(t))) t += st; if (t <= r * 0.6 || t >= r + 14 / mm) continue;
+    const c2 = [[P(t), 1]], h = [], t0 = t - 7 / mm; for (let e = t0; e <= t + 1.2 / mm; e += st) h.push(tri(P(e))); let hi = -1e9, dip = 0, at = -1;
+    for (let e = 1; e < h.length - 1; e++) { hi = Math.max(hi, h[e - 1]); if (h[e] > h[e - 1] || h[e] > h[e + 1]) continue; let far = -1e9; for (let f = e + 1; f < h.length; f++) far = Math.max(far, h[f]); const dep = Math.min(hi, far) - h[e]; if (far > 130 && hi > 130 && dep > dip) { dip = dep; at = e; } }
+    if (dip > 40) c2.push([P(t0 + at * st), 0.95]);
+    let own = false, gap = 1e9; for (let e = t + 0.4 / mm; e < t + 5.5 / mm && !own; e += st) { const p = P(e), v = Math.round(p[0]) + nx * Math.round(p[1]) + plane * Math.round(p[2]); if (lab[v] === SCAP && S[v] > 150) { own = gap < 0.7 * S[v]; if (!own) break; } else gap = Math.min(gap, tri(p)); } // a joint space, then a separate glenoid cortex: the split is right here
+    c2.u = u; c2.own = own; rays.push(c2);
+  }
+  if (rays.length < 200) return null;
+  // the ball that explains most rays (random samples with a fixed sequence, so results repeat)
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, tol = 1.1 / mm;
+  const score = (f, keep) => { let s = 0; for (const q of rays) { let w = 0, k = null; for (const [p, g0] of q) { const e = (Math.hypot(p[0] - f.c[0], p[1] - f.c[1], p[2] - f.c[2]) - f.r) / tol, v = g0 * (1 - e * e); if (v > w) { w = v; k = p; } } s += w; if (k && keep) keep.push(k); } return s; };
+  const okBall = (f) => f && f.r * mm > 15 && f.r * mm < 36 && Math.hypot(f.c[0] - c[0], f.c[1] - c[1], f.c[2] - c[2]) * mm < 9; let top = null;
+  for (let it = 0; it < 700; it++) { const f = fitBall([0, 1, 2, 3].map(() => { const q = rays[(rnd() * rays.length) | 0]; return q[q.length > 1 && rnd() < 0.5 ? 1 : 0][0]; })); if (!okBall(f)) continue; const s = score(f); if (!top || s > top.s) top = { ...f, s }; }
+  if (!top) return null; for (let it = 0; it < 4; it++) { const K = []; score(top, K); const f = K.length > 60 && fitBall(K); if (!okBall(f)) break; const s = score(f); if (s <= top.s) break; top = { ...f, s }; }
+  const r1 = top.r, share = top.s / rays.length; c = top.c; if (share < 0.35) return null;
+  // cut along the joint line where the label runs on into the glenoid; smoothed over neighbouring rays
+  const from = (p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]), cone = Math.cos((coneDeg * Math.PI) / 180), near9 = Math.cos((10 * Math.PI) / 180), cut = [];
+  for (const q of rays) {
+    const p = q[0][0], e = from(p); q.dir = [0, 1, 2].map((k) => (p[k] - c[k]) / e); const v = q[1] && from(q[1][0]);
+    q.cut = q.own ? 0 : v && v > r1 - 6 / mm && v < r1 + 2.5 / mm ? v : e > r1 + 2 / mm ? r1 + 0.5 / mm : 0;
+  }
+  for (const q of rays) { if (q.dir[0] * ax[0] + q.dir[1] * ax[1] + q.dir[2] * ax[2] < cone) continue; const w = []; let all = 0; for (const t of rays) if (t.dir[0] * q.dir[0] + t.dir[1] * q.dir[1] + t.dir[2] * q.dir[2] > near9) { all++; if (t.cut) w.push(t.cut); } cut.push({ d: q.dir, at: w.length >= 0.5 * all ? w.sort((x, y) => x - y)[w.length >> 1] : 0 }); }
+  const moved = [], any = cut.some((q) => q.at); if (any) each(r1 + 16 / mm, (v, x, y, z, e) => { if (lab[v] !== HUM || e < r1 - 6.5 / mm || (x * ax[0] + y * ax[1] + z * ax[2]) / e < cone) return; let b = -2, q = null; for (const t of cut) { const s = (x * t.d[0] + y * t.d[1] + z * t.d[2]) / e; if (s > b) { b = s; q = t; } } if (q && q.at && e > q.at) moved.push(v); });
+  const out = { c: c.map((v, a) => g.origin[a] + v * mm), r: r1 * mm, share, ml: (moved.length * mm ** 3) / 1000 }; if (out.ml < 0.15) return out;
+  for (const v of moved) lab[v] = SCAP; return out;
+}
+/** Least-squares sphere. */
+function fitBall(P) {
+  const A = [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0]); for (const [x, y, z] of P) { const w = [x, y, z, 1], b = x * x + y * y + z * z; for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) A[i][j] += w[i] * w[j]; A[i][4] += w[i] * b; } }
+  for (let i = 0; i < 4; i++) { let p = i; for (let k = i + 1; k < 4; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k; [A[i], A[p]] = [A[p], A[i]]; if (Math.abs(A[i][i]) < 1e-9) return null; for (let k = 0; k < 4; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j < 5; j++) A[k][j] -= f * A[i][j]; } }
+  const c = [0, 1, 2].map((i) => A[i][4] / A[i][i] / 2), q = A[3][4] / A[3][3] + c[0] ** 2 + c[1] ** 2 + c[2] ** 2; if (!(q > 0)) return null; const r = Math.sqrt(q); let s = 0; for (const p of P) s += (Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) - r) ** 2; return { c, r, rms: Math.sqrt(s / P.length) };
+}
 
 /** Bounding box of a label with margin (voxels): { o, d } or null. */
 export function labelCrop(lab, dims, l, m = 0) {

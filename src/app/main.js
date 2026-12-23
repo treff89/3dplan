@@ -30,7 +30,7 @@ worker.onmessage = ({ data: m }) => {
   if (m.type === 'analyzed') { onAnalyzed(m.payload); return; }
   const w = waiting.get(m.seq); waiting.delete(m.seq); if (w) w.res(m);
 };
-function fail(msg) { console.error(msg); $('#progress').hidden = true; if (!$('#intro').hidden) { const e = $('#intro-error'); e.textContent = msg; e.hidden = !msg; } else toast(msg, 'bad'); }
+function fail(msg) { if (msg) console.error(msg); $('#progress').hidden = true; if (!$('#intro').hidden) { const e = $('#intro-error'); e.textContent = msg; e.hidden = !msg; } else toast(msg, 'bad'); }
 let hudT = 0;
 function hud(text, bad = '') { const h = $('#hud'); clearTimeout(hudT); h.hidden = !text; h.className = `hud ${bad}`; h.textContent = text || ''; }
 function toast(text, bad = '') { hud(text, bad); hudT = setTimeout(() => hud(''), bad ? 9000 : 3500); }
@@ -152,7 +152,7 @@ window.addEventListener('keydown', (e) => {
   if (!st.a || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range') return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) step('redo', 'undo'); else step('undo', 'redo'); } else if (e.key === 'Escape') selectComp(null);
 });
-function selectComp(comp) { if (!viewer) return; st.sel = comp || null; viewer.select(st.sel); viewer.setGizmo(st.sel && st.out ? gizmoFor(st.sel, st.out) : null); paintPop(); }
+function selectComp(comp) { if (!viewer) return; st.sel = comp || null; if (viewer.faceOn && ['stem', 'liner', 'tray', 'head'].includes(comp)) { viewer.faceOn = false; viewer.applyMode(); } viewer.select(st.sel); viewer.setGizmo(st.sel && st.out ? gizmoFor(st.sel, st.out) : null); paintPop(); if (st.view === 'plan') tools(); }
 
 // ───────── motion playback ─────────
 function play() {
@@ -176,9 +176,9 @@ function setView(v, tab = null) {
 }
 const slicesTab = () => (st.plan.kind === 'hemi' ? 'humerus' : st.sl);
 function tools() {
-  const t = clear($('#tools')), v = st.view, set3d = (x) => { st.show3d = x; if (x === 'before') selectComp(null); viewer.setMode(x === 'before' ? 'before' : 'plan'); viewer.setApart(x === 'apart' ? 55 : 0); tools(); };
+  const t = clear($('#tools')), v = st.view, set3d = (x) => { st.show3d = x; if (x === 'before') selectComp(null); viewer.faceOn = false; viewer.setMode(x === 'before' ? 'before' : 'plan'); viewer.setApart(x === 'apart' ? 55 : 0); tools(); };
   if (v === 'plan') t.append(chips([{ v: 'joined', t: 'Joined' }, { v: 'apart', t: 'Apart' }, { v: 'before', t: 'Before' }], st.show3d, set3d, 'Joint'));
-  if (v === 'plan' || v === 'motion' || v === 'muscles') t.append(chips([['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['top', 'Top'], ...(v === 'plan' ? [['glenoid', 'Glenoid']] : [])].map(([k, x]) => ({ v: k, t: x })), null, (x) => { if (x === 'glenoid' && st.show3d === 'joined') set3d('apart'); viewer.view(x); }, 'Camera'));
+  if (v === 'plan' || v === 'motion' || v === 'muscles') t.append(chips([['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['top', 'Top'], ...(v === 'plan' ? [['glenoid', 'Glenoid']] : [])].map(([k, x]) => ({ v: k, t: x })), null, (x) => { viewer.view(x); }, 'Camera'));
   if (v === 'plan') { const r = el('input', { type: 'range', min: 0.15, max: 1, step: 0.05, value: st.see, 'aria-label': 'Bone opacity', oninput: () => { st.see = +r.value; viewer.setBoneOpacity({ scapula: st.see, humerus: st.see }); } }); t.append(el('label', { class: 'rng' }, 'Bone', r), st.out ? chips(compsOf(st.plan).map((c) => ({ v: c, t: COMPONENTS[c] })), st.sel, (c) => selectComp(st.sel === c ? null : c), 'Adjust') : ''); }
   if (v === 'xray') { const x = st.xr, go = () => { tools(); run(shootXray()); }; t.append(chips([{ v: 'ap', t: 'True AP' }, { v: 'axial', t: 'Axillary' }, { v: 'outlet', t: 'Outlet (Y)' }], x.view, (q) => { x.view = q; go(); }, 'Projection'), chips([{ v: false, t: 'Planned' }, { v: true, t: 'Before' }], x.before, (q) => { x.before = q; go(); }, 'State'), chips([{ v: 1, t: 'Implants' }], xray.implants ? 1 : 0, () => { xray.implants = !xray.implants; xray.draw(); tools(); }, 'Implants'), st.plan.kind === 'reverse' && x.view === 'ap' && !x.before ? chips([{ v: 1, t: 'LSA and DSA' }], xray.angles ? 1 : 0, () => { xray.angles = !xray.angles; xray.draw(); tools(); }, 'Angles') : ''); }
   if (v === 'slices') t.append(st.plan.kind === 'reverse' ? chips([{ v: 'glenoid', t: 'Glenoid side' }, { v: 'humerus', t: 'Humeral side' }], st.sl, (q) => { st.sl = q; slices.show(q); tools(); }, 'Component') : '', chips(Object.entries(WINDOWS).map(([k, w]) => ({ v: k, t: w.t })), slices.win, (q) => { slices.win = q; slices.draw(); tools(); }, 'Contrast'), chips([{ v: 1, t: 'Outlines' }], slices.outlines ? 1 : 0, () => { slices.outlines = !slices.outlines; slices.draw(); tools(); }, 'Outlines'));
@@ -192,7 +192,7 @@ let painting = 0;
 function paint() { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; draw(); }); }
 function draw() {
   $('#btn-undo').disabled = !st.undo.length; $('#btn-redo').disabled = !st.redo.length; tools(); paintPop();
-  const defs = TABS[st.view], group = st.view === 'xray' || st.view === 'slices' ? 'plan' : st.view; let cur = st.tab[group]; if (!defs.some(([k]) => k === cur)) cur = defs[0][0];
+  const defs = TABS[st.view].filter(([k]) => !(k === 'compare' && st.plan && st.plan.kind === 'hemi')), group = st.view === 'xray' || st.view === 'slices' ? 'plan' : st.view; let cur = st.tab[group]; if (!defs.some(([k]) => k === cur)) cur = defs[0][0];
   const n = st.out ? ((st.rom && st.rom.tips) || st.out.tips).filter((t) => t.level === 'warn').length : 0;
   clear($('#tabs')).append(...(defs.length > 1 ? defs.map(([k, t]) => el('button', { type: 'button', role: 'tab', class: `tab ${k === cur ? 'on' : ''}`, 'aria-selected': String(k === cur), onclick: () => { st.tab[group] = k; $('#panel').scrollTop = 0; paint(); } }, t, k === 'tips' && n ? el('span', { class: 'n', title: `${n} to take care of` }, n) : null)) : [])); $('#tabs').hidden = defs.length < 2;
   const p = $('#panel'), top = p.scrollTop, act = document.activeElement, idx = p.contains(act) ? [...p.querySelectorAll('button, input, select, summary, textarea, canvas')].indexOf(act) : -1;

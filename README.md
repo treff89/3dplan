@@ -1,6 +1,111 @@
 # 3dplan
 
 CT-based planning for **reverse shoulder arthroplasty** and **pyrocarbon hemiarthroplasty**, entirely in the browser.
-Work in progress. For personal use; not a medical device.
+For personal use. It is a planning aid, not a medical device: the surgeon checks and decides everything.
 
-Scans are read, anonymised and analysed on your own device. Nothing is uploaded.
+Open the page, drop in a shoulder CT (a DICOM folder or a zip), and a first plan is ready after about half a minute.
+
+![Planned reverse shoulder](docs/plan.jpg)
+
+| Stem and liner on the CT | Muscle paths and leverage |
+| --- | --- |
+| ![Slices](docs/slices.jpg) | ![Muscles](docs/muscles.jpg) |
+
+Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
+
+## What it does
+
+| Step | Details |
+| --- | --- |
+| **Scan** | Reads DICOM (including JPEG 2000 and JPEG-LS), picks the bone series, fills in age, sex, height and weight from the header. If both shoulders are in the scan, you choose the side. |
+| **Bones** | A small neural network finds the scapula, humerus and clavicle; the edges are then refined on the full-resolution scan. |
+| **Anatomy** | Glenoid version and inclination (also before wear), RSA angle, wear pattern, subluxation, critical shoulder angle, neck-shaft angle, head size, canal, scapular posture. |
+| **Native humeral version** | Measured when the elbow is in the scan. Otherwise estimated from the shape of the proximal humerus, with its uncertainty. You can type your own value. |
+| **Bone quality** | Density of the glenoid, head, metaphysis and tuberosities, cortical thickness and cysts, with warnings for poor bone. |
+| **Implant** | Automatic choice and position of baseplate, augment, post, screws, glenosphere, stem, tray and liner. Everything can be adjusted with buttons or by dragging handles on the implant, with undo. |
+| **Alignment** | Live measurements against evidence-based targets: version, tilt, overhang, seating, lateralisation, lengthening, LSA, DSA, stem filling and more, each with its source. |
+| **Motion** | Abduction, adduction, flexion, extension and rotations until bone or implant touches, with the contact points in 3D. |
+| **Resting position** | The arm rests at an adjustable abduction angle (HARA) on a scapula in the patient's posture type. One click normalises both, so that plans and patients can be compared. |
+| **Muscles** | Fat and size of the cuff and deltoid in the scan; length, leverage and capacity of each muscle before and with the plan. |
+| **X-ray and slices** | Radiographs computed from the CT with the implants on them, and CT slices along the implants. |
+| **Files** | PDF summary, plan as JSON (settings only: no images, no name), and 3MF or STL of the final position for 3D printing, as two models: scapula with baseplate and sphere, humerus with stem, tray and liner. |
+
+## Implants
+
+Reverse: MoveUp isa Inlay and Onlay, FX Humelock II, FX V135, Smith+Nephew AETOS, Tornier Ascend Flex (Perform or Aequalis glenoid), Tornier Perform stem,
+Delta Xtend, Global Unite, SMR, Comprehensive, Equinoxe, Trabecular Metal Reverse, RSP with AltiVate, Affinis Inverse, Univers Revers, Medacta Shoulder System.
+Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
+
+Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
+[`src/implants/catalogue.js`](src/implants/catalogue.js) is marked **published**, **measured** or **estimated**. Estimated ones show an
+`est.` tag in the app and are listed in the PDF. The reasoning and sources are in [`research/implant-dimensions.md`](research/implant-dimensions.md).
+Shapes are simplified; always check with the maker's templates.
+
+Known gaps: liner and tray heights, medial offsets and plate thickness are mostly unpublished; Affinis stem sizes and isa Onlay lengths are inferred;
+the AETOS baseplate and stem lengths were not found.
+
+## Privacy
+
+Scans never leave your device. The page has no server and its security policy (`connect-src 'none'`) makes the browser block every outgoing request.
+
+## How well does it work?
+
+| Check | Result |
+| --- | --- |
+| Bone outlines, 16 shoulders of 8 people not used for training | overlap (Dice) about 0.96 humerus, 0.88 scapula, 0.91 clavicle |
+| Native humeral version without the elbow, 234 bones, cross-validated | mean error 6° with 140 mm of humerus (7° with less), against 11° when one value is assumed for everyone |
+| Same, 33 bones from CT scans of other people | mean error 8°, median 6° |
+| Version measured at the elbow, 20 bones | mean error 1° |
+
+### Validation
+
+Measurements from the app's own outlines on the same 16 shoulders, compared with those from the public reference outlines, and between the left and right side of each person:
+
+| Measurement | Median difference from reference (largest) | Median left-right difference, app | Same, reference outlines |
+| --- | --- | --- | --- |
+| Glenoid version | 4.0° (6.9°) | 2.3° | 6.7° |
+| Glenoid inclination | 1.4° (9.0°) | 1.8° | 2.0° |
+| Glenoid height | 0.6 mm (2.3 mm) | 1.0 mm | 0.6 mm |
+| Glenoid width | 1.8 mm (6.8 mm) | 0.5 mm | 2.3 mm |
+| Head diameter | 1.8 mm (3.2 mm) | 1.3 mm | 1.2 mm |
+| Neck-shaft angle | 3.4° (5.4°) | 3.2° | 3.6° |
+| Native humeral version (estimated) | 6.5° (25°) | 12.5° | 9.0° |
+
+The reference outlines were made for general use at 1.5 mm. In the shoulders looked at in detail they cut off part of the glenoid rim or the acromion, which explains much of the version and width difference.
+One of the 16 shoulders, with a very narrow joint space, first gave a wrong result and was then used to improve how the bones are separated.
+**The estimated native humeral version is the least certain number**: treat it as ± 10° and check rotation against the forearm in theatre.
+
+These are small test sets of general CT scans, not of shoulders waiting for surgery, and no surgeon has read the same scans for comparison. Severe arthritis, fractures and metal are the likeliest causes of
+a wrong result, so check the bone outlines under *Slices* before using a plan.
+
+## Limits
+
+- Motion stops at contact of bone or implant. Muscles, capsule and scars are not simulated, so real motion is smaller.
+- A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
+- Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
+- CT density is not calibrated and differs between scanners.
+
+## Development
+
+```bash
+npm ci
+npm test
+npm run build     # static site in dist/
+npm run dev       # build and serve locally
+```
+
+`src/dicom` reading scans · `src/shoulder` segmentation, anatomy, planning, motion, muscles, print export · `src/implants` catalogue and shapes ·
+`src/evidence` targets, tips, references, registry results · `src/worker` background thread · `src/app` interface.
+
+Pushing to `main` runs the tests and publishes `dist/` to the `gh-pages` branch.
+
+## Credits
+
+- Structure and method adapted from the author's own CMC, RSA and 3dbones projects.
+- Segmentation training and test data: [TotalSegmentator CT dataset v2](https://zenodo.org/records/10047292), CC BY 4.0.
+- Humerus and scapula shape models: [bone models from the Henninger Lab](https://zenodo.org/records/18705106), University of Utah, CC BY 4.0.
+- Humeral version without the elbow: [Oswald et al. 2026](https://doi.org/10.1016/j.jseint.2026.101775), [Bruyer-Montéléone et al. 2026](https://doi.org/10.1002/jor.70209).
+- Muscle paths: the published Wu and Delft shoulder models. Evidence for each target and tip is listed in [`research/positioning-evidence.md`](research/positioning-evidence.md).
+- Registry results: AOANJRR, NJR, LROI, NZJR and NAR annual reports.
+
+Licensed under AGPL-3.0.

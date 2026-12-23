@@ -194,7 +194,7 @@ body.app main { height: 100%; min-height: 0; overflow: hidden; }
 .key i.hatch { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .35) 0 1px, transparent 1px 4px) !important; }
 .dumb { width: 100%; height: auto; } .dumb .ax { stroke: #2c3541; } .dumb .ax0 { stroke: #6f7b8a; } .dumb .axt { fill: #9aa6b4; font-size: 11px; } .dumb .lab { fill: #e8ecf1; font-size: 12px; } .dumb-l { stroke: #6f7b8a; stroke-width: 2; } .dumb .ring { stroke: #1a2029; stroke-width: 2; }
 .dumb rect:focus-visible { outline: none; stroke: var(--blue); }
-.tip { position: fixed; z-index: 60; background: #0c1015; border: 1px solid #3b4757; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; pointer-events: none; max-width: 300px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); }
+.hint { position: fixed; z-index: 60; background: #0c1015; border: 1px solid #3b4757; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; pointer-events: none; max-width: 300px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); }
 .tip-t { font-weight: 600; margin-bottom: 2px; } .tip-r { display: flex; gap: 7px; align-items: center; } .tip-r i { width: 11px; height: 2px; flex: none; } .tip-r span { color: var(--muted); }
 /* slices */
 .slices { display: grid; grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr); gap: 8px 14px; padding: 54px max(14px, calc((100% - (100vh - 190px) * 1.42) / 2)) 28px; overflow: auto; align-content: center; }
@@ -211,3 +211,4 @@ body.app main { height: 100%; min-height: 0; overflow: hidden; }
 @media (max-width: 1000px) { .imp-pop { width: min(320px, calc(100% - 20px)); } .slices { align-content: start; } }
 @media (max-width: 640px) { .slices { grid-template-columns: minmax(0, 1fr); } .sl:first-child { grid-row: auto; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+#side-pick { margin-top: 14px; }
