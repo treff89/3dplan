@@ -45,3 +45,27 @@ export function bandBar(value, good, warn) {
   const g = good.map((x) => Math.max(-60, Math.min(160, x))), w = warn.map((x) => Math.max(-60, Math.min(160, x))), pad = Math.max(1e-6, (w[1] - w[0]) * 0.25), lo = Math.min(w[0] - pad, value), hi = Math.max(w[1] + pad, value), X = (v) => ((v - lo) / (hi - lo)) * 100;
   return svg('svg', { viewBox: '0 0 100 10', preserveAspectRatio: 'none', class: 'band', 'aria-hidden': 'true' }, svg('rect', { x: 0, y: 4, width: 100, height: 2, class: 'band-0' }), svg('rect', { x: X(w[0]), y: 3, width: X(w[1]) - X(w[0]), height: 4, class: 'band-1' }), svg('rect', { x: X(g[0]), y: 3, width: X(g[1]) - X(g[0]), height: 4, class: 'band-2' }), svg('rect', { x: Math.max(0, Math.min(98.2, X(value) - 0.9)), y: 0, width: 1.8, height: 10, class: 'band-v' }));
 }
+
+/** Colours of the contact picture: on bone, darker where more is reamed; gaps in a second hue with hatching. */
+export const CONTACT = { on: [['#9cc7f2', 'under 1 mm reamed'], ['#5a94dc', '1 to 3 mm'], ['#2d5fa3', 'over 3 mm']], gap: [['#e8bd5a', 'gap under 2 mm'], ['#d0682f', 'gap over 2 mm'], ['#a8324a', 'beyond the bone']] };
+const contactClass = (c) => (c >= 0 ? ['on', c < 10 ? 0 : c <= 30 ? 1 : 2] : ['gap', c <= -100 ? 2 : c > -20 ? 0 : 1]);
+/** The back of the baseplate on the glenoid, seen from the front like the 3D view. map: contactMap() of plan.js; left: mirrored for a left shoulder. */
+export function drawContact(map, { size = 210, left = false, dpr = 2, ink = '#e8edf3', faint = '#8b98a8', bone = '#4a4438', bg = null } = {}) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = size * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr); if (bg) { c.fillStyle = bg; c.fillRect(0, 0, size, size); }
+  const reach = 1.3 * Math.max(...map.edge.map((p) => Math.hypot(...p))), k = (size / 2 - 13) / reach, sx = left ? -1 : 1, X = ([x, y]) => [size / 2 + sx * k * y, size / 2 - k * x], line = (pts) => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...X(p)) : c.moveTo(...X(p)))); c.closePath(); };
+  c.save(); c.beginPath(); c.rect(13, 13, size - 26, size - 26); c.clip(); line(map.rim); c.fillStyle = bone; c.fill(); c.strokeStyle = faint; c.lineWidth = 1; c.stroke(); c.restore();
+  c.save(); line(map.edge); c.clip(); const { n, step, v } = map, h = (n - 1) / 2, s = step * k;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const q = v[i * n + j]; if (q === 127) continue; const [t, b] = contactClass(q), [px, py] = X([(i - h) * step, (j - h) * step]); c.fillStyle = CONTACT[t][b][0]; c.fillRect(px - s / 2 - 0.2, py - s / 2 - 0.2, s + 0.4, s + 0.4); if (t === 'gap' && (i + j) % 3 === 0) { c.fillStyle = 'rgba(20,12,4,.55)'; c.fillRect(px - s / 2, py - s / 2, s * 0.55, s * 0.55); } }
+  c.restore(); line(map.edge); c.strokeStyle = ink; c.lineWidth = 1.6; c.stroke();
+  const ring = (p, r) => { const [x, y] = X(p); c.beginPath(); c.arc(x, y, r * k, 0, 7); c.fillStyle = 'rgba(15,19,24,.72)'; c.fill(); c.strokeStyle = ink; c.lineWidth = 1; c.stroke(); }; if (map.post) ring([0, 0], map.post); for (const q of map.screws) ring(q.at, q.r);
+  c.fillStyle = faint; c.font = '10.5px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('up', size / 2, 9); c.save(); c.translate(8, size / 2); c.rotate(-Math.PI / 2); c.fillText(left ? 'front' : 'back', 0, 0); c.restore(); c.save(); c.translate(size - 5, size / 2); c.rotate(-Math.PI / 2); c.fillText(left ? 'back' : 'front', 0, 0); c.restore();
+  cv._at = (px, py) => { const j = Math.round(((px - size / 2) * sx) / k / step + h), i = Math.round((size / 2 - py) / k / step + h); return i >= 0 && j >= 0 && i < n && j < n && v[i * n + j] !== 127 ? v[i * n + j] : null; };
+  return cv;
+}
+export function contactChart(map, opts = {}) {
+  const size = opts.size || 210, cv = drawContact(map, opts), pct = Math.round(map.pct), key = ([col, t], hatch) => el('span', { class: 'key' }, el('i', { class: hatch ? 'hatch' : '', style: { background: col } }), t), seen = new Set(Array.from(map.v).filter((q) => q !== 127).map((q) => contactClass(q).join()));
+  const rest = [map.deepest >= 0.6 ? `gap up to ${map.deepest.toFixed(1)} mm` : '', map.over >= 1 ? `${Math.round(map.over)}% beyond the bone` : ''].filter(Boolean).join(', ') || 'no gap';
+  cv.style.width = `${size}px`; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `Contact of the baseplate: ${pct}% on bone, ${rest}`);
+  cv.addEventListener('pointermove', (e) => { const r = cv.getBoundingClientRect(), q = cv._at(((e.clientX - r.left) / r.width) * size, ((e.clientY - r.top) / r.height) * size); if (q == null) hideTip(); else showTip(e, null, [q >= 0 ? ['On bone', q ? `${(q / 10).toFixed(1)} mm reamed` : 'nothing reamed'] : ['No contact', q <= -100 ? 'beyond the edge of the bone' : `gap of ${(-q / 10).toFixed(1)} mm`]]); }); cv.addEventListener('pointerleave', hideTip);
+  return el('figure', { class: 'contact' }, el('figcaption', {}, el('b', {}, `${pct}% on bone`), el('span', { class: 'small muted' }, rest)), cv, el('div', { class: 'keys' }, CONTACT.on.filter((_, i) => seen.has(`on,${i}`)).map((x) => key(x)), CONTACT.gap.filter((_, i) => seen.has(`gap,${i}`)).map((x) => key(x, true))));
+}

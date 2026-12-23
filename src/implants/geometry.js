@@ -34,9 +34,14 @@ export function sphereCap(c, axis, R, deg, m = 56) {
 }
 
 // ── glenoid side ───────────────────────────────────────────────────────────────────────────────────────────────
+/** Distance from the plate centre to its edge in the direction of in-plane position x (superior), y (anterior). Plates are round or oval. */
+export function plateEdge(plate) {
+  if (plate.d) { const r = val(plate.d) / 2; return () => r; }
+  const a = val(plate.h) / 2, b = val(plate.w) / 2; return (x, y) => { const q = Math.hypot(x, y); return q < 1e-6 ? b : (a * b) / Math.hypot((b * x) / q, (a * y) / q); };
+}
 /** Height (mm, + lateral) of the baseplate's back surface at in-plane position x (superior), y (anterior). */
 export function backSurface(plate, augDir = 0) {
-  const r = val(plate.d) / 2, w = plate.wedge, deg = w ? val(w.deg) : 0, c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD), R = plate.back === 'convex' && plate.backR ? val(plate.backR) : 0;
+  const r = val(plate.d || plate.h) / 2, w = plate.wedge, deg = w ? val(w.deg) : 0, c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD), R = plate.back === 'convex' && plate.backR ? val(plate.backR) : 0;
   const tan = Math.tan(deg * RAD);
   return (x, y) => {
     let h = 0; const q = x * c + y * s; // distance towards the thick side of the augment
@@ -50,12 +55,12 @@ export const glenPoint = (g, x, y, z) => [0, 1, 2].map((i) => g.b[i] + g.u[i] * 
 
 /** g: evaluated glenoid placement (see plan.js). Returns meshes [{ part, positions, indices }]. */
 export function glenoidMeshes(g) {
-  const pl = g.plate, r = val(pl.d) / 2, t = val(pl.t) + val(pl.lat), back = backSurface(pl, g.augDir), out = [];
+  const pl = g.plate, edge = g.edge, t = val(pl.t) + val(pl.lat), back = backSurface(pl, g.augDir), out = [];
   const K = 7, M = 48, rows = [];
   const top = (x, y) => Math.max(t, back(x, y) + 1.5);
   for (let k = 0; k <= K; k++) rows.push([k / K, 'b']);
   rows.push([1, 't']); for (let k = K - 1; k >= 0; k--) rows.push([k / K, 't']);
-  out.push({ part: 'baseplate', ...loft(rows.map(([f, side]) => Array.from({ length: M }, (_, j) => { const a = (2 * Math.PI * j) / M, x = Math.max(f, 1e-3) * r * Math.cos(a), y = Math.max(f, 1e-3) * r * Math.sin(a); return glenPoint(g, x, y, side === 'b' ? back(x, y) : top(x, y)); }))) });
+  out.push({ part: 'baseplate', ...loft(rows.map(([f, side]) => Array.from({ length: M }, (_, j) => { const a = (2 * Math.PI * j) / M, r = edge(Math.cos(a), Math.sin(a)), x = Math.max(f, 1e-3) * r * Math.cos(a), y = Math.max(f, 1e-3) * r * Math.sin(a); return glenPoint(g, x, y, side === 'b' ? back(x, y) : top(x, y)); }))) });
   const z0 = back(0, 0);
   if (g.post.l > 0) out.push({ part: 'post', ...cylinder(glenPoint(g, 0, 0, z0 + 0.5), mul(g.n, -1), g.post.l + 0.5, g.post.d / 2, (g.post.d2 || g.post.d) / 2) });
   if (g.central) out.push({ part: 'screw', ...cylinder(glenPoint(g, 0, 0, z0), mul(g.n, -1), g.central.l, g.central.d / 2, g.central.d / 2) });

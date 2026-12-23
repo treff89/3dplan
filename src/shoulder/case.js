@@ -1,7 +1,7 @@
 // The planning case: everything between a segmented scan and the page. Runs inside the worker (and in tests).
 import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpose, RAD, DEG } from './vec.js';
 import { analyzeAnatomy, median } from './anatomy.js';
-import { autoPlan, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
+import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { boneField, meshField } from './mesh.js';
 import { romContext, romTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
@@ -109,7 +109,7 @@ export function evaluatePlan(cx, plan, { meshes = true } = {}) {
   } else { add_('headSizeDiff', ev.hemi.headDiff); add_('corDev', ev.hemi.corDev); add_('headHeightAboveGT', ev.hemi.aboveGT); }
   if (ev.stem && num(ev.stem.fill)) add_('canalFill', ev.stem.fill);
   const out = { m: rate(plan, m), extra: extras(cx, plan, ev), pose: { C: ev.C, Hc: ev.h.centre, T: ev.T }, sites: sites(cx, plan, ev), warnings: planWarnings(cx, plan, ev), ctx: context(cx, plan, ev) };
-  if (meshes) out.meshes = planMeshes(cx, plan, ev);
+  if (meshes) { out.meshes = planMeshes(cx, plan, ev); if (ev.ge) out.contact = contactMap(cx, ev.ge.g); }
   return { ev, out };
 }
 /** Traffic light against the evidence targets. */

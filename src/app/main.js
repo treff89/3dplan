@@ -7,12 +7,13 @@ import { buildReport } from './report.js';
 import { toFile, fromFile, mismatch } from './planfile.js';
 import { panelFor, plansBar, presetSelect, TABS } from './panels.js';
 import { MAX_PLANS, planNames, sameImplant, shareSteps, stable, withPatient } from './plans.js';
+import { contactChart, drawContact } from './charts.js';
 import { controlsFor, gizmoFor, HANDLE, COMPONENTS, compsOf } from './controls.js';
 import { PRESETS, glenoid, humerus, val } from '../implants/catalogue.js';
 import { POSTURE_PRESETS } from '../shoulder/rom.js';
 import { $, el, clear, chips, download, filesFromDrop, nextFrame, hideTip } from './dom.js';
 
-const VERSION = '1.1';
+const VERSION = '1.2';
 const COLOURS = { deltoid_anterior: '#e4572e', deltoid_middle: '#f0a03c', deltoid_posterior: '#c03a55', supraspinatus: '#4c93e6', infraspinatus: '#2fae9b', teres_minor: '#9cc26a', subscapularis: '#a77be8' };
 const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
 const fresh = () => ({ a: null, plan: null, out: null, rom: null, mus: null, cmp: null, cmpStale: false, view: 'plan', tab: { plan: 'plan', motion: 'motion', muscles: 'muscles' }, sel: null, undo: [], redo: [], plans: [], cur: 0, adding: null, removed: null, open: {}, openM: {}, notes: '', pose: null, poseKey: null, mapSel: 0, musAng: 30, musAxis: 'abd', musShow: 'rev', print: { format: '3mf', solid: true, note: '' }, show3d: 'joined', see: 1, xr: { view: 'ap', before: false }, sl: 'glenoid', lastOf: {} });
@@ -205,7 +206,7 @@ function stopPlay() { if (st.playing) { cancelAnimationFrame(st.playing); st.pla
 for (const b of document.querySelectorAll('.vbtn')) b.addEventListener('click', () => setView(b.dataset.view));
 const HELP = { plan: 'Drag to rotate, right-drag to pan, scroll to zoom. Click an implant to adjust it.', motion: 'Click a movement or a point on the map to move the arm there. Contact shows in red.', muscles: 'Each line is a part of a muscle, from origin to insertion.', xray: 'Computed from the CT. Scroll to zoom, drag to pan, double-click to reset.', slices: 'Scroll on a slice to move it. Coloured lines are the implants, the pale line is the bone after preparation.' };
 function setView(v, tab = null) {
-  if (!st.a) return; stopPlay(); st.view = v; if (tab) st.tab[v] = tab; const flat = v === 'xray' || v === 'slices';
+  if (!st.a) return; stopPlay(); st.view = v; paintContact(); if (tab) st.tab[v] = tab; const flat = v === 'xray' || v === 'slices';
   for (const b of document.querySelectorAll('.vbtn')) { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   $('#gl').hidden = flat; $('#flat').hidden = v !== 'xray'; $('#slices').hidden = v !== 'slices'; $('#mouse-help').textContent = HELP[v]; hud(''); hideTip();
   if (v !== 'plan') selectComp(null); if (v !== 'muscles') viewer.setMuscles(null);
@@ -219,13 +220,19 @@ function tools() {
   const t = clear($('#tools')), v = st.view, set3d = (x) => { st.show3d = x; if (x === 'before') selectComp(null); viewer.unface(); viewer.setMode(x === 'before' ? 'before' : 'plan'); viewer.setApart(x === 'apart' ? 55 : 0); tools(); };
   if (v === 'plan') t.append(chips([{ v: 'joined', t: 'Joined' }, { v: 'apart', t: 'Apart' }, { v: 'before', t: 'Before' }], st.show3d, set3d, 'Joint'));
   if (v === 'plan' || v === 'motion' || v === 'muscles') t.append(chips([['front', 'Front'], ['side', 'Side'], ['back', 'Back'], ['top', 'Top'], ...(v === 'plan' ? [['glenoid', 'Glenoid']] : [])].map(([k, x]) => ({ v: k, t: x })), null, (x) => { if (x === 'glenoid') viewer.face('baseplate'); else viewer.view(x); tools(); }, 'Camera'));
-  if (v === 'plan') { const r = el('input', { type: 'range', min: 0.15, max: 1, step: 0.05, value: st.see, 'aria-label': 'Bone opacity', oninput: () => { st.see = +r.value; viewer.setBoneOpacity({ scapula: st.see, humerus: st.see }); } }); t.append(el('label', { class: 'rng' }, 'Bone', r), st.out ? chips([...compsOf(st.plan).map((c) => ({ v: c, t: COMPONENTS[c] })), ...(viewer.isolate ? [{ v: '', t: 'Whole joint' }] : [])], st.sel, (c) => { if (!c && !st.sel) { viewer.unface(); tools(); } else selectComp(st.sel === c ? null : c); }, 'Adjust') : ''); $('#mouse-help').textContent = viewer.isolate ? `${HIDDEN[viewer.isolate] || ''} hidden. Press Esc or “Whole joint” to go back.` : HELP.plan; }
+  if (v === 'plan') { const r = el('input', { type: 'range', min: 0.15, max: 1, step: 0.05, value: st.see, 'aria-label': 'Bone opacity', oninput: () => { st.see = +r.value; viewer.setBoneOpacity({ scapula: st.see, humerus: st.see }); } }); t.append(el('label', { class: 'rng' }, 'Bone', r), st.out ? chips([...compsOf(st.plan).map((c) => ({ v: c, t: COMPONENTS[c] })), ...(viewer.isolate ? [{ v: '', t: 'Whole joint' }] : [])], st.sel, (c) => { if (!c && !st.sel) { viewer.unface(); tools(); } else selectComp(st.sel === c ? null : c); }, 'Adjust') : ''); paintContact(); $('#mouse-help').textContent = viewer.isolate ? `${HIDDEN[viewer.isolate] || ''} hidden. Press Esc or “Whole joint” to go back.` : HELP.plan; }
   if (v === 'xray') { const x = st.xr, go = () => { tools(); run(shootXray()); }; t.append(chips([{ v: 'ap', t: 'True AP' }, { v: 'axial', t: 'Axillary' }, { v: 'outlet', t: 'Outlet (Y)' }], x.view, (q) => { x.view = q; go(); }, 'Projection'), chips([{ v: false, t: 'Planned' }, { v: true, t: 'Before' }], x.before, (q) => { x.before = q; go(); }, 'State'), chips([{ v: 1, t: 'Implants' }], xray.implants ? 1 : 0, () => { xray.implants = !xray.implants; xray.draw(); tools(); }, 'Implants'), st.plan.kind === 'reverse' && x.view === 'ap' && !x.before ? chips([{ v: 1, t: 'LSA and DSA' }], xray.angles ? 1 : 0, () => { xray.angles = !xray.angles; xray.draw(); tools(); }, 'Angles') : ''); }
   if (v === 'slices') t.append(st.plan.kind === 'reverse' ? chips([{ v: 'glenoid', t: 'Glenoid side' }, { v: 'humerus', t: 'Humeral side' }], st.sl, (q) => { st.sl = q; slices.show(q); tools(); }, 'Component') : '', chips(Object.entries(WINDOWS).map(([k, w]) => ({ v: k, t: w.t })), slices.win, (q) => { slices.win = q; slices.draw(); tools(); }, 'Contrast'), chips([{ v: 1, t: 'Outlines' }], slices.outlines ? 1 : 0, () => { slices.outlines = !slices.outlines; slices.draw(); tools(); }, 'Outlines'));
 }
+/** The contact picture, in the corner of the view while the baseplate is shown. */
+let contactOf = null;
+function paintContact() {
+  const box = $('#contact'), map = st.view === 'plan' && viewer && ['baseplate', 'screws'].includes(viewer.isolate) && st.out && st.out.contact, on = !!map && !narrow.matches; box.hidden = !on; if (!on) { contactOf = null; return; }
+  if (contactOf !== map) { contactOf = map; clear(box).append(contactChart(map, { left: st.a.summary.side === 'L', size: 200 })); }
+}
 function paintPop() {
   const p = $('#pop'); p.hidden = !st.sel || !st.out || st.view !== 'plan' || !narrow.matches; if (p.hidden) return; const top = p.scrollTop;
-  clear(p).append(el('h3', {}, COMPONENTS[st.sel], el('span', { class: 'spacer' }), el('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'Close', onclick: () => selectComp(null) }, 'Close')), ...controlsFor(app, st.sel).flat().filter(Boolean)); p.scrollTop = top;
+  clear(p).append(el('h3', {}, COMPONENTS[st.sel], el('span', { class: 'spacer' }), el('button', { type: 'button', class: 'btn small ghost', 'aria-label': 'Close', onclick: () => selectComp(null) }, 'Close')), ...(st.sel === 'baseplate' && st.out.contact ? [contactChart(st.out.contact, { left: st.a.summary.side === 'L', size: 150 })] : []), ...controlsFor(app, st.sel).flat().filter(Boolean)); p.scrollTop = top;
 }
 let plansKey = '';
 /** The list of plans above the panel. It is rebuilt only when it changes, so an open menu stays open. */
@@ -270,7 +277,7 @@ async function makePdf() {
     const shot = async (o) => { viewer.applyMode(false); await nextFrame(); return viewer.snapshot({ w: 1100, h: 900, ...o }); };
     selectComp(null); viewer.setMuscles(null); viewer.setMode('plan'); viewer.setApart(0, false); viewer.setBoneOpacity({ scapula: 1, humerus: 0.55 });
     images.front = await shot({ view: 'front', dist: 430 }); images.side = await shot({ view: 'side', dist: 430 }); viewer.setBoneOpacity({ scapula: 1, humerus: 1 });
-    if (plan.kind === 'reverse') { viewer.setShow('humerus', false); images.glenoid = await shot({ view: 'glenoid', dist: 330 }); viewer.setShow('humerus', true); }
+    if (plan.kind === 'reverse') { viewer.setShow('humerus', false); images.glenoid = await shot({ view: 'glenoid', dist: 330 }); viewer.setShow('humerus', true); if (st.out.contact) images.contact = drawContact(st.out.contact, { left, size: 300, dpr: 3, ink: '#1c232d', faint: '#5a6675', bone: '#e2d9c4', bg: '#ffffff' }).toDataURL('image/jpeg', 0.92); }
     viewer.setShow('glenoid', false); images.humerus = await shot({ view: 'front', dist: 430 }); viewer.setShow('glenoid', true);
     if (rom) { const m = await ask('pose', { el: rom.table.abd.raw, plane: 0, er: 0 }); if (m.payload) { viewer.setMode('motion'); viewer.setPose({ ...m.payload, contacts: null }); images.motion = await shot({ view: 'front', dist: 560 }); } }
     for (const before of [true, false]) { const m = await ask('drr', { plan, view: 'ap', before }), x = Object.assign(Object.create(XrayView.prototype), { implants: true, angles: plan.kind === 'reverse', dim: 0.62 }), cv = document.createElement('canvas'); cv.width = cv.height = 1000; x.canvas = cv; x.draw = () => {}; x.set(m.payload, st.out, left); x.paint(cv, 2, 1, [0, 0], 15); images[before ? 'xrayBefore' : 'xray'] = cv.toDataURL('image/jpeg', 0.88); }

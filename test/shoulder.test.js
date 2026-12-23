@@ -181,3 +181,24 @@ test('"Best-fitting size" agrees with the automatic plan', () => {
 test('a stemless implant is never chosen automatically, nor judged by the filling of the canal', () => {
   const p = K.autoPlan(cx, 'aetos'); assert.ok(!/^sl/.test(p.hum.stem)); const q = structuredClone(p); q.hum.stem = 'sl2'; const { out } = K.evaluatePlan(cx, q, { meshes: false }); assert.ok(!out.m.canalFill || !Number.isFinite(out.m.canalFill.value));
 });
+
+test('tilting the stem moves its tip, not the joint', () => {
+  for (const id of ['isa-inlay', 'flex-pyc']) {
+    const p = K.autoPlan(cx, id), at = (d) => K.evaluate(cx, { ...p, hum: { ...p.hum, ...d } }), tip = (h) => h.o.map((v, i) => v - h.axis[i] * h.stem.len), e0 = at({}), h0 = e0.h, back = K.unit(K.cross(h0.shaft, h0.m)), want = h0.stem.len * Math.sin(5 * K.RAD);
+    const v = at({ varus: 5 }).h, f = at({ flex: 5 }).h, dv = K.sub(tip(v), tip(h0)), df = K.sub(tip(f), tip(h0));
+    assert.ok(Math.abs(-K.dot(dv, h0.m) - want) < 1.5, `${id}: varus takes the tip ${K.dot(dv, h0.m)} mm medial`); assert.ok(Math.abs(K.dot(df, back) - want) < 1.5, `${id}: the tip goes ${K.dot(df, back)} mm back`);
+    for (const h of [v, f]) assert.ok(K.len(K.sub(h.centre, h0.centre)) < 3.2, `${id}: joint moved ${K.len(K.sub(h.centre, h0.centre))}`);
+    const e10 = at({ varus: 10 }); assert.ok(e10.breach.mm + 10 * Math.max(0, e10.stem.tight - 1) > e0.breach.mm + 10 * Math.max(0, e0.stem.tight - 1) + 1, `${id}: a tilted stem presses on the cortex or leaves the bone`);
+  }
+});
+
+test('the contact picture agrees with the seating and shows gaps where the plate stands off', () => {
+  const p = K.autoPlan(cx, 'isa-inlay'), at = (d) => K.evaluatePlan(cx, { ...p, glen: { ...p.glen, ...d } }).out, o = at({}), c = o.contact; assert.ok(Math.abs(c.pct - o.m.seating.value) < 6, `${c.pct} ${o.m.seating.value}`);
+  assert.equal(c.v.length, c.n * c.n); assert.ok(c.edge.every((q) => Math.abs(Math.hypot(...q) - 13) < 0.01)); assert.equal(c.v[0], 127, 'corners are outside the plate');
+  const lifted = at({ depth: p.glen.depth - 6 }).contact, tilted = at({ version: p.glen.version + 15, plate: 'std' }).contact; assert.ok(lifted.pct < 5 && lifted.deepest > 2 && lifted.deepest < 9, `lifted ${lifted.pct} ${lifted.deepest}`); assert.ok(tilted.pct < c.pct);
+  const deep = at({ depth: p.glen.depth + 3 }).contact; assert.ok(Math.max(...deep.v.filter((q) => q !== 127)) >= 25, 'deeper reaming is shown');
+});
+test('an oval plate is measured along its own outline', async () => {
+  const { plateEdge } = await import('../src/implants/geometry.js'), eq = glenoidSystem('equinoxe').baseplates[0], e = plateEdge(eq); assert.ok(Math.abs(2 * e(1, 0) - K.val(eq.h)) < 1e-9 && Math.abs(2 * e(0, 1) - K.val(eq.w)) < 1e-9);
+  const { out } = K.evaluatePlan(cx, K.autoPlan(cx, 'equinoxe')); assert.ok(out.contact.pct > 50 && out.meshes.some((m) => m.part === 'baseplate' && m.positions.every(Number.isFinite)));
+});

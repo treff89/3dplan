@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { toFile, fromFile, cleanPlan, mismatch, fingerprint } from '../src/app/planfile.js'; import { PRESETS, glenoid, humerus } from '../src/implants/catalogue.js';
 
 const summary = { side: 'R', voxel: 0.8, glenoid: { height: 36 }, humerus: { headD: 46 } };
-const plan = (id = 'isa-inlay') => { const p = PRESETS.find((x) => x.id === id), g = glenoid(p.glenoid), h = humerus(p.humerus); return { v: 1, preset: id, kind: 'reverse', nativeRetro: 31, glen: { sys: g.key, plate: g.baseplates[0].id, sphere: g.spheres[0].id, version: -4, tilt: 2, roll: 0, ap: 0, si: -2.5, depth: 1, augDir: 90, eccRoll: 0, post: 25, central: null, screws: { S: { on: true, up: 10, ant: 0, l: 32 } } }, hum: { sys: h.key, stem: h.stems[2].id, tray: h.trays[0] ? h.trays[0].id : undefined, insert: h.inserts[0].id, face: h.faceDeg[0].id, retro: 20, cut: -1, ml: 1, ap: 0, trayDir: 0, spacer: 0 }, rom: { posture: 'B', ir: 41, tilt: 20, up: -10, hara: 12, rhythm: true, shr: 2, count: 'rest' } }; };
+const plan = (id = 'isa-inlay') => { const p = PRESETS.find((x) => x.id === id), g = glenoid(p.glenoid), h = humerus(p.humerus); return { v: 1, preset: id, kind: 'reverse', nativeRetro: 31, glen: { sys: g.key, plate: g.baseplates[0].id, sphere: g.spheres[0].id, version: -4, tilt: 2, roll: 0, ap: 0, si: -2.5, depth: 1, augDir: 90, eccRoll: 0, post: 25, central: null, screws: { S: { on: true, up: 10, ant: 0, l: 32 } } }, hum: { sys: h.key, stem: h.stems[2].id, tray: h.trays[0] ? h.trays[0].id : undefined, insert: h.inserts[0].id, face: h.faceDeg[0].id, retro: 20, varus: 1.5, flex: -2, cut: -1, ml: 1, ap: 0, trayDir: 0, spacer: 0 }, rom: { posture: 'B', ir: 41, tilt: 20, up: -10, hara: 12, rhythm: true, shr: 2, count: 'rest' } }; };
 
 test('a saved plan reads back unchanged', () => {
   const p = plan(), r = fromFile(toFile({ plan: p, summary, notes: 'check the coracoid' }));
@@ -21,3 +21,4 @@ test('a plan for another shoulder is noticed', () => {
   assert.match(mismatch({ ...fingerprint(summary), side: 'L' }, summary), /left shoulder/); assert.match(mismatch({ ...fingerprint(summary), headDiameter: 52 }, summary), /another scan/); assert.match(mismatch(null, summary), /check that it is this one/);
 });
 test('every system survives a round trip', () => { for (const q of PRESETS.filter((x) => x.tag === 'reverse')) { const p = plan(q.id); assert.equal(cleanPlan(p).preset, q.id); } });
+test('a plan saved before the stem could be tilted opens with a straight stem', () => { const p = plan(); delete p.hum.varus; delete p.hum.flex; const c = cleanPlan(p); assert.equal(c.hum.varus, 0); assert.equal(c.hum.flex, 0); });

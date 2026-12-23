@@ -196,7 +196,7 @@ export function buildReport(d) {
   const cutDeg = val(p.stem?.angle ?? p.hs.cutDeg) || s.humerus?.nsa;
   const humRows = [
     ['Cut height', cut], ['Cut angle (neck-shaft)', num(cutDeg) ? `${size(cutDeg)}°` : NONE],
-    ['Retroversion', `${way(H.retro, 'retroversion', 'anteversion')} relative to forearm`],
+    ['Retroversion', `${way(H.retro, 'retroversion', 'anteversion')} relative to forearm`], ...(H.varus || H.flex ? [['Stem tilt', [H.varus ? way(H.varus, 'varus', 'valgus') : null, H.flex ? `tip ${way(H.flex, 'back', 'forward')}` : null].filter(Boolean).join(', ')]] : []),
     ['Native retroversion', nat], ['How obtained', natFrom],
     ...(Math.abs(H.ml || 0) >= 0.5 ? [['Stem entry', way(H.ml, 'medial', 'lateral', mm)]] : []),
     ...(Math.abs(H.ap || 0) >= 0.5 ? [['Stem entry', way(H.ap, 'posterior', 'anterior', mm)]] : []),
@@ -290,7 +290,7 @@ export function buildReport(d) {
   // ═══ motion, muscles, advice ═══
   const tips = [...(out.tips || []), ...(rom?.tips || [])].filter((t, i, a) => a.findIndex((u) => u.text === t.text) === i);
   // close-ups not already used on page 1 go with the motion picture
-  const views = [[img.motion, 'Simulated motion'], [img.front && img.glenoid, 'Glenoid component'], [img.side && img.humerus, 'Humeral component']];
+  const views = [[img.motion, 'Simulated motion'], [img.front && img.glenoid, 'Glenoid component'], [img.side && img.humerus, 'Humeral component'], [img.contact, out.contact ? `Baseplate: ${Math.round(out.contact.pct)}% on bone` : '']];
   if (rom || mus) doc.page();
   if (rom) {
     const o = rom.opts || {}, t = rom.table || {};

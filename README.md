@@ -23,6 +23,8 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 | **Native humeral version** | Measured when the elbow is in the scan. Otherwise estimated from the shape of the proximal humerus, with its uncertainty. You can type your own value. |
 | **Bone quality** | Density of the glenoid, head, metaphysis and tuberosities, cortical thickness and cysts, with warnings for poor bone. |
 | **Implant** | Automatic choice and position of baseplate, augment, post, screws, glenosphere, stem, tray and liner. Everything can be adjusted with buttons or by dragging handles on the implant, with undo. Selecting a component shows it face-on, with whatever is in front of it hidden, and opens its sizes and settings in the panel. |
+| **Baseplate contact** | With the baseplate selected, a picture of its back shows where it sits on bone, how much is reamed there, gaps with their depth, and overhang, with the percentage on bone. It follows every adjustment and is part of the PDF. |
+| **Stem position** | Version, cut height, medial/lateral, front/back, and tilt in the shaft in both planes. The canal fit, motion and warnings follow. |
 | **Several implants** | *Plan another implant* adds a plan for the same scan and keeps the others, up to eight. The *Compare* tab puts motion and measurements side by side, all with the same posture, resting arm and native version. |
 | **Alignment** | Live measurements against evidence-based targets: version, tilt, overhang, seating, lateralisation, lengthening, LSA, DSA, stem filling and more, each with its source. |
 | **Motion** | Abduction, adduction, flexion, extension and rotations until bone or implant touches, with the contact points in 3D. |

@@ -90,6 +90,8 @@ export function controlsFor(app, comp) {
 }
 const humeralPose = ({ st }, set) => { const H = st.plan.hum; return [
   stepper('Retroversion', H.retro, { min: -30, max: 90, show: (v) => words(v, 'retrov.', 'antev.'), less: 'less retroversion', more: 'more retroversion', title: 'Against the forearm. It relies on the native version shown under Patient.' }, (v) => set((p) => { p.hum.retro = v; })),
+  stepper('Varus / valgus', H.varus || 0, { step: 0.5, min: -12, max: 12, show: (v) => words(v, 'varus', 'valgus', '°', 1), less: 'more valgus', more: 'more varus', title: 'Tilts the stem in the shaft. Varus: the tip moves to the outer cortex. The cut follows the stem.' }, (v) => set((p) => { p.hum.varus = v; })),
+  stepper('Tip front / back', H.flex || 0, { step: 0.5, min: -12, max: 12, show: (v) => words(v, 'back', 'front', '°', 1), less: 'tip forwards', more: 'tip backwards', title: 'Tilts the stem in the shaft, seen from the side' }, (v) => set((p) => { p.hum.flex = v; })),
   stepper('Cut height', H.cut, { step: 0.5, min: -12, max: 12, show: (v) => words(v, 'higher', 'lower', ' mm', 1), less: 'lower cut', more: 'higher cut', title: 'From the anatomic neck' }, (v) => set((p) => { p.hum.cut = v; })),
   stepper('Medial / lateral', H.ml, { step: 0.5, min: -8, max: 8, show: (v) => words(v, 'medial', 'lateral', ' mm', 1), less: 'lateral', more: 'medial' }, (v) => set((p) => { p.hum.ml = v; })),
   stepper('Front / back', H.ap, { step: 0.5, min: -8, max: 8, show: (v) => words(v, 'back', 'front', ' mm', 1), less: 'forwards', more: 'backwards' }, (v) => set((p) => { p.hum.ap = v; })),
@@ -103,7 +105,7 @@ export function gizmoFor(comp, out) {
     { id: 'si', type: 'move', dir: g.u, color: GREEN, step: 0.5 }, { id: 'gap', type: 'move', dir: g.a, color: RED, step: 0.5 }, { id: 'depth', type: 'move', dir: g.n, color: BLUE, step: 0.5 },
     { id: 'version', type: 'turn', dir: g.u, color: GREEN, r: 0.8 }, { id: 'tilt', type: 'turn', dir: neg(g.a), color: RED, r: 0.72 }, { id: 'roll', type: 'turn', dir: g.n, color: BLUE, r: 0.64, step: 5 }] }; }
   if (comp === 'stem' || comp === 'head') { const post = [h.axis[1] * h.m[2] - h.axis[2] * h.m[1], h.axis[2] * h.m[0] - h.axis[0] * h.m[2], h.axis[0] * h.m[1] - h.axis[1] * h.m[0]]; return { pivot: h.o, arm: true, parts: ['stem', 'tray', 'liner', 'head'], handles: [
-    { id: 'cut', type: 'move', dir: h.k, color: GREEN, step: 0.5 }, { id: 'ml', type: 'move', dir: h.m, color: BLUE, step: 0.5 }, { id: 'hap', type: 'move', dir: post, color: RED, step: 0.5 }, { id: 'retro', type: 'turn', dir: h.axis, color: GREEN, r: 0.8 }] }; }
+    { id: 'cut', type: 'move', dir: h.k, color: GREEN, step: 0.5 }, { id: 'ml', type: 'move', dir: h.m, color: BLUE, step: 0.5 }, { id: 'hap', type: 'move', dir: post, color: RED, step: 0.5 }, { id: 'retro', type: 'turn', dir: h.axis, color: GREEN, r: 0.8 }, { id: 'varus', type: 'turn', dir: post, color: RED, r: 0.72, step: 0.5 }, { id: 'flex', type: 'turn', dir: h.m, color: BLUE, r: 0.64, step: 0.5 }] }; }
   return null;
 }
 const mm = (a, b) => (v) => words(v, a, b, ' mm', 1), dg = (a, b) => (v) => words(v, a, b);
@@ -112,5 +114,6 @@ export const HANDLE = {
   depth: { at: (p) => p.glen.depth, put: (p, v) => { p.glen.depth -= v; }, neg: true, show: (v) => fmt(v, 1, ' mm'), t: 'Reaming depth' }, version: { at: (p) => p.glen.version, put: (p, v) => { p.glen.version += v; }, show: dg('anteversion', 'retroversion'), t: 'Baseplate' },
   tilt: { at: (p) => p.glen.tilt, put: (p, v) => { p.glen.tilt += v; }, show: dg('superior tilt', 'inferior tilt'), t: 'Baseplate' }, roll: { at: (p) => p.glen.roll, put: (p, v) => { p.glen.roll += v; }, show: (v) => `${v}° rotation`, t: 'Baseplate' },
   cut: { at: (p) => p.hum.cut, put: (p, v) => { p.hum.cut += v; }, show: mm('higher', 'lower'), t: 'Humeral cut' }, ml: { at: (p) => p.hum.ml, put: (p, v) => { p.hum.ml += v; }, show: mm('medial', 'lateral'), t: 'Stem' },
+  varus: { at: (p) => p.hum.varus || 0, put: (p, v) => { p.hum.varus = (p.hum.varus || 0) + v; }, show: (v) => words(v, 'varus', 'valgus', '°', 1), t: 'Stem' }, flex: { at: (p) => p.hum.flex || 0, put: (p, v) => { p.hum.flex = (p.hum.flex || 0) + v; }, show: (v) => words(v, 'back', 'front', '°', 1), t: 'Tip of the stem' },
   hap: { at: (p) => p.hum.ap, put: (p, v) => { p.hum.ap += v; }, show: mm('back', 'front'), t: 'Stem' }, retro: { at: (p) => p.hum.retro, put: (p, v) => { p.hum.retro += v; }, show: dg('retroversion', 'anteversion'), t: 'Stem' },
 };

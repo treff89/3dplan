@@ -34,7 +34,7 @@ export function cleanPlan(p) {
   const out = { v: 1, preset: pre.id, kind: pre.tag, nativeRetro: n(p.nativeRetro, -60, 110, 26) }, H = p.hum || {}, G = p.glen || {};
   if (p.nativeManual === true) out.nativeManual = true;
   if (pre.tag === 'hemi') {
-    const s = hemi(pre.humerus); out.hum = { sys: s.key, head: pick(s.heads, H.head, s.heads[0].id), ecc: n(H.ecc, 0, 10, 0), eccDir: n(H.eccDir, -360, 360, 0), retro: n(H.retro, -60, 110, 25), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), gap: n(H.gap, -5, 15, 0) };
+    const s = hemi(pre.humerus); out.hum = { sys: s.key, head: pick(s.heads, H.head, s.heads[0].id), ecc: n(H.ecc, 0, 10, 0), eccDir: n(H.eccDir, -360, 360, 0), retro: n(H.retro, -60, 110, 25), varus: n(H.varus, -15, 15, 0), flex: n(H.flex, -15, 15, 0), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), gap: n(H.gap, -5, 15, 0) };
     if (s.stems) out.hum.stem = pick(s.stems, H.stem, s.stems[0].id);
   } else {
     const hs = humerus(pre.humerus), okG = hs.glenoids || [pre.glenoid], gs = glenoid(okG.includes(G.sys) ? G.sys : pre.glenoid);
@@ -46,7 +46,7 @@ export function cleanPlan(p) {
     for (const k of ['S', 'I', 'A', 'P']) { const s = (G.screws || {})[k]; if (s) out.glen.screws[k] = { on: bool(s.on), up: n(s.up, -40, 40, 0), ant: n(s.ant, -40, 40, 0), l: n(s.l, 8, 70, 24) }; }
     out.hum = {
       sys: hs.key, stem: hs.stems ? pick(hs.stems, H.stem, hs.stems[0].id) : null, tray: pick(hs.trays, H.tray, hs.trays[0] && hs.trays[0].id), insert: pick(hs.inserts, H.insert, hs.inserts[0].id), face: pick(hs.faceDeg, H.face, hs.faceDeg[0].id),
-      retro: n(H.retro, -60, 110, 20), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), trayDir: n(H.trayDir, -360, 360, 0), spacer: n(H.spacer, 0, 20, 0),
+      retro: n(H.retro, -60, 110, 20), varus: n(H.varus, -15, 15, 0), flex: n(H.flex, -15, 15, 0), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), trayDir: n(H.trayDir, -360, 360, 0), spacer: n(H.spacer, 0, 20, 0),
     };
   }
   const r = p.rom; if (r && typeof r === 'object') out.rom = { posture: ['neutral', 'A', 'B', 'C', 'plane', 'custom'].includes(r.posture) ? r.posture : 'A', ir: n(r.ir, -10, 90, 32), tilt: n(r.tilt, -20, 60, 23), up: n(r.up, -50, 50, -14), hara: n(r.hara, -10, 60, 0), rhythm: bool(r.rhythm), shr: n(r.shr, 0.5, 6, 1.9), count: r.count === 'rest' ? 'rest' : 'trunk' };
