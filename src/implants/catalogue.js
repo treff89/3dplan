@@ -483,7 +483,7 @@ const hAetos = {
   meta: meta(E(38, 'Stem proximal diameter not published'), E(18, 'Not published')),
   stems: [
     ...[0, 1, 2, 3, 4, 5].map((s) => stem(`${s}`, `Meta stem size ${s} (${s < 3 ? 'small' : 'large'})`, E(65 + 4 * s, 'Stem lengths not found; short metaphyseal stem assumed'), E(7 + s, 'Distal diameters not found'), 'short')),
-    ...[1, 2, 3, 4].map((s) => stem(`sl${s}`, `Stemless size ${s}`, E(25, 'Stemless depth not published'), E(20 + 3 * s, 'Not published'), 'short')),
+    ...[1, 2, 3, 4].map((s) => stem(`sl${s}`, `Stemless size ${s}`, E(25, 'Stemless depth not published'), E(20 + 3 * s, 'Not published'), 'stemless')),
   ],
   medialOffset: medial(5),
   trays: noTray(),

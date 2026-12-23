@@ -222,11 +222,12 @@ function shaftAxis(seg, dir0, headPt, hc, hr) {
   return { dir, point, rms, length, used, at: (p) => madd(point, dir, dot(sub(p, point), dir)) };
 }
 
-/** Endosteal and outer diameters along the shaft: [{ h (mm along the axis from `point`, + proximal), inner, outer, minInner, hu, cortex }]. */
+/** Endosteal and outer diameters along the shaft: [{ h (mm along the axis from `point`, + proximal), inner, outer, hu, cortex, ring }]; ring: points of the
+ *  inner cortex as [x, y] mm from the axis along u and w (the canal need not be centred on the axis). */
 export function canalProfile(seg, dir, point, hTop, step = 3) {
   const { grid, hu, labels } = seg, u = unit(perpTo(Math.abs(dir[0]) < 0.8 ? X : Y, dir)), w = cross(dir, u), out = [], n = 24;
   for (let h = Math.floor(hTop); h > hTop - 230; h -= step) {
-    const c = madd(point, dir, h), inner = [], outer = [], cort = [], core = []; let miss = 0;
+    const c = madd(point, dir, h), inner = [], outer = [], cort = [], core = [], ring = []; let miss = 0;
     if (nearest(grid, labels, c) !== HUM) { if (h < hTop - 60) break; continue; }
     for (let k = 0; k < n; k++) {
       const a = (2 * Math.PI * k) / n, d = add(mul(u, Math.cos(a)), mul(w, Math.sin(a))), prof = []; let r = 0;
@@ -235,12 +236,12 @@ export function canalProfile(seg, dir, point, hTop, step = 3) {
       const pk = Math.max(...prof.slice(Math.max(0, prof.length - 14))), thr = Math.max(250, pk * 0.5); let q = prof.length - 1;
       while (q > 0 && prof[q] < thr && prof.length - q < 6) q--; // outer edge partial volume
       while (q > 0 && prof[q] >= thr) q--;
-      inner.push((q + 1) * 0.4); outer.push(r); cort.push(r - (q + 1) * 0.4); for (let i = 0; i < Math.min(q, prof.length) - 3; i++) core.push(prof[i]);
+      ring.push([(q + 1) * 0.4 * Math.cos(a), (q + 1) * 0.4 * Math.sin(a)]); inner.push((q + 1) * 0.4); outer.push(r); cort.push(r - (q + 1) * 0.4); for (let i = 0; i < Math.min(q, prof.length) - 3; i++) core.push(prof[i]);
     }
     if (miss > n / 4 || inner.length < 8) { if (h < hTop - 60) break; continue; }
-    out.push({ h, inner: 2 * median(inner), minInner: 2 * quantile(inner, 0.1), outer: 2 * median(outer), cortex: median(cort), hu: core.length ? median(core) : NaN });
+    out.push({ h, inner: 2 * median(inner), outer: 2 * median(outer), cortex: median(cort), hu: core.length ? median(core) : NaN, ring });
   }
-  return out;
+  out.u = u; out.w = w; return out;
 }
 
 /** Acromion thickness near its lateral edge and the acromiohumeral distance. */

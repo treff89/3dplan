@@ -164,3 +164,20 @@ test('the elbow is found when the outline of the humerus runs on into the forear
   const end = distalEnd(whole, f), at = (e) => elbowFromPoints(whole.filter(([, h]) => h >= e && h < e + 66).map(([p]) => p), f); assert.equal(at(bottom - 60), null, 'without the search the elbow is missed');
   assert.ok(Math.abs(end - bottom) < 8, `with forearm ${end}`); assert.ok(at(end) && Math.abs(at(end).az) < 12, `axis ${at(end) && at(end).az}`);
 });
+
+test('a canal beside the shaft axis does not make the stem smaller: the stem moves into it', () => {
+  const at = (du, dw) => { const h = an.humerus, k = 0.65, canal = h.canal.map((c) => ({ ...c, inner: k * c.inner, ring: c.ring.map((p) => [k * p[0] + du, k * p[1] + dw]) })); // narrower than the synthetic bone, so that the stem fills it
+    canal.u = h.canal.u; canal.w = h.canal.w; return { ...cx, an: { ...an, humerus: { ...h, canal } } }; };
+  for (const id of ['isa-inlay', 'univers', 'flex-pyc']) {
+    const c0 = at(0, 0), c2 = at(2, 0), p0 = K.autoPlan(c0, id), p2 = K.autoPlan(c2, id), sys = p0.kind === 'hemi' ? K.sysP(p0.hum.sys) : K.sysH(p0.hum.sys), d = (p) => K.val(sys.stems.find((s) => s.id === p.hum.stem).distal), stay = { ...p2, hum: { ...p2.hum, ml: p0.hum.ml, ap: p0.hum.ap } };
+    assert.ok(Math.abs(d(p2) - d(p0)) <= 1, `${id}: ${d(p0)} mm in a central canal, ${d(p2)} mm beside it`);
+    const moved = [p2.hum.ml - p0.hum.ml, p2.hum.ap - p0.hum.ap]; assert.ok(Math.hypot(...moved) >= 1 && Math.hypot(...moved) <= 3.2, `${id} moved ${moved}`);
+    const tight = (p) => K.evaluate(c2, p).stem.tight; assert.ok(tight(p2) < 1.06 && tight(p2) < tight(stay), `${id}: ${tight(p2)}, unmoved ${tight(stay)}`);
+  }
+});
+test('"Best-fitting size" agrees with the automatic plan', () => {
+  for (const id of ['isa-inlay', 'isa-onlay', 'aetos', 'perform', 'flex-pyc']) { const p = K.autoPlan(cx, id), sys = p.kind === 'hemi' ? K.sysP(p.hum.sys) : K.sysH(p.hum.sys); assert.equal(K.bestStem(cx, p, sys), p.hum.stem, id); }
+});
+test('a stemless implant is never chosen automatically, nor judged by the filling of the canal', () => {
+  const p = K.autoPlan(cx, 'aetos'); assert.ok(!/^sl/.test(p.hum.stem)); const q = structuredClone(p); q.hum.stem = 'sl2'; const { out } = K.evaluatePlan(cx, q, { meshes: false }); assert.ok(!out.m.canalFill || !Number.isFinite(out.m.canalFill.value));
+});

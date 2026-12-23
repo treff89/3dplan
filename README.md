@@ -96,7 +96,7 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
-- The automatic stem size is cautious when the canal does not lie exactly on the shaft axis: between the left and right side of the same person it differed by two or more sizes in 5 of 8 test patients. Check the filling on the slices.
+- The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about a third of 64 test pairs. Check the filling on the slices, or template it.
 
 ## Development
 
