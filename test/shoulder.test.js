@@ -6,6 +6,7 @@ import { cadReady } from '../src/implants/cad.js';
 import * as K from '../src/shoulder/case.js';
 import { placeGlenoid, lowestCut } from '../src/shoulder/plan.js';
 import { fits } from '../src/implants/catalogue.js';
+import { romContext, romTable, elevationTable, contactSite } from '../src/shoulder/rom.js';
 const { autoPlan, refitPlate, evalGlenoid, placeHumerus, sysG } = K;
 import { glenoid as glenoidSystem } from '../src/implants/catalogue.js';
 import { edgeCheck, meshStats } from '../src/core/meshops.js';
@@ -264,4 +265,23 @@ test('SMR and PRIMA: metal 36 for a small shoulder, polyethylene 40 or 44 on a m
 test('combinations that the maker excludes give a warning', () => {
   const p = autoPlan(cx, 'smr'), text = (q) => K.evaluatePlan(cx, q).out.warnings.join(' '); assert.doesNotMatch(text(p), /maker does not combine|needs a/);
   const q = structuredClone(p); q.glen.plate = 'l'; q.glen.sphere = '40'; q.hum.insert = '40-0'; assert.match(text(q), /maker does not combine/); q.glen.sphere = '44hp'; q.hum.insert = 'hp44s'; assert.doesNotMatch(text(q), /maker does not combine|needs a/); q.glen.sphere = '40hp'; q.hum.insert = '40-0'; assert.match(text(q), /polyethylene glenosphere needs a metal liner/);
+});
+
+test('elevation with the arm rotated: agrees with the neutral test, and rises with lateralisation and a lower glenosphere', () => {
+  const p = autoPlan(cx, 'fx-v135'), run = (f) => { const q = structuredClone(p); f(q); const ev = K.evaluate(cx, q), R = romContext(cx, q, ev, {}); return { E: elevationTable(R), T: romTable(R), R }; }, a = run(() => {});
+  assert.equal(a.E.rows.length, 3); for (const r of a.E.rows) { assert.equal(r.cells.length, 9); for (const c of r.cells) assert.ok(c.angle == null || (c.angle >= 0 && c.angle <= 150), `${r.id} ${c.er}: ${c.angle}`); }
+  const mid = (id) => a.E.rows.find((r) => r.id === id).cells.find((c) => c.er === 0).angle; near(mid('abd'), a.T.abd.angle, 1, 'neutral abduction'); near(mid('flex'), a.T.flex.angle, 1, 'neutral flexion');
+  assert.equal(Object.values(a.E.count).reduce((s, x) => s + x, 0), 27); assert.ok(a.E.early >= 0 && a.E.early <= 27);
+  const low = run((q) => { q.glen.si -= 3; }).E.mean.all, high = run((q) => { q.glen.si += 3; }).E.mean.all, lat = run((q) => { q.glen.depth -= 4; }).E.mean.all; assert.ok(low > high, `lower ${low}, higher ${high}`); assert.ok(lat > a.E.mean.all, `4 mm further lateral ${lat}, before ${a.E.mean.all}`);
+});
+
+test('contact on the front upper rim of the glenoid is not called the coracoid', () => {
+  const p = autoPlan(cx, 'perform'), R = romContext(cx, p, K.evaluate(cx, p), {}), g = an.glenoid, at = (x, y, z) => { const n = K.unit(K.cross(g.up, g.ant)), q = g.faceCentre.map((v, i) => v + g.ant[i] * x + g.up[i] * y + n[i] * z); R.body.P.set(q.map((v, i) => v - R.C[i]), 0); return contactSite(R, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0).fixed; };
+  assert.equal(at(g.width * 0.42, g.height * 0.4, 0), 'glenoid rim'); assert.equal(at(0, -g.height * 0.55, 0), 'scapular neck');
+  const tip = (l) => { R.body.P.set(an.lm[l].map((v, i) => v - R.C[i]), 0); return contactSite(R, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0).fixed; }; assert.equal(tip('CP'), 'coracoid'); assert.equal(tip('AL'), 'acromion');
+});
+
+test('automatic plans reach the lateralisation target when the system has a ball of that size for it', () => {
+  for (const { id, tag } of K.PRESETS) { if (tag !== 'reverse') continue; const p = autoPlan(cx, id), G = sysG(p.glen.sys), pl = G.baseplates.find((b) => b.id === p.glen.plate), s = G.spheres.find((x) => x.id === p.glen.sphere), v = K.val, at = (x) => { const q = structuredClone(p); q.glen.sphere = x.id; return evalGlenoid(cx, q).lateralFace; }, now = at(s);
+    if (now < 3.9) { const better = G.spheres.filter((x) => v(x.d) === v(s.d) && v(x.ecc) === v(s.ecc) && Boolean(x.poly) === Boolean(s.poly) && fits(pl, x) && at(x) >= 4 && at(x) <= 9.9); assert.equal(better.length, 0, `${id}: ${s.id} gives ${now.toFixed(1)} mm although ${better.map((x) => x.id)} would do`); } }
 });

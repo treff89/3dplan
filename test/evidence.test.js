@@ -57,8 +57,8 @@ test('native values are [mean, sd]', () => {
   for (const v of NATIVE) for (const p of [v.male, v.female]) assert.ok(p.length === 2 && p.every(Number.isFinite) && p[1] > 0, v.id);
 });
 
-test('tips: 25 to 45, and an empty context triggers none', () => {
-  assert.ok(TIPS.length >= 25 && TIPS.length <= 45, String(TIPS.length));
+test('tips: 25 to 50, and an empty context triggers none', () => {
+  assert.ok(TIPS.length >= 25 && TIPS.length <= 50, String(TIPS.length));
   for (const t of TIPS) {
     assert.equal(t.test({}), false, t.id);
     assert.equal(t.test({ procedure: 'reverse' }), false, t.id);

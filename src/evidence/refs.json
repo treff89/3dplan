@@ -562,5 +562,11 @@
   "title": "Isolated humeral distalization in reverse total shoulder arthroplasty: a biorobotic shoulder simulator study.",
   "quote": "During active elevation, deltoid and rotator cuff muscle forces, and joint reaction forces, increased up to 37% per 5 mm of distalization.",
   "from": "abstract"
+ },
+ "10.1016/j.jse.2026.12.025": {
+  "cite": "Fleet CT et al. J Shoulder Elbow Surg 2026 (online ahead of print)",
+  "title": "Glenoid-Sided Implant Parameters and Humeral Rotation Influence Elevation Impingement Following Reverse Shoulder Arthroplasty.",
+  "quote": "Significantly less glenohumeral elevation was associated with glenoid impingement (51°) and coracoid impingement (41°) compared to acromial impingement (79°) (P<0.001) due to early contact at these locations with the humerus internally or externally rotated.",
+  "from": "abstract"
  }
 }

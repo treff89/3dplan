@@ -338,7 +338,10 @@ export function autoPlan(cx, presetId, prefs = {}) {
     const f = placePlate(cx, plan, pl.id), cost = f.cost + (aug ? 4 : 0) + 1.5 * (maxD - 2 * r) + (r > g.width / 2 + 1 ? 6 : 0) + (pl.lat ? 0.5 * val(pl.lat) : 0);
     if (!best || cost < best.cost) best = { cost, glen: f.glen };
   }
-  plan.glen = best.glen; const pool = pick(byId(Gs.baseplates, plan.glen.plate)), S1 = pool[0]; plan.glen.sphere = S1.id;
+  plan.glen = best.glen; const pool = pick(byId(Gs.baseplates, plan.glen.plate)), lateral = (s) => { plan.glen.sphere = s.id; return evalGlenoid(cx, plan).lateralFace; }; let S1 = pool[0];
+  // lateralisation of at least 4 mm, the lower end of its target: the least lateral ball of this size that gives it
+  if (lateral(S1) < 3.95) S1 = pool.filter((s) => val(s.d) === val(S1.d) && val(s.ecc) === val(S1.ecc) && val(s.cor) > val(S1.cor)).sort((a, b) => val(a.cor) - val(b.cor)).find((s) => { const l = lateral(s); return l >= 3.95 && l <= 10; }) || S1;
+  plan.glen.sphere = S1.id;
   // overhang of at least 3.5 mm: eccentric sphere of the same size, else a lower plate
   if (evalGlenoid(cx, plan).overhang < 3.5) { const e = pool.filter((s) => val(s.d) === val(S1.d) && val(s.ecc) > 0 && Math.abs(val(s.cor) - val(S1.cor)) < 2).sort((a, b) => val(a.ecc) - val(b.ecc))[0]; if (e) plan.glen.sphere = e.id; }
   finishGlenoid(cx, plan);

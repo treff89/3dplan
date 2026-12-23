@@ -175,6 +175,11 @@ body.app main { height: 100%; min-height: 0; overflow: hidden; }
 .t td { white-space: nowrap; } .t td.l, .t td:first-child { white-space: normal; }
 .band { width: 70px; height: 10px; display: block; }
 .band-0 { fill: #2c3541; } .band-1 { fill: #4d5a6b; } .band-2 { fill: #3f9c73; } .band-v { fill: #fff; }
+.cmp-t th, .cmp-t td { padding-left: 3px; padding-right: 3px; } .cmp-t th { white-space: normal; } .cmp-t td .btn { padding: 4px 8px; }
+.elev { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; } .elev th { font-size: 11px; font-weight: 600; color: var(--muted); text-align: center; padding: 0; } .elev thead tr:first-child th { font-weight: 400; } .elev th:first-child { width: 62px; text-align: left; line-height: 1.2; } .elev th small { display: block; font-weight: 400; color: var(--faint); font-size: 10.5px; }
+.elev td { padding: 0; } .elev button.ec { width: 100%; min-width: 26px; border: 0; border-bottom: 3px solid var(--faint); border-radius: 5px 5px 3px 3px; background: var(--card-2); color: var(--text); font: 600 12px/1.15 var(--font); padding: 5px 0 2px; cursor: pointer; font-variant-numeric: tabular-nums; } .elev button.ec small { display: block; font-size: 9.5px; font-weight: 500; color: var(--muted); } .elev button.ec:hover, .elev button.ec:focus-visible { background: #2b3542; } .elev button.ec.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.elev button.ec.acromion, i.ec.acromion { border-color: #338ced; background-color: rgba(51, 140, 237, .16); } .elev button.ec.glenoid, i.ec.glenoid { border-color: #d95926; background-color: rgba(217, 89, 38, .2); } .elev button.ec.coracoid, i.ec.coracoid { border-color: #199e70; background-color: rgba(25, 158, 112, .2); }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 14px; } .keys span { display: inline-flex; align-items: center; gap: 6px; } .keys i.ec { width: 14px; height: 12px; border-bottom: 3px solid var(--faint); border-radius: 3px; }
 .refs { font-size: 11.5px; color: var(--faint); } .refs a { color: #86aede; }
 .tipc { border-left: 3px solid var(--blue); padding: 3px 0 3px 10px; display: grid; gap: 2px; font-size: 13.5px; }
 .tipc.warn { border-color: var(--warn); } .tipc.tip { border-color: var(--ok); }

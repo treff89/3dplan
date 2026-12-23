@@ -5,7 +5,7 @@ import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glen
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
-import { romContext, romTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
+import { romContext, romTable, elevationTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
 import { SCAP, HUM, CLAV } from './segment.js';
 import { nearest, sample } from './grid.js';
@@ -150,7 +150,7 @@ function planWarnings(cx, plan, ev) {
 }
 
 /** Flat facts for the evidence tips. */
-export function context(cx, plan, ev, rom = null) {
+export function context(cx, plan, ev, rom = null, elev = null) {
   const { an } = cx, d = cx.density, q = cx.quality.muscles || {}, f = (k) => (q[k] ? q[k].fat : NaN), bmi = cx.demo.heightCm && cx.demo.weightKg ? cx.demo.weightKg / (cx.demo.heightCm / 100) ** 2 : NaN, g = ev.ge, plate = g && g.g.plate, aug = plate && plate.wedge ? val(plate.wedge.deg) : NaN;
   const c = {
     procedure: plan.kind, type: ev.h.sys.type === 'either' ? (ev.h.onlay ? 'onlay' : 'inlay') : ev.h.sys.type, stemType: ev.h.sys.type, sex: cx.demo.sex, age: cx.demo.age, heightCm: cx.demo.heightCm, bmi,
@@ -162,6 +162,7 @@ export function context(cx, plan, ev, rom = null) {
   if (g) Object.assign(c, { planVersion: plan.glen.version, planTilt: plan.glen.tilt, seating: g.seat.pct, overhang: g.overhang, sphereD: 2 * g.g.R, augmentDeg: aug, correctionDeg: Math.hypot(g.correctionV, g.correctionT) });
   else Object.assign(c, { headDiff: ev.hemi.headDiff, corDev: ev.hemi.corDev });
   if (rom) Object.assign(c, { romER0: rom.er0.angle, romIR0: rom.ir0.angle, romAdd: rom.add.angle, romAbd: rom.abd.angle, romFlex: rom.flex.angle, romExt: rom.ext.angle });
+  if (elev) Object.assign(c, { elevMean: elev.mean.all, elevEarly: elev.early });
   return c;
 }
 export function tipsFor(c) { const o = { warn: 0, tip: 1, info: 2 }; return TIPS.filter((t) => { try { return t.test(c); } catch { return false; } }).map(({ id, level, text, refs, when }) => ({ id, level, text, refs, when })).sort((a, b) => o[a.level] - o[b.level]); }
@@ -187,9 +188,10 @@ export function posturePlan(cx, prefs = {}) { // default simulation posture from
 /** Rotation of the humerus with the arm at rest: the posture's scapula and the resting abduction. */
 export function restPose(cx, plan, o) { return mmul(thoraxFrame(cx.an, o), mmul(armRotation(o.hara || 0, 0, 0), transpose(humeralBasis(cx.an, plan.nativeRetro ?? NATIVE_RETRO)))); }
 export function runRom(cx, plan, ev, opts = {}, { maps = true } = {}) {
-  const R = romContext(cx, plan, ev, opts), t = romTable(R), m = {};
+  const R = romContext(cx, plan, ev, opts), t = romTable(R), elev = elevationTable(R), m = {};
   for (const [id, k] of [['romAbd', 'abd'], ['romAdd', 'add'], ['romFlex', 'flex'], ['romExt', 'ext'], ['romER0', 'er0'], ['romIR0', 'ir0']]) m[id] = { value: t[k].angle };
-  return { R, out: { table: t, m: rate(plan, m), maps: maps ? [romMap(R, 0), romMap(R, 90)] : null, opts: R.o, rest: t.rest, tips: tipsFor(context(cx, plan, ev, t)) } };
+  m.romElev = { value: elev.mean.all };
+  return { R, out: { table: t, elev, m: rate(plan, m), maps: maps ? [romMap(R, 0), romMap(R, 90)] : null, opts: R.o, rest: t.rest, tips: tipsFor(context(cx, plan, ev, t, elev)) } };
 }
 /** swing: flexion (+) or extension (-) from the resting arm instead of an elevation in a plane. */
 export function romPose(R, { el = 0, plane = 0, er = 0, swing = null }) { const M = swing != null ? poseSwing(R, swing, R.o.hara, er) : el < 0 ? poseMatrix(R, -el, plane + 180, er) : poseMatrix(R, el, plane, er); return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre }; }
@@ -200,10 +202,10 @@ export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
   list.forEach((s, k) => {
     onProgress(k / list.length, `Testing ${s.label}`);
     const p = { ...plan, glen: { ...plan.glen, sphere: s.id }, hum: { ...plan.hum, tray: trayFor(hs, plan.hum.tray, val(s.d), s.poly) } }, ins = insertsFor(p, hs, val(s.d)); if (!ins.length) return; if (!ins.some((i) => i.id === p.hum.insert)) { const h0 = val((hs.inserts.find((i) => i.id === plan.hum.insert) || ins[0]).h); p.hum.insert = ins.reduce((m, i) => (Math.abs(val(i.h) - h0) < Math.abs(val(m.h) - h0) ? i : m)).id; }
-    const ev = evaluate(cx, p), t = romTable(romContext(cx, p, ev, opts)), g = (k2) => t[k2].angle;
-    // reward the arcs patients use, with diminishing returns beyond the target
-    const sc = [['abd', 90, 1], ['add', 15, 2.2], ['flex', 120, 0.8], ['ext', 40, 1.2], ['er0', 40, 1.5], ['ir0', 60, 1.2]].reduce((a, [q, tgt, w]) => a + w * Math.min(1.15, Math.max(-0.4, g(q) / tgt)), 0);
-    out.push({ id: s.id, label: s.label, insert: p.hum.insert, abd: g('abd'), add: g('add'), flex: g('flex'), ext: g('ext'), er: g('er0'), ir: g('ir0'), overhang: r1(ev.ge.overhang), distal: r1(ev.distalisation), lateral: r1(ev.ge.lateralFace), score: sc - 0.12 * Math.max(0, ev.distalisation - 22) - 0.12 * Math.max(0, 2 - ev.distalisation) - 0.15 * Math.max(0, 3.5 - ev.ge.overhang) });
+    const ev = evaluate(cx, p), Rc = romContext(cx, p, ev, opts), t = romTable(Rc), elev = elevationTable(Rc), g = (k2) => (k2 === 'elev' ? elev.mean.all : t[k2].angle);
+    // reward the arcs patients use, with diminishing returns beyond the target; half of the credit for elevation goes to its mean over all arm rotations and planes
+    const sc = [['abd', 90, 0.5], ['elev', 80, 0.9], ['add', 15, 2.2], ['flex', 120, 0.4], ['ext', 40, 1.2], ['er0', 40, 1.5], ['ir0', 60, 1.2]].reduce((a, [q, tgt, w]) => a + w * Math.min(1.15, Math.max(-0.4, g(q) / tgt)), 0);
+    out.push({ id: s.id, label: s.label, insert: p.hum.insert, abd: g('abd'), elev: g('elev'), add: g('add'), flex: g('flex'), ext: g('ext'), er: g('er0'), ir: g('ir0'), overhang: r1(ev.ge.overhang), distal: r1(ev.distalisation), lateral: r1(ev.ge.lateralFace), score: sc - 0.12 * Math.max(0, ev.distalisation - 22) - 0.12 * Math.max(0, 2 - ev.distalisation) - 0.15 * Math.max(0, 3.5 - ev.ge.overhang) });
   });
   return out.sort((a, b) => b.score - a.score);
 }

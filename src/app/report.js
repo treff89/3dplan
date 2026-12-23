@@ -308,6 +308,11 @@ export function buildReport(d) {
       return [name, { t: range, bold: true }, tg?.good ? band(id, tg.good) : NONE, tg ? statusCell(tg.status) : 'Not rated', site];
     }));
     const rest = rom.rest || t.rest;
+    if (rom.elev) {
+      const E = rom.elev, names = { abd: 'To the side', scap: 'Scapular plane', flex: 'To the front' }, L = { acromion: 'A', glenoid: 'G', coracoid: 'C', clavicle: 'K' }; cite(['10.1016/j.jse.2026.12.025']);
+      doc.para('Elevation with the arm rotated, and the bone that stops it (A acromion, G glenoid, C coracoid, K clavicle)', { size: 8.5, gap: 2 });
+      doc.table([{ w: 84, label: 'Arm rotation' }, ...E.rots.map((e) => ({ w: 42, label: e ? `${Math.abs(e)}° ${e < 0 ? 'int' : 'ext'}` : 'neutral' })), { label: 'Mean' }], E.rows.map((q) => [names[q.id], ...q.cells.map((c) => (c.angle == null ? `none ${L[c.bone] || ''}` : `${c.angle}° ${L[c.bone] || ''}`)), { t: `${E.mean[q.id]}°`, bold: true }]), { size: 7.8, pad: 2, gap: 4 });
+    }
     if (rest) doc.para(rest.site ? `With the arm at rest the ${rest.site.part} already touches the ${rest.site.fixed}.` : 'With the arm at rest there is no contact.', { size: 8.5 });
   }
   row(views, rom && mus ? 125 : 200);

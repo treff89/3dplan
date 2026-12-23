@@ -27,7 +27,7 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 | **Stem position** | Version, cut height, medial/lateral, front/back, and tilt in the shaft in both planes. The canal fit, motion and warnings follow. |
 | **Several implants** | *Plan another implant* adds a plan for the same scan and keeps the others, up to eight. The *Compare* tab puts motion and measurements side by side, all with the same posture, resting arm and native version. |
 | **Alignment** | Live measurements against evidence-based targets: version, tilt, overhang, seating, lateralisation, lengthening, LSA, DSA, stem filling and more, each with its source. |
-| **Motion** | Abduction, adduction, flexion, extension and rotations until bone or implant touches, with the contact points in 3D. |
+| **Motion** | Abduction, adduction, flexion, extension and rotations until bone or implant touches, with the contact points in 3D. Elevation is also tested with the arm turned from 60° internal to 60° external rotation, with the bone that stops it: acromion, glenoid or coracoid. |
 | **Resting position** | The arm rests at an adjustable abduction angle (HARA) on a scapula in the patient's posture type. One click normalises both, so that plans and patients can be compared. |
 | **Muscles** | Fat and size of the cuff and deltoid in the scan; length, leverage and capacity of each muscle before and with the plan. |
 | **X-ray and slices** | Radiographs computed from the CT with the implants on them, and CT slices along the implants. |
@@ -40,6 +40,8 @@ Delta Xtend, Global Unite, SMR, PRIMA, Comprehensive, ZB Identity, Equinoxe, Tra
 Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
 
 For SMR and PRIMA, automatic plans use the metal 36 mm sphere in small shoulders and the polyethylene 40 or 44 mm sphere, with a metal liner, in larger ones.
+
+If the plan would lateralise the glenoid side by less than 4 mm, it takes a more lateral sphere of the same size where the system has one.
 
 Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
 [`src/implants/catalogue.js`](src/implants/catalogue.js) is marked **published**, **measured** or **estimated**. Estimated ones show an
@@ -65,6 +67,7 @@ Scans never leave your device. The page has no server and its security policy (`
 | Native humeral version without the elbow, 234 bones, cross-validated | mean error 6° with 140 mm of humerus (7° with less), against 11° when one value is assumed for everyone |
 | Same, 33 bones from CT scans of other people | mean error 8°, median 6° |
 | Version measured at the elbow, 20 bones | mean error 1° |
+| Simulated elevation, compared with [a published simulation](https://doi.org/10.1016/j.jse.2026.12.025) of 20 other shoulders | same effect of lateralisation, sphere size, sphere position and arm rotation; acromion contact at 78° here, 79° there; contact on glenoid and coracoid later here |
 
 ### Validation
 

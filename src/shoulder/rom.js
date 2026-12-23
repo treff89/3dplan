@@ -108,8 +108,9 @@ const worldPt = (R, M, k) => add(mvec(M, [R.body.P[3 * k], R.body.P[3 * k + 1], 
 /** Which structures touch. */
 export function contactSite(R, M, k) {
   const an = R.cx.an, p = worldPt(R, M, k), lm = an.lm, d = (q) => dist(p, q), rel = sub(p, an.glenoid.faceCentre), acr = Math.min(d(lm.AL), d(lm.AT), d(lm.AA), d(an.acromion.centre)), cor = Math.min(d(lm.CP), d(add(mul(lm.CP, 0.6), mul(an.glenoid.supTub, 0.4))));
-  const lab = nearest(R.f.grid, R.f.label, p), up = dot(rel, an.frame.U);
-  const fixed = lab === CLAV ? 'clavicle' : acr < 26 && acr < cor && up > 8 ? 'acromion' : cor < 26 && up > -4 ? 'coracoid' : up < 4 ? 'scapular neck' : 'glenoid rim';
+  const lab = nearest(R.f.grid, R.f.label, p), up = dot(rel, an.frame.U), G = an.glenoid, y = dot(rel, G.up), x = dot(rel, G.ant), out = Math.abs(dot(rel, unit(cross(G.up, G.ant))));
+  const rim = Math.hypot(x / (G.width / 2), y / (G.height / 2)) < 1.5 && out < 10 && y < G.height / 2 + 5; // on or close to the edge of the glenoid, the root of the coracoid included
+  const fixed = lab === CLAV ? 'clavicle' : rim || (up < 4 && cor > 20) ? (up < 4 ? 'scapular neck' : 'glenoid rim') : acr < cor ? 'acromion' : 'coracoid';
   let part = 'component rim';
   if (!R.body.kind[k]) { const h = an.humerus, q = add(R.ev.h.centre, [R.body.P[3 * k], R.body.P[3 * k + 1], R.body.P[3 * k + 2]]), g = Math.min(dist(q, h.gtTop), dist(q, h.gtLat)), l = dist(q, h.lt); const med = dot(sub(q, h.axisPoint), h.headDir); part = Math.min(g, l) < 20 ? (g < l ? 'greater tuberosity' : 'lesser tuberosity') : med > 0 ? 'calcar' : 'proximal shaft'; }
   return { fixed, part, p };
@@ -147,6 +148,23 @@ export function romTable(R) {
   const rest = P(h, 0), c = clearance(R, rest), rim = R.ev.h.kind === 'reverse' ? clearance(R, rest, -1e9, 1) : null;
   out.rest = { clearance: c.d, site: c.d < 0 ? contactSite(R, rest, c.i) : null, rim: rim ? rim.d : null, shara: SHARA_VERTICAL + (R.o.up + 14) * -1 + h, hara: h };
   return out;
+}
+
+/** Arm rotations at which elevation is tested (internal negative), and the planes: 0 to the side, 30 the plane of the scapula, 90 to the front. */
+export const ELEV_ROT = [-60, -45, -30, -15, 0, 15, 30, 45, 60];
+export const ELEV_PLANES = [['abd', 0], ['scap', 30], ['flex', 90]];
+const BONE = { acromion: 'acromion', coracoid: 'coracoid', clavicle: 'clavicle', 'scapular neck': 'glenoid', 'glenoid rim': 'glenoid' };
+/** Highest elevation before contact with the arm held in each rotation, and the bone that stops it (after Fleet et al. 2026, 10.1016/j.jse.2026.12.025).
+ *  A rotation that is not free at the side starts at the first free elevation. */
+export function elevationTable(R, { rots = ELEV_ROT, planes = ELEV_PLANES, top = 150 } = {}) {
+  const h = Math.max(0, R.o.hara), rows = planes.map(([id, plane]) => ({ id, plane, cells: rots.map((er) => {
+    const from = id === 'flex' ? 0 : h, M = (x) => (id === 'flex' ? poseSwing(R, x, h, er) : poseMatrix(R, x, plane, er)), free = (x) => clearance(R, M(x), 0).d >= 0;
+    let a = from; while (a <= 90 && !free(a)) a += 5; if (a > 90) { const c = clearance(R, M(from)); return { er, angle: null, bone: BONE[contactSite(R, M(from), c.i).fixed] }; }
+    while (a < top && free(a + 4)) a += 4; let k = 0; while (k < 3 && a < top && free(a + 1)) { a += 1; k++; } if (a >= top) return { er, angle: top, bone: null };
+    const X = M(a + 1), site = contactSite(R, X, clearance(R, X).i); return { er, angle: a, bone: BONE[site.fixed], part: site.part };
+  }) }));
+  const all = rows.flatMap((r) => r.cells), avg = (l) => (l.length ? Math.round(l.reduce((s, c) => s + (c.angle || 0), 0) / l.length) : null), count = {}; for (const c of all) count[c.bone || 'none'] = (count[c.bone || 'none'] || 0) + 1;
+  return { rots, rows, mean: { ...Object.fromEntries(rows.map((r) => [r.id, avg(r.cells)])), all: avg(all) }, count, early: all.filter((c) => (c.bone === 'glenoid' || c.bone === 'coracoid') && (c.angle || 0) < 60).length, n: all.length };
 }
 
 /** Free map over elevation (rows) and rotation (columns) for one plane: Int8Array clearance in 0.5 mm, contacts negative. */
