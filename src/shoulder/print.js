@@ -258,7 +258,7 @@ export function mirrorX(m) {
   return { ...m, positions, indices };
 }
 
-const OBJECT_NAMES = { screw: 'screws' };
+const OBJECT_NAMES = { screw: 'screws', body: 'stem body' };
 const INFLATE = { baseplate: 0.1, post: 0.3, screws: 0.3 };
 function implantComponents(meshes) {
   const by = new Map();

@@ -42,10 +42,14 @@ Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
 Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
 [`src/implants/catalogue.js`](src/implants/catalogue.js) is marked **published**, **measured** or **estimated**. Estimated ones show an
 `est.` tag in the app and are listed in the PDF. The reasoning and sources are in [`research/implant-dimensions.md`](research/implant-dimensions.md).
-Shapes are simplified; always check with the maker's templates.
 
-Known gaps: liner and tray heights, medial offsets and plate thickness are mostly unpublished; Affinis stem sizes and isa Onlay lengths are inferred;
-the AETOS baseplate and stem lengths were not found.
+Every component is modelled to its own design: baseplate outline, face, screw hole layout, post and wedge; stem, separate body or cup, tray and liner, and which of them lie inside the bone or on top of the cut.
+Sizes and positions follow the published and measured numbers. Makers do not publish design files, so the cross-section of most stems, rounding and surface details were modelled by eye from surgical techniques, drawings and patents.
+Always check with the maker's templates.
+
+![Baseplates and humeral components of all systems](docs/implants.jpg)
+
+Known gaps: liner heights and medial offsets are mostly unpublished; isa Onlay, Medacta and some AETOS stem lengths, the RSP centre of rotation and the Large SMR baseplate are inferred.
 
 ## Privacy
 
@@ -98,7 +102,8 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
-- The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about a third of 64 test pairs. Check the filling on the slices, or template it.
+- The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about a third of 152 test pairs (19 systems, 8 people). Check the filling on the slices, or template it.
+- Stem depth from front to back is rarely published. The warning that a stem or cup is wider than the bone depends on it, so look at the slices as well.
 
 ## Development
 
@@ -120,6 +125,7 @@ Pushing to `main` runs the tests and publishes `dist/` to the `gh-pages` branch.
 - Segmentation training and test data: [TotalSegmentator CT dataset v2](https://zenodo.org/records/10047292), CC BY 4.0.
 - Humerus and scapula shape models: [bone models from the Henninger Lab](https://zenodo.org/records/18705106), University of Utah, CC BY 4.0.
 - Humeral version without the elbow: [Oswald et al. 2026](https://doi.org/10.1016/j.jseint.2026.101775), [Bruyer-Montéléone et al. 2026](https://doi.org/10.1002/jor.70209).
+- Solid modelling: [Manifold](https://github.com/elalish/manifold), Apache-2.0.
 - Muscle paths: the published Wu and Delft shoulder models. Evidence for each target and tip is listed in [`research/positioning-evidence.md`](research/positioning-evidence.md).
 - Registry results: AOANJRR, NJR, LROI, NZJR and NAR annual reports.
 

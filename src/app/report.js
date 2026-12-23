@@ -1,7 +1,7 @@
 // The printed plan: what to have in theatre, where to put it, how it measures against the evidence, and what the numbers
 // cannot tell. Written for the surgeon, readable in black and white. No patient name is known to the app.
 import { PdfDoc, textWidth } from './pdf.js';
-import { glenoid as glenoidSys, humerus as humerusSys, hemi as hemiSys, PRESETS, val } from '../implants/catalogue.js';
+import { glenoid as glenoidSys, humerus as humerusSys, hemi as hemiSys, holesOf, HOLE_NAMES, PRESETS, val } from '../implants/catalogue.js';
 import { TARGETS, ref } from '../evidence/evidence.js';
 
 const NONE = '—';
@@ -163,7 +163,7 @@ export function buildReport(d) {
     if (p.post) comp.push(['Central peg or post', mark('Central peg or post', `Diameter ${size(val(p.plate.post.d))} mm, length ${size(val(p.post))} mm`)]);
     if (p.central) comp.push(['Central screw', mark('Central screw', `Diameter ${size(val(p.central.d))} mm, length ${size(p.central.l)} mm`)]);
     comp.push(['Glenosphere', mark('Glenosphere', p.sphere.label)]);
-    for (const [id, name] of [['S', 'Superior'], ['I', 'Inferior'], ['A', 'Anterior'], ['P', 'Posterior']]) {
+    for (const [id, name] of holesOf(p.gs, p.plate).map((h) => [h.id, HOLE_NAMES[h.id]])) {
       const sc = plan.glen.screws?.[id] || {}, q = ex.screws?.find((x) => x.id === id), on = q ? q.on : sc.on !== false;
       if (!on) { screwRows.push([name, NONE]); continue; }
       const dirs = [num(sc.up) && Math.round(sc.up) && way(sc.up, 'up', 'down'), num(sc.ant) && Math.round(sc.ant) && way(sc.ant, 'forward', 'back')].filter(Boolean);
@@ -345,7 +345,7 @@ export function buildReport(d) {
     'Bone outlines, landmarks and measurements are found automatically. Check them on the CT slices.',
     'CT density (HU) is not calibrated. It depends on the scanner and settings.',
     'The movement simulation shows contact of bone and implant only. It includes no soft tissue, so it is not the range the patient will reach.',
-    'Implant shapes are simplified and some dimensions are estimated. Confirm sizes with the maker\'s templates and have neighbouring sizes available.',
+    'Implant shapes are modelled from published sizes, drawings and pictures, not from the maker\'s files, and some dimensions are estimated. Confirm sizes with the maker\'s templates and have neighbouring sizes available.',
     'Targets come mostly from small or indirect studies. Meeting them does not guarantee a result.',
   ]);
   if (cites.length) {

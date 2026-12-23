@@ -1,6 +1,6 @@
 // Adjustment controls for each implant component, used in the side panel and in the pop-over next to a clicked implant.
 // Every control changes a copy of the plan through app.change(fn); the worker then measures the new plan.
-import { glenoid, humerus, hemi, val } from '../implants/catalogue.js';
+import { glenoid, holesOf, HOLE_NAMES, humerus, hemi, val } from '../implants/catalogue.js';
 import { el, stepper, pickRow, check, words, fmt } from './dom.js';
 
 export const COMPONENTS = { baseplate: 'Baseplate', screws: 'Screws', sphere: 'Glenosphere', stem: 'Stem', liner: 'Tray and liner', head: 'Pyrocarbon head' };
@@ -33,17 +33,17 @@ export function controlsFor(app, comp) {
       pl.wedge && stepper('Augment points', G.augDir, { step: 15, min: -360, max: 360, show: dirWord(onFace), less: 'turn back', more: 'turn forward' }, (v) => set((p) => { p.glen.augDir = v; })),
       stepper('Rotation', G.roll, { step: 5, min: -180, max: 180, show: (v) => `${v}°`, title: 'Turns the plate and its screw holes' }, (v) => set((p) => { p.glen.roll = v; })),
       hasPost && posts.length > 1 && pickRow('Post or peg', posts.map((l) => ({ v: l, t: `${l} mm` })), near(posts, G.post ?? posts[0]), (v) => set((p) => { p.glen.post = +v; })),
-      hasScrew && pickRow('Central screw', cs.lengths.map((l) => ({ v: l, t: `${l} mm` })), near(cs.lengths, G.central ?? 30), (v) => set((p) => { p.glen.central = +v; })),
+      hasScrew && pickRow('Central screw', [...(cs.optional ? [{ v: 0, t: 'None' }] : []), ...cs.lengths.map((l) => ({ v: l, t: `${l} mm` }))], G.central === 0 && cs.optional ? 0 : near(cs.lengths, G.central ?? 30), (v) => set((p) => { p.glen.central = +v; })),
       el('div', { class: 'row gap wrap' }, el('button', { type: 'button', class: 'btn small', onclick: () => app.redo_('screws') }, 'Re-aim screws')),
     ];
   }
   if (comp === 'screws') {
-    const sys = glenoid(G.sys), names = { S: 'Superior', I: 'Inferior', A: 'Anterior', P: 'Posterior' }, info = Object.fromEntries((ex.screws || []).map((s) => [s.id, s])), lock = val(sys.screws.lockAngle) || 15;
+    const sys = glenoid(G.sys), holes = holesOf(sys, by(sys.baseplates, G.plate)), info = Object.fromEntries((ex.screws || []).map((s) => [s.id, s]));
     return [
-      ...Object.entries(names).filter(([k]) => G.screws[k] && (sys.screws.n !== 2 || k === 'S' || k === 'I')).flatMap(([k, t]) => {
-        const s = G.screws[k], i = info[k]; return [
+      ...holes.filter((h) => G.screws[h.id]).flatMap((h) => {
+        const k = h.id, t = HOLE_NAMES[k], s = G.screws[k], i = info[k], lock = h.lock ?? (val(sys.screws.lockAngle) || 15), lens = h.lengths || sys.screws.lengths; return [
           el('div', { class: 'sub' }, check(t, s.on, (v) => set((p) => { p.glen.screws[k].on = v; })), el('span', { class: 'spacer' }), s.on && i ? el('span', { class: 'small muted' }, `${fmt(i.inside, 0)} mm in bone${i.exit ? ', far cortex passed' : ''}`) : null),
-          s.on && pickRow('Length', sys.screws.lengths.map((l) => ({ v: l, t: `${l} mm` })), near(sys.screws.lengths, s.l), (v) => set((p) => { p.glen.screws[k].l = +v; })),
+          s.on && pickRow('Length', lens.map((l) => ({ v: l, t: `${l} mm` })), near(lens, s.l), (v) => set((p) => { p.glen.screws[k].l = +v; })),
           s.on && stepper('Aim up / down', s.up, { step: 1, min: -lock, max: lock, show: (v) => words(v, 'up', 'down') }, (v) => set((p) => { p.glen.screws[k].up = v; })),
           s.on && stepper('Aim front / back', s.ant, { step: 1, min: -lock, max: lock, show: (v) => words(v, 'front', 'back') }, (v) => set((p) => { p.glen.screws[k].ant = v; })),
         ];
@@ -104,7 +104,7 @@ export function gizmoFor(comp, out) {
   if (comp === 'baseplate' && s.glen) { const g = s.glen; return { pivot: g.b, arm: false, parts: ['baseplate', 'post', 'screw', 'glenosphere'], handles: [
     { id: 'si', type: 'move', dir: g.u, color: GREEN, step: 0.5 }, { id: 'gap', type: 'move', dir: g.a, color: RED, step: 0.5 }, { id: 'depth', type: 'move', dir: g.n, color: BLUE, step: 0.5 },
     { id: 'version', type: 'turn', dir: g.u, color: GREEN, r: 0.8 }, { id: 'tilt', type: 'turn', dir: neg(g.a), color: RED, r: 0.72 }, { id: 'roll', type: 'turn', dir: g.n, color: BLUE, r: 0.64, step: 5 }] }; }
-  if (comp === 'stem' || comp === 'head') { const post = [h.axis[1] * h.m[2] - h.axis[2] * h.m[1], h.axis[2] * h.m[0] - h.axis[0] * h.m[2], h.axis[0] * h.m[1] - h.axis[1] * h.m[0]]; return { pivot: h.o, arm: true, parts: ['stem', 'tray', 'liner', 'head'], handles: [
+  if (comp === 'stem' || comp === 'head') { const post = [h.axis[1] * h.m[2] - h.axis[2] * h.m[1], h.axis[2] * h.m[0] - h.axis[0] * h.m[2], h.axis[0] * h.m[1] - h.axis[1] * h.m[0]]; return { pivot: h.o, arm: true, parts: ['stem', 'body', 'tray', 'liner', 'head'], handles: [
     { id: 'cut', type: 'move', dir: h.k, color: GREEN, step: 0.5 }, { id: 'ml', type: 'move', dir: h.m, color: BLUE, step: 0.5 }, { id: 'hap', type: 'move', dir: post, color: RED, step: 0.5 }, { id: 'retro', type: 'turn', dir: h.axis, color: GREEN, r: 0.8 }, { id: 'varus', type: 'turn', dir: post, color: RED, r: 0.72, step: 0.5 }, { id: 'flex', type: 'turn', dir: h.m, color: BLUE, r: 0.64, step: 0.5 }] }; }
   return null;
 }

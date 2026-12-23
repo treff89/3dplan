@@ -141,7 +141,7 @@ function planWarnings(cx, plan, ev) {
     for (const s of g.screws) if (s.on && s.exit) w.push(`The ${{ S: 'superior', I: 'inferior', A: 'anterior', P: 'posterior' }[s.id]} screw projects more than 3 mm beyond the far cortex.`);
     if (g.seat.reamMax > 7) w.push(`Reaming reaches ${r1(g.seat.reamMax)} mm deep: consider an augment, a graft or less correction.`);
   }
-  if (ev.stem) { if (ev.stem.tight > 1.12) w.push('The stem is wider than the narrowest part of the canal: choose a smaller stem or ream.'); if (ev.breach && ev.breach.mm > 2) w.push(`The stem leaves the bone by ${r1(ev.breach.mm)} mm on the ${ev.breach.side} side: choose another size or move it.`); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }
+  if (ev.stem) { if (ev.stem.tight > 1.12) w.push('The stem is wider than the narrowest part of the canal: choose a smaller stem or ream.'); if (ev.breach && ev.breach.shaft.mm > 2) w.push(`The stem leaves the bone by ${r1(ev.breach.shaft.mm)} mm on the ${ev.breach.shaft.side} side: choose another size or move it.`); if (ev.breach && ev.breach.top.mm > 2.5) w.push(`Just below the cut, the ${plan.kind === 'reverse' && !ev.h.onlay ? 'cup' : 'top'} of the stem is ${r1(ev.breach.top.mm)} mm wider than the bone on the ${ev.breach.top.side} side: check the rim there, or move the stem.`); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }
   if (ev.hemi && ev.hemi.cover.max > 3) w.push('The head overhangs the cut bone by more than 3 mm.');
   return w;
 }

@@ -18,6 +18,8 @@
 import { StudyLoader } from '../dicom/index.js';
 import { setWasmBinaries } from '../dicom/codecs.js';
 import charlsWasm from '@cornerstonejs/codec-charls/decodewasm';
+import manifoldWasm from 'manifold-3d/manifold.wasm';
+import { cadReady } from '../implants/cad.js';
 import openjpegWasm from '@cornerstonejs/codec-openjpeg/decodewasm';
 import { removeTable } from '../core/table.js';
 import { segmentShoulder, SEG } from '../shoulder/segment.js';
@@ -26,6 +28,7 @@ import { drr } from '../shoulder/drr.js';
 import * as K from '../shoulder/case.js';
 import { printModel } from '../shoulder/print.js';
 
+const shapesReady = cadReady(manifoldWasm); // detailed implant shapes
 setWasmBinaries({ charls: charlsWasm, openjpeg: openjpegWasm });
 const loader = new StudyLoader();
 let series = [], held = null, cx = null, last = null, motion = null; // held: decoded volume; last: { plan, ev }; motion: { key, R }
@@ -106,7 +109,7 @@ async function build(side, preset, demo) {
   const { vol, info } = held; last = null; motion = null; cx = null;
   const seg = await segmentShoulder(vol, { side }, (f, l) => progress(0.12 + 0.75 * f, l));
   const d = { age: info.age ? parseInt(info.age, 10) : null, sex: info.sex === 'M' || info.sex === 'F' ? info.sex : null, heightCm: info.heightCm, weightKg: info.weightKg, contrast: info.contrast, ...(demo || {}) };
-  cx = K.buildCase(seg, d, (f, l) => progress(0.7 + 0.2 * f, l), vol);
+  await shapesReady; cx = K.buildCase(seg, d, (f, l) => progress(0.7 + 0.2 * f, l), vol);
   if (vol.data.byteLength > KEEP_BYTES) held = null;
   progress(0.92, 'Placing the implant'); await tick();
   const plan = K.autoPlan(cx, preset || 'isa-inlay', {}); plan.rom = K.posturePlan(cx);

@@ -2,12 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { phantom } from './phantom.js';
+import { cadReady } from '../src/implants/cad.js';
 import * as K from '../src/shoulder/case.js';
 import { glenoid as glenoidSystem } from '../src/implants/catalogue.js';
 import { edgeCheck, meshStats } from '../src/core/meshops.js';
 import { shapeFrame, headFromShape } from '../src/shoulder/version.js';
 import { sub, dot, unit, dist, perpTo, mvec, rotAxis, angle, RAD } from '../src/shoulder/vec.js';
 
+await cadReady(); // the real implant shapes
 const seg = phantom(), cx = K.buildCase(seg), { truth } = seg, an = cx.an;
 const plans = new Map(), planFor = (id) => structuredClone(plans.get(id) ?? plans.set(id, K.autoPlan(cx, id)).get(id));
 const near = (v, want, tol, what) => assert.ok(Math.abs(v - want) <= tol, `${what}: ${v.toFixed(2)}, expected ${want.toFixed(2)} +- ${tol}`);
@@ -168,7 +170,7 @@ test('the elbow is found when the outline of the humerus runs on into the forear
 test('a canal beside the shaft axis does not make the stem smaller: the stem moves into it', () => {
   const at = (du, dw) => { const h = an.humerus, k = 0.65, canal = h.canal.map((c) => ({ ...c, inner: k * c.inner, ring: c.ring.map((p) => [k * p[0] + du, k * p[1] + dw]) })); // narrower than the synthetic bone, so that the stem fills it
     canal.u = h.canal.u; canal.w = h.canal.w; return { ...cx, an: { ...an, humerus: { ...h, canal } } }; };
-  for (const id of ['isa-inlay', 'univers', 'flex-pyc']) {
+  for (const id of ['isa-inlay', 'comprehensive', 'flex-pyc']) {
     const c0 = at(0, 0), c2 = at(2, 0), p0 = K.autoPlan(c0, id), p2 = K.autoPlan(c2, id), sys = p0.kind === 'hemi' ? K.sysP(p0.hum.sys) : K.sysH(p0.hum.sys), d = (p) => K.val(sys.stems.find((s) => s.id === p.hum.stem).distal), stay = { ...p2, hum: { ...p2.hum, ml: p0.hum.ml, ap: p0.hum.ap } };
     assert.ok(Math.abs(d(p2) - d(p0)) <= 1, `${id}: ${d(p0)} mm in a central canal, ${d(p2)} mm beside it`);
     const moved = [p2.hum.ml - p0.hum.ml, p2.hum.ap - p0.hum.ap]; assert.ok(Math.hypot(...moved) >= 1 && Math.hypot(...moved) <= 3.2, `${id} moved ${moved}`);

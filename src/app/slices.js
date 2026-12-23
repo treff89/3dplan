@@ -1,5 +1,5 @@
 // CT slices through the planned implant: three planes that follow the component, with the outlines of implants and bone cuts.
-import { sliceMesh } from '../implants/geometry.js';
+import { sliceMesh } from '../implants/slice.js';
 import { sub, dot, madd, cross, unit, mul, add } from '../shoulder/vec.js';
 import { el } from './dom.js';
 import { FLAT_COLOR } from './xray.js';

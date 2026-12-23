@@ -3,13 +3,14 @@
 // worked out in the local (right-shoulder) space of the group that is dragged and only projected through the world matrix.
 // Mouse: left-drag rotates, right-drag pans, wheel zooms, double-click re-centres. Click an implant to adjust it.
 import * as THREE from 'three';
+import { crisp, edgeLines, implantMaterial, roomLight } from './materials.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export const PART_COLOR = {
   scapula: 0xe3dac8, humerus: 0xd8d2c6, clavicle: 0xc9c3b6,
-  baseplate: 0x9fb2c6, post: 0x9fb2c6, screw: 0xc7d0da, glenosphere: 0xd5e2ee, stem: 0x8fa6bd, tray: 0xb0bfd0, liner: 0xf4f1e4, head: 0x3d444d,
+  baseplate: 0x9fb2c6, post: 0x9fb2c6, screw: 0xc7d0da, glenosphere: 0xd5e2ee, stem: 0x8fa6bd, body: 0x8fa6bd, tray: 0xb0bfd0, liner: 0xf4f1e4, head: 0x3d444d,
 };
-export const PICK = { baseplate: 'baseplate', post: 'baseplate', screw: 'screws', glenosphere: 'sphere', stem: 'stem', tray: 'liner', liner: 'liner', head: 'head' };
+export const PICK = { baseplate: 'baseplate', post: 'baseplate', body: 'stem', screw: 'screws', glenosphere: 'sphere', stem: 'stem', tray: 'liner', liner: 'liner', head: 'head' };
 const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
 const geometry = (m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.positions, 3)); g.setIndex(new THREE.BufferAttribute(m.indices, 1)); g.computeVertexNormals(); return g; };
 /** Row-major 3x3 M about `from`, landing on `to`: x -> M (x - from) + to. */
@@ -30,7 +31,7 @@ export class PlanViewer {
     this.root.add(this.fixed, this.arm, this.overlay, this.muscles, this.lines);
     this.gizmo = new THREE.Group(); this.gizmo.matrixAutoUpdate = false; this.root.add(this.gizmo); this._giz = null;
     this.bones = new Map(); this.planBones = new Map(); this.opacity = { scapula: 1, humerus: 1 };
-    this.mode = 'plan'; this.apart = 0; this.needsRender = true; this.pose = null; this.sel = null; this.anim = null;
+    this.mode = 'plan'; this.apart = 0; this.needsRender = true; this.pose = null; this.sel = null; this.anim = null; this.shapes = new Map(); this.env = roomLight(this.renderer);
     this.controls = null; this._controlsFor(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), 600);
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     canvas.addEventListener('dblclick', (e) => { const h = this._ray(e).intersectObjects(this._solid(), true)[0]; if (h) { this.controls.target.copy(h.point); this.requestRender(); } });
@@ -98,14 +99,22 @@ export class PlanViewer {
     this._gizCancel(); this.out = out; this.plan = plan;
     for (const g of [this.fixed, this.arm]) for (const c of [...g.children]) if (c.userData.part || c.userData.planBone) remove(c);
     this.planBones.clear();
+    const used = new Set();
     for (const m of out.meshes) {
       if (m.bone) { const mesh = new THREE.Mesh(geometry(m), boneMat(m.part)); mesh.userData = { planBone: m.part }; this.planBones.set(m.part, mesh); (m.part === 'humerus' ? this.arm : this.fixed).add(mesh); continue; }
       const poly = m.part === 'liner', mat = new THREE.MeshStandardMaterial({ color: PART_COLOR[m.part] || 0xaaaaaa, metalness: poly || m.part === 'head' ? 0.05 : 0.55, roughness: poly ? 0.6 : m.part === 'glenosphere' ? 0.18 : 0.38, side: poly ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: m.part === 'tray' || m.part === 'stem', polygonOffsetFactor: 2, polygonOffsetUnits: 8 }); // where the liner lies on the tray, the liner is drawn
+      if (m.mat) { used.add(m.key); (m.side === 'humerus' ? this.arm : this.fixed).add(this._implant(m)); continue; }
       const mesh = new THREE.Mesh(geometry(m), mat); mesh.userData = { part: m.part, id: m.id || null }; (m.side === 'humerus' ? this.arm : this.fixed).add(mesh);
     }
+    if (this.shapes.size > 120) for (const [k, s] of this.shapes) if (!used.has(k)) { s.geo.dispose(); if (s.lines) s.lines.geometry.dispose(); this.shapes.delete(k); }
     if (this.isolate && !out.sites.glen && !HUMERAL.includes(this.isolate)) this.unface();
     this.restM = rigid(out.pose.rest, out.pose.Hc, out.pose.C);
     this.applyMode(); this._tint();
+  }
+  /** A detailed implant part. Its geometry is made once per size and moved to where the plan puts it. */
+  _implant(m) {
+    let s = this.shapes.get(m.key); const F = frameMatrix(m.frame); if (!s) { s = { geo: crisp(m), lines: m.part === 'screw' ? null : edgeLines(m), inv: F.clone().invert() }; this.shapes.set(m.key, s); }
+    const mesh = new THREE.Mesh(s.geo, implantMaterial(m.mat, { envMap: this.env, polygonOffset: m.part === 'tray' || m.part === 'stem' || m.part === 'body', polygonOffsetFactor: 2, polygonOffsetUnits: 8 })); mesh.userData = { part: m.part, id: m.id || null, shared: true }; mesh.applyMatrix4(F.multiply(s.inv)); if (s.lines) { const l = s.lines.clone(); l.raycast = () => {}; mesh.add(l); } return mesh;
   }
   /** plan | before | motion; parts of the joint can be pulled apart to work on one side. */
   setMode(mode) { this.mode = mode; if (mode !== 'motion') { this.pose = null; this.setContacts(null); } this.applyMode(); }
@@ -230,5 +239,7 @@ export class PlanViewer {
 }
 const HUMERAL = ['stem', 'liner', 'head'];
 const boneMat = (part) => new THREE.MeshStandardMaterial({ color: PART_COLOR[part] || 0xcccccc, roughness: 0.82, metalness: 0.02 });
-function remove(o) { if (o.parent) o.parent.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
+/** Frame [origin, X, Y, Z] of a component as a matrix. */
+const frameMatrix = ([o, X, Y, Z]) => new THREE.Matrix4().set(X[0], Y[0], Z[0], o[0], X[1], Y[1], Z[1], o[1], X[2], Y[2], Z[2], o[2], 0, 0, 0, 1);
+function remove(o) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.material) o.material.dispose(); }
 function clear(g) { for (const c of [...g.children]) { c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); g.remove(c); } }

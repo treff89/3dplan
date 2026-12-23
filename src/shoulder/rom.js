@@ -7,17 +7,12 @@ import { SCAP, HUM, CLAV } from './segment.js';
 import { nearest } from './grid.js';
 import { edtSquared } from '../core/morph.js';
 import { glenoidEdits, humeralEdits } from './plan.js';
-import { cupMouth } from '../implants/geometry.js';
+import { POSTURE_PRESETS } from './posture.js';
+import { cupMouth, humeralSkin } from '../implants/geometry.js';
 
 /** SHARA 104 with the arm vertical = a supraspinatus fossa line sloping 14 deg down laterally (mean standing film). */
 export const SHARA_VERTICAL = 104;
-export const POSTURE_PRESETS = {
-  neutral: { label: 'Average standing scapula', ir: 36, tilt: 15, up: -14 },
-  A: { label: 'Type A - upright', ir: 32, tilt: 23, up: -14 },
-  B: { label: 'Type B - intermediate', ir: 42, tilt: 24, up: -14 },
-  C: { label: 'Type C - kyphotic', ir: 53, tilt: 33, up: -14 },
-  plane: { label: 'Scapular plane only (no posture)', ir: 0, tilt: 0, up: -14 },
-};
+export { POSTURE_PRESETS };
 export const ROM_DEFAULTS = { posture: 'A', ir: 32, tilt: 23, up: -14, hara: 0, rhythm: false, shr: 1.9, tol: 0.4, tolImplant: 0.2 };
 
 const LAT = [1, 0, 0], ANTx = [0, 1, 0], UPx = [0, 0, 1]; // thorax coordinates: lateral, anterior, up (right-handed for a right shoulder)
@@ -74,7 +69,8 @@ export function movingPoints(cx, plan, ev, { cell = 1.8, reach = 80 } = {}) {
   if (h.sys.type !== 'resurfacing') { // edge of the resected bone
     for (let j = 0; j < 72; j++) { const a = (2 * Math.PI * j) / 72, d = add(mul(h.e, Math.cos(a)), mul(h.w, Math.sin(a))); let r = 0; for (let q = 5; q < 38; q += 0.4) if (nearest(seg.grid, seg.labels, madd(madd(h.cutPoint, h.k, -0.8), d, q)) === HUM) r = q; if (r) put(madd(madd(h.cutPoint, h.k, -0.4), d, r), 0); }
   }
-  if (h.kind === 'reverse') {
+  const skin = h.kind === 'reverse' ? humeralSkin(h) : null; // tray and liner as they are, without the bearing surface
+  if (skin) { for (const p of skin) if (dot(sub(p, h.seat), h.k) > -0.5 && len(sub(p, c)) > h.R + 0.35) put(p, 1); } else if (h.kind === 'reverse') {
     const fe = unit(perpTo(h.e, h.f)), fw = cross(h.f, fe), ro = Math.max(cupMouth(h.R, h.jump) + 1.6, h.metaR * (h.onlay ? 1 : 0.9));
     for (let j = 0; j < 60; j++) { const a = (2 * Math.PI * j) / 60, d = add(mul(fe, Math.cos(a)), mul(fw, Math.sin(a))); for (const [r, z] of [[ro - 0.7, 0], [ro, -0.8], [ro, -3], ...(h.trayH > 4 ? [[ro, -6], [ro, -9]] : [])]) { const p = add(madd(h.rim, h.f, z), mul(d, r)); if (dot(sub(p, h.seat), h.k) > -0.5) put(p, 1); } }
   }

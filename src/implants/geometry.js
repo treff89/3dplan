@@ -2,6 +2,7 @@
 // surfaces that matter for size, seating, impingement and overlap on the images), not manufacturer CAD.
 import { add, sub, mul, madd, cross, unit, dot, perpTo, rotAxis, mvec, RAD } from '../shoulder/vec.js';
 import { val } from './catalogue.js';
+import { glenoidShapes, humeralShapes, humeralSkin } from './shapes.js';
 
 /** Join rings of equal point count into a closed tube. rings: arrays of [x,y,z]. */
 export function loft(rings, { caps = [true, true] } = {}) {
@@ -37,24 +38,27 @@ export function sphereCap(c, axis, R, deg, m = 56) {
 /** Distance from the plate centre to its edge in the direction of in-plane position x (superior), y (anterior). Plates are round or oval. */
 export function plateEdge(plate) {
   if (plate.d) { const r = val(plate.d) / 2; return () => r; }
-  const a = val(plate.h) / 2, b = val(plate.w) / 2; return (x, y) => { const q = Math.hypot(x, y); return q < 1e-6 ? b : (a * b) / Math.hypot((b * x) / q, (a * y) / q); };
+  const a = val(plate.h) / 2, b = val(plate.w) / 2;
+  if (plate.shape === 'truncated') return (x, y) => { const q = Math.hypot(x, y); return q < 1e-6 ? b : Math.min(a, (b * q) / Math.max(1e-9, Math.abs(y))); }; // circle cut off by two straight sides
+  if (plate.shape === 'stadium') return (x, y) => { const q = Math.hypot(x, y); if (q < 1e-6) return b; const c = Math.abs(x) / q, s = Math.abs(y) / q, d = a - b; if (s > 1e-9 && (b / s) * c <= d) return b / s; return d * c + Math.sqrt(Math.max(0, b * b - (d * s) ** 2)); }; return (x, y) => { const q = Math.hypot(x, y); return q < 1e-6 ? b : (a * b) / Math.hypot((b * x) / q, (a * y) / q); };
 }
 /** Height (mm, + lateral) of the baseplate's back surface at in-plane position x (superior), y (anterior). */
 export function backSurface(plate, augDir = 0) {
-  const r = val(plate.d || plate.h) / 2, w = plate.wedge, deg = w ? val(w.deg) : 0, c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD), R = plate.back === 'convex' && plate.backR ? val(plate.backR) : 0;
+  const r = val(plate.d || plate.h) / 2, w = plate.wedge, deg = w ? val(w.deg) : 0, c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD), R = plate.back !== 'flat' && plate.backR ? val(plate.backR) : 0, [bx, by] = plate.backAt || [0, 0], sag = plate.backSag || 0;
   const tan = Math.tan(deg * RAD);
   return (x, y) => {
     let h = 0; const q = x * c + y * s; // distance towards the thick side of the augment
     if (deg) h -= w.type === 'half' ? Math.max(0, q) * tan : (q + r) * tan;
-    if (R) h += R - Math.sqrt(Math.max(1, R * R - x * x - y * y));
+    if (R) h += R - Math.sqrt(Math.max(1, R * R - (x - bx) ** 2 - (y - by) ** 2)) - sag;
     return h;
   };
 }
 /** Local frame of the glenoid component: b = plate centre on the bone face, n lateral, u superior, a anterior. */
 export const glenPoint = (g, x, y, z) => [0, 1, 2].map((i) => g.b[i] + g.u[i] * x + g.a[i] * y + g.n[i] * z);
 
-/** g: evaluated glenoid placement (see plan.js). Returns meshes [{ part, positions, indices }]. */
+/** g: evaluated glenoid placement (see plan.js). Returns meshes [{ part, positions, indices }]: the real design where there is one, else plain shapes. */
 export function glenoidMeshes(g) {
+  const real = glenoidShapes(g); if (real) return real;
   const pl = g.plate, edge = g.edge, t = val(pl.t) + val(pl.lat), back = backSurface(pl, g.augDir), out = [];
   const K = 7, M = 48, rows = [];
   const top = (x, y) => Math.max(t, back(x, y) + 1.5);
@@ -75,6 +79,7 @@ export const cupMouth = (R, j) => Math.sqrt(Math.max(1, R * R - Math.max(0, R - 
 
 /** h: evaluated humeral placement (see plan.js), in the humerus as scanned. Returns meshes. */
 export function humeralMeshes(h) {
+  const real = humeralShapes(h); if (real) return real;
   const out = [];
   if (h.stem) out.push({ part: 'stem', ...stemMesh(h) });
   if (h.kind === 'reverse') {
@@ -96,6 +101,10 @@ export function humeralMeshes(h) {
   return out;
 }
 
+/** Points spread over the surface of the stem and its body, in space. */
+export function stemPoints(h) { const s = humeralSkin(h, { stemOnly: true }); if (s) return s; const P = stemMesh(h).positions, o = []; for (let i = 0; i < P.length; i += 3) o.push([P[i], P[i + 1], P[i + 2]]); return o; }
+export { humeralSkin };
+
 /** Stem: metaphyseal funnel from the cut plane blending into the diaphyseal shaft. */
 export function stemMesh(h) {
   const s = h.stem, rings = [], M = 36, dn = mul(h.axis, -1), rP = h.metaR * (h.onlay ? 0.8 : 0.97), rD = s.prox / 2, rT = s.distal / 2;
@@ -111,18 +120,6 @@ export function stemMesh(h) {
   return loft(rings);
 }
 
-/** Intersection of a mesh with the plane (p, n): line segments [[a, b], ...] in space. */
-export function sliceMesh(mesh, p, n) {
-  const P = mesh.positions, F = mesh.indices, s = [], d = new Float32Array(P.length / 3);
-  for (let i = 0; i < d.length; i++) d[i] = (P[3 * i] - p[0]) * n[0] + (P[3 * i + 1] - p[1]) * n[1] + (P[3 * i + 2] - p[2]) * n[2];
-  for (let t = 0; t < F.length; t += 3) {
-    const a = F[t], b = F[t + 1], c = F[t + 2], sa = d[a] >= 0, sb = d[b] >= 0, sc = d[c] >= 0;
-    if (sa === sb && sb === sc) continue;
-    const q = []; for (const [i, j] of [[a, b], [b, c], [c, a]]) if ((d[i] >= 0) !== (d[j] >= 0)) { const u = d[i] / (d[i] - d[j]); q.push([0, 1, 2].map((k) => P[3 * i + k] + u * (P[3 * j + k] - P[3 * i + k]))); }
-    if (q.length === 2) s.push(q);
-  }
-  return s;
-}
 /** Rigidly move a mesh: x -> R x + t. */
 export const moveMesh = (m, R, t) => { const P = m.positions, o = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; for (let a = 0; a < 3; a++) o[i + a] = R[3 * a] * x + R[3 * a + 1] * y + R[3 * a + 2] * z + t[a]; } return { ...m, positions: o }; };
 export { sub, dot, rotAxis, mvec };

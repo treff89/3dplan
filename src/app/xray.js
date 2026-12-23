@@ -1,7 +1,7 @@
 // X-ray view: a radiograph computed from the CT with the planned implants projected on it, and the LSA / DSA angles.
 import { sub, dot, add, mvec } from '../shoulder/vec.js';
 
-export const FLAT_COLOR = { baseplate: '#8fb7e8', post: '#8fb7e8', screw: '#a8c4e6', glenosphere: '#5d9df0', stem: '#e09a4a', tray: '#efb16a', liner: '#ffe2a8', head: '#c7cdd6' };
+export const FLAT_COLOR = { baseplate: '#8fb7e8', post: '#8fb7e8', screw: '#a8c4e6', glenosphere: '#5d9df0', stem: '#e09a4a', body: '#e6b06c', tray: '#efb16a', liner: '#ffe2a8', head: '#c7cdd6' };
 
 export class XrayView {
   constructor(canvas) {

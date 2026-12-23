@@ -2,7 +2,7 @@
 import { PRESETS, glenoid, humerus, hemi } from '../implants/catalogue.js';
 import { TARGETS, MUSCLE, ref } from '../evidence/evidence.js';
 import REGISTRY from '../evidence/registry.json';
-import { POSTURE_PRESETS } from '../shoulder/rom.js';
+import { POSTURE_PRESETS } from '../shoulder/posture.js';
 import { MAX_PLANS, planNames } from './plans.js';
 import { el, card, fold, kv, field, chips, check, stepper, select, fmt, sgn, words } from './dom.js';
 import { controlsFor, compsOf, COMPONENTS } from './controls.js';

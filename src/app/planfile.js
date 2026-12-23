@@ -1,6 +1,6 @@
 // Saved plans (JSON). A plan holds settings only: no images and nothing that identifies the patient. Values read from a file
 // are checked one by one, so an edited or damaged file cannot put anything unexpected into the page.
-import { PRESETS, glenoid, humerus, hemi } from '../implants/catalogue.js';
+import { PRESETS, HOLE_IDS, glenoid, humerus, hemi } from '../implants/catalogue.js';
 import { MAX_PLANS } from './plans.js';
 
 export const FORMAT = '3dplan';
@@ -43,7 +43,7 @@ export function cleanPlan(p) {
       version: n(G.version, -45, 45, 0), tilt: n(G.tilt, -45, 45, 0), roll: n(G.roll, -180, 180, 0), ap: n(G.ap, -20, 20, 0), si: n(G.si, -25, 25, 0), depth: n(G.depth, -20, 20, 0), augDir: n(G.augDir, -360, 360, 0), eccRoll: n(G.eccRoll, -360, 360, 0),
       post: G.post == null ? null : n(G.post, 0, 60, null), central: G.central == null ? null : n(G.central, 0, 70, null), screws: {},
     };
-    for (const k of ['S', 'I', 'A', 'P']) { const s = (G.screws || {})[k]; if (s) out.glen.screws[k] = { on: bool(s.on), up: n(s.up, -40, 40, 0), ant: n(s.ant, -40, 40, 0), l: n(s.l, 8, 70, 24) }; }
+    for (const k of HOLE_IDS) { const s = (G.screws || {})[k]; if (s) out.glen.screws[k] = { on: bool(s.on), up: n(s.up, -40, 40, 0), ant: n(s.ant, -40, 40, 0), l: n(s.l, 8, 70, 24) }; }
     out.hum = {
       sys: hs.key, stem: hs.stems ? pick(hs.stems, H.stem, hs.stems[0].id) : null, tray: pick(hs.trays, H.tray, hs.trays[0] && hs.trays[0].id), insert: pick(hs.inserts, H.insert, hs.inserts[0].id), face: pick(hs.faceDeg, H.face, hs.faceDeg[0].id),
       retro: n(H.retro, -60, 110, 20), varus: n(H.varus, -15, 15, 0), flex: n(H.flex, -15, 15, 0), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), trayDir: n(H.trayDir, -360, 360, 0), spacer: n(H.spacer, 0, 20, 0),
