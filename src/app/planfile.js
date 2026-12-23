@@ -41,9 +41,9 @@ export function cleanPlan(p) {
     out.glen = {
       sys: gs.key, plate: pick(gs.baseplates, G.plate, gs.defaults.baseplate), sphere: pick(gs.spheres, G.sphere, gs.defaults.sphere),
       version: n(G.version, -45, 45, 0), tilt: n(G.tilt, -45, 45, 0), roll: n(G.roll, -180, 180, 0), ap: n(G.ap, -20, 20, 0), si: n(G.si, -25, 25, 0), depth: n(G.depth, -20, 20, 0), augDir: n(G.augDir, -360, 360, 0), eccRoll: n(G.eccRoll, -360, 360, 0),
-      post: G.post == null ? null : n(G.post, 0, 60, null), central: G.central == null ? null : n(G.central, 0, 70, null), screws: {},
+      post: G.post == null ? null : n(G.post, 0, 60, null), central: G.central == null ? null : n(G.central, 0, 70, null), ...(typeof G.centralD === 'number' ? { centralD: n(G.centralD, 4, 10, 6.5) } : {}), screws: {},
     };
-    for (const k of HOLE_IDS) { const s = (G.screws || {})[k]; if (s) out.glen.screws[k] = { on: bool(s.on), up: n(s.up, -40, 40, 0), ant: n(s.ant, -40, 40, 0), l: n(s.l, 8, 70, 24) }; }
+    for (const k of HOLE_IDS) { const s = (G.screws || {})[k]; if (s) out.glen.screws[k] = { on: bool(s.on), up: n(s.up, -40, 40, 0), ant: n(s.ant, -40, 40, 0), l: n(s.l, 8, 70, 24), ...(typeof s.kind === 'string' && /^[a-z0-9-]{1,12}$/.test(s.kind) ? { kind: s.kind } : {}) }; }
     out.hum = {
       sys: hs.key, stem: hs.stems ? pick(hs.stems, H.stem, hs.stems[0].id) : null, tray: pick(hs.trays, H.tray, hs.trays[0] && hs.trays[0].id), insert: pick(hs.inserts, H.insert, hs.inserts[0].id), face: pick(hs.faceDeg, H.face, hs.faceDeg[0].id),
       retro: n(H.retro, -60, 110, 20), varus: n(H.varus, -15, 15, 0), flex: n(H.flex, -15, 15, 0), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), trayDir: n(H.trayDir, -360, 360, 0), spacer: n(H.spacer, 0, 20, 0),

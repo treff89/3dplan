@@ -67,6 +67,7 @@ const handlers = {
   auto({ preset, prefs, seq }) { post({ type: 'auto', seq, plan: K.autoPlan(cx, preset, prefs || {}) }); },
   redo({ what, plan, seq }) {
     const p = structuredClone(plan);
+    if (what === 'plate') K.refitPlate(cx, p);
     if (what === 'screws') p.glen.screws = K.aimScrews(cx, p);
     if (what === 'humerus') { if (p.kind === 'reverse') K.autoHumerus(cx, p, K.sysH(p.hum.sys)); else p.hum = K.autoPlan(cx, p.preset, { nativeRetro: p.nativeRetro }).hum; }
     if (what === 'stem') p.hum.stem = K.bestStem(cx, p, p.kind === 'reverse' ? K.sysH(p.hum.sys) : K.sysP(p.hum.sys));

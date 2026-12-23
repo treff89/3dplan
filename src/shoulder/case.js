@@ -1,8 +1,9 @@
 // The planning case: everything between a segmented scan and the page. Runs inside the worker (and in tests).
 import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpose, RAD, DEG } from './vec.js';
 import { analyzeAnatomy, median } from './anatomy.js';
-import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
+import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
+import { fits } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
 import { romContext, romTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
@@ -150,7 +151,7 @@ function planWarnings(cx, plan, ev) {
 export function context(cx, plan, ev, rom = null) {
   const { an } = cx, d = cx.density, q = cx.quality.muscles || {}, f = (k) => (q[k] ? q[k].fat : NaN), bmi = cx.demo.heightCm && cx.demo.weightKg ? cx.demo.weightKg / (cx.demo.heightCm / 100) ** 2 : NaN, g = ev.ge, plate = g && g.g.plate, aug = plate && plate.wedge ? val(plate.wedge.deg) : NaN;
   const c = {
-    procedure: plan.kind, type: ev.h.sys.type, stemType: ev.h.sys.type, sex: cx.demo.sex, age: cx.demo.age, heightCm: cx.demo.heightCm, bmi,
+    procedure: plan.kind, type: ev.h.sys.type === 'either' ? (ev.h.onlay ? 'onlay' : 'inlay') : ev.h.sys.type, stemType: ev.h.sys.type, sex: cx.demo.sex, age: cx.demo.age, heightCm: cx.demo.heightCm, bmi,
     glenVersion: an.glenoid.version, glenInclination: an.glenoid.inclination, walch: cx.walch, subluxation: an.subluxation, acromionThickness: an.acromion.thickness,
     scapIR: plan.rom ? plan.rom.ir : an.posture.scapIR, hara: plan.rom ? plan.rom.hara : an.posture.haraScan, postureType: plan.rom ? plan.rom.posture : null,
     huHead: d.head, huGT: d.gt, huMeta: d.meta, huGlenoid: d.vault, deltoidFat: f('deltoid'), ssFat: f('supraspinatus'), isFat: f('infraspinatus'), tmFat: f('teres_minor'), scFat: f('subscapularis'), deltoidVolIndex: q.deltoid ? q.deltoid.volumeMl : NaN,
@@ -193,7 +194,7 @@ export function romPose(R, { el = 0, plane = 0, er = 0, swing = null }) { const 
 
 /** Compare glenospheres (size, offset, eccentricity) by simulated motion: a quick table to choose from. */
 export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
-  const sys = sysG(plan.glen.sys), hs = sysH(plan.hum.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), list = sys.spheres.filter((s) => liners.has(val(s.d))), out = [];
+  const sys = sysG(plan.glen.sys), hs = sysH(plan.hum.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), pl = sys.baseplates.find((b) => b.id === plan.glen.plate), list = sys.spheres.filter((s) => liners.has(val(s.d)) && fits(pl, s)), out = [];
   list.forEach((s, k) => {
     onProgress(k / list.length, `Testing ${s.label}`);
     const p = { ...plan, glen: { ...plan.glen, sphere: s.id }, hum: { ...plan.hum } }, ins = insertsFor(p, hs, val(s.d)); if (!ins.some((i) => i.id === p.hum.insert)) { const h0 = val((hs.inserts.find((i) => i.id === plan.hum.insert) || ins[0]).h); p.hum.insert = ins.reduce((m, i) => (Math.abs(val(i.h) - h0) < Math.abs(val(m.h) - h0) ? i : m)).id; }
@@ -205,5 +206,5 @@ export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
   return out.sort((a, b) => b.score - a.score);
 }
 
-export { autoPlan, evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
+export { autoPlan, evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
 export { sub, cross, unit, len, perpTo, mvec, mmul, transpose, RAD, DEG, dot };

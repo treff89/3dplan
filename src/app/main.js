@@ -9,11 +9,11 @@ import { panelFor, plansBar, presetSelect, TABS } from './panels.js';
 import { MAX_PLANS, planNames, sameImplant, shareSteps, stable, withPatient } from './plans.js';
 import { contactChart, drawContact } from './charts.js';
 import { controlsFor, gizmoFor, HANDLE, COMPONENTS, compsOf } from './controls.js';
-import { PRESETS, glenoid, humerus, val } from '../implants/catalogue.js';
+import { PRESETS, glenoid, humerus, trayFor, val } from '../implants/catalogue.js';
 import { POSTURE_PRESETS } from '../shoulder/posture.js';
 import { $, el, clear, chips, download, filesFromDrop, nextFrame, hideTip } from './dom.js';
 
-const VERSION = '1.3';
+const VERSION = '1.4';
 const COLOURS = { deltoid_anterior: '#e4572e', deltoid_middle: '#f0a03c', deltoid_posterior: '#c03a55', supraspinatus: '#4c93e6', infraspinatus: '#2fae9b', teres_minor: '#9cc26a', subscapularis: '#a77be8' };
 const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
 const fresh = () => ({ a: null, plan: null, out: null, rom: null, mus: null, cmp: null, cmpStale: false, view: 'plan', tab: { plan: 'plan', motion: 'motion', muscles: 'muscles' }, sel: null, undo: [], redo: [], plans: [], cur: 0, adding: null, removed: null, open: {}, openM: {}, notes: '', pose: null, poseKey: null, mapSel: 0, musAng: 30, musAxis: 'abd', musShow: 'rev', print: { format: '3mf', solid: true, note: '' }, show3d: 'joined', see: 1, xr: { view: 'ap', before: false }, sl: 'glenoid', lastOf: {} });
@@ -156,9 +156,9 @@ const app = {
 const LIMIT = { abd: (a) => ({ el: a, plane: 0, er: 0 }), add: (a) => ({ el: a, plane: 0, er: 0 }), scap: (a) => ({ el: a, plane: 30, er: 0 }), flex: (a) => ({ el: a, plane: 90, er: 0, swing: a }), ext: (a) => ({ el: -a, plane: 90, er: 0, swing: -a }), er0: (a, h) => ({ el: h, plane: 0, er: a }), ir0: (a, h) => ({ el: h, plane: 0, er: -a }), er60: (a) => ({ el: 60, plane: 0, er: a }), ir60: (a) => ({ el: 60, plane: 0, er: -a }), irb: (a) => ({ el: -20, plane: 90, er: -a, swing: -20 }) };
 /** Keep a liner that fits the sphere and the stem, as close as possible in thickness to the last one. */
 function fixLiner(p) {
-  if (p.kind !== 'reverse') return; const hs = humerus(p.hum.sys), D = val(glenoid(p.glen.sys).spheres.find((s) => s.id === p.glen.sphere).d), cur = hs.inserts.find((i) => i.id === p.hum.insert), stem = (hs.stems || []).find((s) => s.id === p.hum.stem), meta = (i) => !i.meta || !stem || !stem.meta || i.meta === stem.meta || String(i.meta).split('/').includes(String(stem.meta));
+  if (p.kind !== 'reverse') return; const hs = humerus(p.hum.sys), D = val(glenoid(p.glen.sys).spheres.find((s) => s.id === p.glen.sphere).d); p.hum.tray = trayFor(hs, p.hum.tray, D); const cur = hs.inserts.find((i) => i.id === p.hum.insert), stem = (hs.stems || []).find((s) => s.id === p.hum.stem), meta = (i) => !i.meta || !stem || !stem.meta || i.meta === stem.meta || String(i.meta).split('/').includes(String(stem.meta));
   let ok = hs.inserts.filter((i) => val(i.d) === D && meta(i)); if (!ok.length) ok = hs.inserts.filter((i) => val(i.d) === D); if (!ok.length || ok.includes(cur)) return;
-  const same = ok.filter((i) => !!i.constrained === !!(cur && cur.constrained)), pool = same.length ? same : ok, h = cur ? val(cur.h) : 0; p.hum.insert = pool.reduce((m, i) => (Math.abs(val(i.h) - h) < Math.abs(val(m.h) - h) ? i : m)).id;
+  const same = ok.filter((i) => !!i.constrained === !!(cur && cur.constrained) && (!cur || !cur.angle || val(i.angle) === val(cur.angle))), pool = same.length ? same : ok, h = cur ? val(cur.h) : 0; p.hum.insert = pool.reduce((m, i) => (Math.abs(val(i.h) - h) < Math.abs(val(m.h) - h) ? i : m)).id;
 }
 // ───────── several plans for one scan ─────────
 const slot = (plan) => ({ plan, undo: [], redo: [], out: null, score: null, cmp: null });

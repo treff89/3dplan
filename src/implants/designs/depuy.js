@@ -1,6 +1,6 @@
 // DePuy Synthes Delta Xtend (metaglene, modular HA stem with epiphysis, polished monobloc stem, polyethylene cup) and Global Unite with its porous
 // reverse fracture epiphysis. After the section and dimensioned drawings of the Delta Xtend technique (0612-53-505) and the Unite brochure.
-import { above, augment, ball, below, bladeHoleSet, crossHoles, cup, cyl, disc, dish, dome, flutes, goblet, hollow, hull, lathe, onFace, oval, peg, prism, screw, screwHoles, shaft, silhouette, slot, spacerDisc, underCut, union, blade, box } from './more.js';
+import { plugOf, above, augment, ball, below, bladeHoleSet, crossHoles, cup, cyl, disc, dish, dome, flutes, goblet, hollow, hull, lathe, onFace, oval, peg, prism, screw, screwHoles, shaft, silhouette, slot, spacerDisc, underCut, union, blade, box } from './more.js';
 
 export const xtendGlenoid = {
   plate(c) { // flat front, gently convex back, 6.9 mm at the rim and 9 mm at the peg
@@ -14,14 +14,14 @@ export const xtend = {
   ...xtendGlenoid,
   stem(c) {
     const r = c.d / 2, mono = c.stem.cemented, D = c.metaD, s = c.seat;
-    if (mono) { const J = s[2] - 22, w = 2 * r * 0.95, bowl = goblet(c, { rim: D, wall: 8, join: J - 14, w: w + 1.2, mid: 0.36, pinch: 0.42 }).cut(hollow(c, D - 3.4, 9.5, { floor: D - 6 })), fin = bladeHoleSet([[-w * 0.4, J + 6], [-w * 0.5 - 6.5, J + 8], [-w * 0.5 - 5, J - 6], [-w * 0.5 - 0.6, J - 22], [0, J - 22]], 2, 0, [[-w * 0.5 - 3.6, J + 3.4], [-w * 0.5 - 3, J - 2], [-w * 0.5 - 2.4, J - 7.4]], 2.2); return [{ mat: 'polished', solid: union(underCut(c, bowl), fin) }, { mat: 'polished', solid: shaft(J - 13.7, c.tip, w / 2 + 0.6, r * 0.8).cut(flutes(4, r * 0.95, 1.4, 0.6, c.tip + 10, J - 34, 45)) }]; }
+    if (mono) { const J = s[2] - 22, w = 2 * r * 0.95, bowl = goblet(c, { rim: D, wall: 8, join: J - 14, w: w + 1.2, mid: 0.36, pinch: 0.42 }).cut(hollow(c, D - 3.6, 9, { floor: D - 8 })), fin = bladeHoleSet([[-w * 0.4, J + 6], [-w * 0.5 - 6.5, J + 8], [-w * 0.5 - 5, J - 6], [-w * 0.5 - 0.6, J - 22], [0, J - 22]], 2, 0, [[-w * 0.5 - 3.6, J + 3.4], [-w * 0.5 - 3, J - 2], [-w * 0.5 - 2.4, J - 7.4]], 2.2); return [{ mat: 'polished', solid: union(underCut(c, bowl), fin) }, { mat: 'polished', solid: shaft(J - 13.7, c.tip, w / 2 + 0.6, r * 0.8).cut(flutes(4, r * 0.95, 1.4, 0.6, c.tip + 10, J - 34, 45)) }]; }
     const J = s[2] - 14.5, p = 0.9 + 0.035 * (c.d - 10), neck = J - 28, coat = J - Math.abs(c.tip - J) * 0.4; // flat top at J; the epiphysis sits on it
-    const bowl = hull(onFace(c, cyl(7, D / 2 - 1.2, D / 2).at(0, 0, -7)), prism(oval(19, 17, 2.4), 0.5).at(1.5, 0, J)).cut(hollow(c, D - 3.6, 7.5, { floor: D - 7, bore: 7, boreH: 6 }), onFace(c, [0, 180].map((a) => box(3, 5, 3).at(D / 2 - 1, 0, -2).turn(0, 0, a + 90)))), ring = onFace(c, lathe([[D / 2 - 2, -1.6], [D / 2, -1.6], [D / 2, 0], [D / 2 - 2, 0]], 72));
+    const bowl = hull(onFace(c, cyl(7, D / 2 - 1.2, D / 2).at(0, 0, -7)), prism(oval(19, 17, 2.4), 0.5).at(1.5, 0, J)).cut(hollow(c, D - 3.6, 9, { floor: D - 8, bore: 7, boreH: 5 }), onFace(c, [0, 180].map((a) => box(3, 5, 3).at(D / 2 - 1, 0, -2).turn(0, 0, a + 90)))), ring = onFace(c, lathe([[D / 2 - 2, -1.6], [D / 2, -1.6], [D / 2, 0], [D / 2 - 2, 0]], 72));
     const st = silhouette([[J, -6.6 * p, 13.6 * p, 15 * p, 3], [J - 4, -6.5 * p, 12.2 * p, 14.8 * p, 2.8], [J - 12, -6.3 * p, 8.8 * p, 13.8 * p, 2.5], [neck, -6 * p, 6.1 * p, 12.4 * p, 2.2], [coat, -r * 1.06, r * 1.06, 2.12 * r], [c.tip + r, -r * 0.84, r * 0.84, 1.68 * r], [c.tip + r * 0.35, -r * 0.62, r * 0.62, 1.24 * r], [c.tip, -r * 0.2, r * 0.2, 0.4 * r]]), fins = [90, 180, 270].map((a) => blade([[2, J - 1], [8.6 * p, J - 1], [7.4 * p, J - 18], [4, J - 24]], 1.6, a));
     return [{ part: 'body', mat: 'ha', solid: underCut(c, bowl, 1.5) }, { part: 'body', mat: 'polished', solid: ring }, { mat: 'ha', solid: union(above(st, coat), fins, cyl(1.6, 1.8).at(-4 * p, 0, J - 0.4)) }, { mat: 'polished', solid: below(st, coat).cut(flutes(6, r * 0.98, 1.5, 0.75, c.tip + r + 2, coat - 5)) }];
   },
   tray: (c) => (c.trayH > 0.5 ? [{ mat: 'satin', solid: dish(c.metaD - 0.6, 0.8, c.trayH, { round: 0.6, recess: c.metaD - 6, deep: 5 }).add(cyl(7, c.metaD / 2 - 3.4).at(0, 0, -6)) }] : []),
-  liner(c) { const d = Math.max(c.metaD, 2 * Math.sqrt(c.R ** 2 - (c.R - c.jump) ** 2) + 3.4); return [{ mat: 'poly', solid: cup(c, { d, z0: c.trayH + 0.8, chamfer: 0.9, rimRound: 1.8, plug: { d: c.metaD - 9.4, h: 6.6 } }) }]; },
+  liner(c) { const d = Math.max(c.metaD, 2 * Math.sqrt(c.R ** 2 - (c.R - c.jump) ** 2) + 3.4); return [{ mat: 'poly', solid: cup(c, { d, z0: c.trayH + 0.8, chamfer: 0.9, rimRound: 1.8, plug: c.trayH > 0.5 ? { d: c.metaD - 6.4, h: 5.6 } : plugOf(c.metaD - 3.6, 9, c.metaD - 8, -0.8, 0.3), least: -99 }) }]; },
 };
 export const unite = {
   ...xtendGlenoid, liner: xtend.liner, tray: xtend.tray,

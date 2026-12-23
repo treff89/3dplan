@@ -14,7 +14,11 @@ export function disc(outline, z0, z1, { chamfer = 0.7, draft = 0 } = {}) {
 /** Augment behind the plate (z < 0) for a wedge pointing towards `dir` degrees (0 = superior, 90 = anterior), or null. */
 export function augment(c) {
   const w = c.wedge; if (!w || !w.deg) return null; const t = Math.tan(w.deg * RAD), cs = Math.cos(c.augDir * RAD), sn = Math.sin(c.augDir * RAD), b = prism(c.outline, 30).at(0, 0, -30);
-  return w.type === 'half' ? b.trim([cs, sn, 0], 0).trim([t * cs, t * sn, 1], 0) : b.trim([t * cs, t * sn, 1], -c.r * t);
+  const f = w.from || 0; return w.type === 'half' ? b.trim([cs, sn, 0], f).trim([t * cs, t * sn, 1], f * t) : b.trim([t * cs, t * sn, 1], -c.r * t);
+}
+/** What lies under a plate with a domed back of radius Rb that stands `sag` mm out of the rim's level in the middle; the dome follows the slope of the augment. */
+export function domed(c, Rb, sag) {
+  const t = c.wedge ? Math.tan(c.wedge.deg * RAD) : 0, a = c.augDir * RAD, n = [t * Math.cos(a), t * Math.sin(a), 1], l = Math.hypot(...n), z = -sag - c.r * t; return prism(c.outline, 60).at(0, 0, -59).and(ball(Rb, 160).at((n[0] / l) * Rb, (n[1] / l) * Rb, z + (n[2] / l) * Rb));
 }
 /** The outer `t` mm of the augment's sloping back, for its coating. */
 export function augmentSkin(c, t) { const g = Math.tan(c.wedge.deg * RAD), n = [g * Math.cos(c.augDir * RAD), g * Math.sin(c.augDir * RAD), 1], d = c.wedge.type === 'half' ? 0 : -c.r * g; return augment(c).trim(n.map((v) => -v), -(d + t * Math.hypot(...n))); }
@@ -26,7 +30,8 @@ export function screwHoles(c, { seat = 6.5, deep = 2.4, lobes = 0, d = c.screwD 
 }
 /** Glenosphere about its own centre: polished shell that runs `cover` degrees past the equator, flat ring at the back, round recess for the plate.
  *  shift: the recess against the sphere (eccentric spheres), hole: at the pole, notch: marks in the rim. */
-export function dome(c, { recess = c.plateD + 0.6, ceiling = null, hole = 0, hex = 0, edge = 0.6, flat = 0, notches = 0 } = {}) {
+export function dome(c, { recess = c.plateD + 0.6, ceiling = null, hole = 0, hex = 0, edge = 0.6, flat = 0, notches = 0, base = null } = {}) {
+  if (base > 0) return dome({ ...c, cover: 0 }, { recess, ceiling, hole, hex, edge, flat: 0, notches }).trim([0, 0, 1], base); // less than half a ball
   const R = c.R, a = (90 + c.cover) * RAD, zb = Math.min(R * Math.cos(a), -flat), n = 28, p = [[0, R]]; for (let i = 1; i <= n; i++) { const q = ((c.cover ? a : Math.PI / 2) * i) / n; p.push([R * Math.sin(q), R * Math.cos(q)]); }
   if (flat) p.push([R, zb + edge]); const re = p[p.length - 1][0]; p[p.length - 1] = [re, Math.max(p[p.length - 1][1], zb + edge)]; p.push([re - edge, zb], [0, zb]); let s = lathe(p, 72);
   const top = Math.min(ceiling ?? c.top - c.centre[2] + 0.6, R - 3.5); s = s.cut(cyl(top - zb + 5, recess / 2).at(-c.centre[0], -c.centre[1], zb - 5)); if (hole) s = s.cut(cyl(R + 2, hole / 2).at(-c.centre[0], -c.centre[1], 0)); if (hex) s = s.cut(cyl(3, hex / 2, hex / 2, 6).at(-c.centre[0], -c.centre[1], Math.sqrt(R * R - c.centre[0] ** 2 - c.centre[1] ** 2) - 2.4));
@@ -60,7 +65,10 @@ export function dish(d, z0, z1, { round = 2, recess = d - 6, deep = 3, floor = 1
   const r = d / 2, q = Math.min(round, z1 - z0 - 0.6), p = [[0, z0], [r - q, z0]]; for (let i = 1; i <= 5; i++) { const a = (Math.PI / 2) * (i / 5); p.push([r - q + q * Math.sin(a), z0 + q - q * Math.cos(a)]); } const f = Math.max(z0 + floor, z1 - deep); p.push([r, z1], [recess / 2, z1], [recess / 2, f], [0, f]); return lathe(p, 72);
 }
 /** Polyethylene cup between the tray (z0) and the rim plane, hollowed by the sphere. c.rim, c.f, c.centre: in the tray frame. plug: part that goes into the metal. */
+/** Plug that fills a bowl cut with hollow(c, d, h, { floor }), with a little play. dz: from the underside of the liner to the rim of the bowl. */
+export const plugOf = (d, h, floor, dz = 0, gap = 0.2) => ({ dz, shape: [[0, gap - h], [floor / 2 - gap, gap - h], [d / 2 - (d - floor) / 2 / (h + 1) - gap, 0.05], [d / 2 - (d - floor) / 2 / (h + 1) - gap, 0.4 - dz], [0, 0.4 - dz]] });
 export function cup(c, { d, z0 = c.trayH, at = c.q, chamfer = 0.8, plug = null, rimRound = 1.2, foot = null, least = 3 } = {}) {
+  if (plug && plug.shape) { const p = plug; return cup(c, { d, z0, at, chamfer, rimRound, foot }).add(lathe(p.shape, 72).at(at[0] + (p.dx || 0), at[1], z0 + (p.dz || 0)).cut(ball(c.R, 72).at(...c.centre))); } // plug of any profile
   if (plug) plug = { ...plug, h: Math.max(plug.h, z0 - (c.centre[2] - c.R) + least) }; // some material is left under the bottom of the cup
   const r = d / 2, top = z0 + 60, lower = foot ? hull(cyl(0.01, foot.d / 2).at(0, 0, z0), cyl(0.01, r).at(0, 0, z0 + foot.h)) : cyl(chamfer, r - chamfer, r).at(0, 0, z0); let s = union(lower, cyl(top - z0, r, r, 72).at(0, 0, z0 + (foot ? foot.h : chamfer) - 0.01)).at(at[0], at[1], 0);
   const lim = c.f[0] * c.rim[0] + c.f[2] * c.rim[2]; s = s.trim([-c.f[0], 0, -c.f[2]], -lim);

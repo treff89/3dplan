@@ -62,15 +62,16 @@ export function skin(rings) {
 /** Body along z through cross-sections, e.g. a stem from top to tip. Each section: z, w (width along x), d (along y), and optionally
  *  x, y (centre), n (squareness, 2 = ellipse), flat (0..1: how much narrower the +x side is, for a trapezoid), tilt (degrees about y: the medial side down). Smooth between sections unless sharp. */
 export function body(sections, { m = 48, steps = 5, sharp = false } = {}) {
-  const S = sections.map((s) => ({ x: 0, y: 0, n: 2, flat: 0, tilt: 0, ...s })), keys = ['z', 'w', 'd', 'x', 'y', 'n', 'flat', 'tilt'], out = [];
+  const S = sections.map((s) => ({ x: 0, y: 0, n: 2, flat: 0, tilt: 0, ...s })), keys = ['z', 'l', 'r', 'd', 'y', 'n', 'flat', 'tilt'], out = []; for (const q of S) { q.l = q.x - q.w / 2; q.r = q.x + q.w / 2; } // the two edges are followed, not the middle and the width
   for (let i = 0; i < S.length; i++) {
     out.push(S[i]); if (i === S.length - 1 || sharp || S[i].corner && S[i + 1].corner) continue;
     const a = S[Math.max(0, i - 1)], b = S[i], c = S[i + 1], e = S[Math.min(S.length - 1, i + 2)];
-    for (let k = 1; k < steps; k++) { const t = k / steps, q = {}; for (const f of keys) { let m0 = b.corner ? c[f] - b[f] : tangent(a[f], b[f], c[f], a.z, b.z, c.z) * (c.z - b.z), m1 = c.corner ? c[f] - b[f] : tangent(b[f], c[f], e[f], b.z, c.z, e.z) * (c.z - b.z); if (i === 0) m0 = c[f] - b[f]; if (i === S.length - 2) m1 = c[f] - b[f]; q[f] = (2 * t ** 3 - 3 * t ** 2 + 1) * b[f] + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * c[f] + (t ** 3 - t ** 2) * m1; } out.push(q); }
+    for (let k = 1; k < steps; k++) { const t = k / steps, q = {}; for (const f of keys) { let m0 = b.corner ? c[f] - b[f] : tangent(a[f], b[f], c[f], a.z, b.z, c.z) * (c.z - b.z), m1 = c.corner ? c[f] - b[f] : tangent(b[f], c[f], e[f], b.z, c.z, e.z) * (c.z - b.z); if (i === 0) m0 = c[f] - b[f]; if (i === S.length - 2) m1 = c[f] - b[f]; q[f] = (2 * t ** 3 - 3 * t ** 2 + 1) * b[f] + (t ** 3 - 2 * t ** 2 + t) * m0 + (-2 * t ** 3 + 3 * t ** 2) * c[f] + (t ** 3 - t ** 2) * m1; } q.x = (q.l + q.r) / 2; q.w = q.r - q.l; out.push(q); }
   }
   return skin(out.map((s) => { const c = Math.cos((s.tilt * Math.PI) / 180), q = Math.sin((s.tilt * Math.PI) / 180); return oval(s.w, s.d, Math.max(1.4, s.n), m).map(([x, y]) => { const yy = y * (1 - (s.flat * (x / (s.w / 2) + 1)) / 2); return [s.x + x * c, s.y + yy, s.z - x * q]; }); }));
 }
 /** Slope at b that does not overshoot (monotone between neighbours). */
+/** Slope at the middle of three points that never makes the curve swing past them: zero at a turn or where one side is level. */
 const tangent = (a, b, c, za, zb, zc) => { const p = zb === za ? 0 : (b - a) / (zb - za), q = zc === zb ? 0 : (c - b) / (zc - zb); return p * q <= 0 ? 0 : (2 * p * q) / (p + q); };
 
 // ── features ──

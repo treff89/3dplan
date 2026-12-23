@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { phantom } from './phantom.js';
 import { cadReady } from '../src/implants/cad.js';
 import * as K from '../src/shoulder/case.js';
+import { placeGlenoid } from '../src/shoulder/plan.js';
+import { fits } from '../src/implants/catalogue.js';
+const { autoPlan, refitPlate, evalGlenoid, placeHumerus, sysG } = K;
 import { glenoid as glenoidSystem } from '../src/implants/catalogue.js';
 import { edgeCheck, meshStats } from '../src/core/meshops.js';
 import { shapeFrame, headFromShape } from '../src/shoulder/version.js';
@@ -186,7 +189,7 @@ test('a stemless implant is never chosen automatically, nor judged by the fillin
 
 test('tilting the stem moves its tip, not the joint', () => {
   for (const id of ['isa-inlay', 'flex-pyc']) {
-    const p = K.autoPlan(cx, id), at = (d) => K.evaluate(cx, { ...p, hum: { ...p.hum, ...d } }), tip = (h) => h.o.map((v, i) => v - h.axis[i] * h.stem.len), e0 = at({}), h0 = e0.h, back = K.unit(K.cross(h0.shaft, h0.m)), want = h0.stem.len * Math.sin(5 * K.RAD);
+    const p = K.autoPlan(cx, id); p.hum.varus = 0; p.hum.flex = 0; const at = (d) => K.evaluate(cx, { ...p, hum: { ...p.hum, ...d } }), tip = (h) => h.o.map((v, i) => v - h.axis[i] * h.stem.len), e0 = at({}), h0 = e0.h, back = K.unit(K.cross(h0.shaft, h0.m)), want = h0.stem.len * Math.sin(5 * K.RAD);
     const v = at({ varus: 5 }).h, f = at({ flex: 5 }).h, dv = K.sub(tip(v), tip(h0)), df = K.sub(tip(f), tip(h0));
     assert.ok(Math.abs(-K.dot(dv, h0.m) - want) < 1.5, `${id}: varus takes the tip ${K.dot(dv, h0.m)} mm medial`); assert.ok(Math.abs(K.dot(df, back) - want) < 1.5, `${id}: the tip goes ${K.dot(df, back)} mm back`);
     for (const h of [v, f]) assert.ok(K.len(K.sub(h.centre, h0.centre)) < 3.2, `${id}: joint moved ${K.len(K.sub(h.centre, h0.centre))}`);
@@ -203,4 +206,22 @@ test('the contact picture agrees with the seating and shows gaps where the plate
 test('an oval plate is measured along its own outline', async () => {
   const { plateEdge } = await import('../src/implants/geometry.js'), eq = glenoidSystem('equinoxe').baseplates[0], e = plateEdge(eq); assert.ok(Math.abs(2 * e(1, 0) - K.val(eq.h)) < 1e-9 && Math.abs(2 * e(0, 1) - K.val(eq.w)) < 1e-9);
   const { out } = K.evaluatePlan(cx, K.autoPlan(cx, 'equinoxe')); assert.ok(out.contact.pct > 50 && out.meshes.some((m) => m.part === 'baseplate' && m.positions.every(Number.isFinite)));
+});
+
+test('another baseplate is put in its best place, and gets a sphere that fits', () => {
+  for (const [pre, plates] of [['flex-perform', ['25half', '25full']], ['comprehensive', ['aug-sm', 'aug-md', 'aug-lg']], ['univers', ['h25', 'h25x', 'f20']], ['equinoxe', ['sm', 'sup10', 'csb-combo']], ['smr', ['w15']], ['rsp-altivate', ['m65w']]]) {
+    const plan = autoPlan(cx, pre);
+    for (const id of plates) {
+      const naive = structuredClone(plan); naive.glen.plate = id; const p = refitPlate(cx, structuredClone(naive)), a = evalGlenoid(cx, naive), b = evalGlenoid(cx, p), sys = sysG(p.glen.sys), pl = sys.baseplates.find((x) => x.id === id), sph = sys.spheres.find((x) => x.id === p.glen.sphere);
+      assert.equal(p.glen.plate, id); assert.ok(b.seat.pct > 78, `${pre} ${id}: ${b.seat.pct.toFixed(0)}% on bone`); assert.ok(b.seat.pct >= a.seat.pct - 6 || b.seat.reamMl < a.seat.reamMl, `${pre} ${id}: not worse than before`);
+      assert.ok(fits(pl, sph), `${pre} ${id}: ${sph.id} fits`); assert.ok(p.glen.version >= -10 && p.glen.version <= 3 && p.glen.tilt >= -10 && p.glen.tilt <= 0); if (pl.wedge && pl.wedge.dir != null) assert.equal(placeGlenoid(cx, p).augDir, pl.wedge.dir);
+    }
+  }
+});
+
+test('screws that lock in one direction run parallel, and offset trays move the way they are made', () => {
+  const p = autoPlan(cx, 'rsp-altivate'), g = placeGlenoid(cx, p); for (const s of g.screws) assert.ok(s.angle < 0.01, `${s.id} ${s.angle}`);
+  p.glen.screws.SA.kind = 'free'; p.glen.screws.SA.up = 8; assert.ok(Math.abs(placeGlenoid(cx, p).screws.find((s) => s.id === 'SA').angle - 8) < 0.5);
+  const c = autoPlan(cx, 'comprehensive'); assert.equal(c.hum.tray, '0-0'); assert.match(c.hum.stem, /^u/); const at = (tray) => { const q = structuredClone(c); q.hum.tray = tray; return placeHumerus(cx, q); }, h0 = at('0-0'), h6 = at('0-6'), d = h6.centre.map((v, i) => v - h0.centre[i]), along = d.reduce((s, v, i) => s + v * h0.e[i], 0);
+  assert.ok(Math.abs(along + 6) < 0.01, `the tray goes up and lateral: ${along}`);
 });

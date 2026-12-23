@@ -1,6 +1,6 @@
 // MoveUp isa. Shared reverse glenoid; inlay stem (round bowl in the metaphysis, octagonal polished shaft) and onlay stem (flat polygonal face, curved body)
 // with its grooved tray. Shapes after the catalogue I.446 and technique I.428/I.427 figures; bowl, peg, sphere depth and holes as published or measured there.
-import { above, below, box, crossHoles, cup, cyl, dish, dome, facetShaft, flutes, goblet, hollow, layered, lathe, onFace, peg, prism, screw, screwHoles, shaft, silhouette, slot, underCut, union } from './more.js';
+import { plugOf, above, below, box, crossHoles, cup, cyl, dish, dome, facetShaft, flutes, goblet, hollow, layered, lathe, onFace, peg, prism, screw, screwHoles, shaft, silhouette, slot, underCut, union } from './more.js';
 
 export const isaGlenoid = {
   plate(c) {
@@ -21,7 +21,7 @@ export const isaInlay = {
     if (frac) tail = tail.cut(crossHoles([[c.tip + 14, 4.6], [c.tip + 28, 4.6]])); if (long) tail = tail.cut(crossHoles([[c.tip + 16, 4.8], [c.tip + 38, 4.8], [c.tip + 41, 4.8], [c.tip + 44, 4.8]])); if (cem) tail = tail.cut(prism(slot(Math.abs(c.tip) * 0.42, r * 0.9), 20).turn(0, 90, 0).at(r * 0.72, 0, c.tip + Math.abs(c.tip) * 0.3), prism(slot(Math.abs(c.tip) * 0.42, r * 0.9), 20).turn(0, -90, 0).at(-r * 0.72, 0, c.tip + Math.abs(c.tip) * 0.3));
     const rim = onFace(c, lathe([[D / 2 - 2.8, -1], [D / 2, -1], [D / 2, 0], [D / 2 - 2.8, 0]])); return [{ mat: cem ? 'tin' : frac ? 'ha' : 'porous', solid: underCut(c, top, 1) }, { mat: cem ? 'tin' : 'satin', solid: rim }, { mat: cem ? 'tin' : 'satin', solid: tail }];
   },
-  liner: (c) => [{ mat: 'poly', solid: cup(c, { d: c.metaD, z0: -0.05 + c.spacer, chamfer: 0.5, plug: { d: c.metaD - 6, h: 7.5 } }) }, c.spacer ? { part: 'tray', mat: 'tin', solid: dish(c.metaD, 0, c.spacer, { round: 1, recess: c.metaD - 6, deep: 4 }).cut(lathe([[c.metaD / 2 - 0.9, c.spacer * 0.45], [c.metaD / 2 + 2, c.spacer * 0.45], [c.metaD / 2 + 2, c.spacer * 0.45 + 1.4], [c.metaD / 2 - 0.9, c.spacer * 0.45 + 1.4]])) } : null],
+  liner: (c) => [{ mat: 'poly', solid: cup(c, { d: c.metaD, z0: -0.05 + c.spacer, chamfer: 0.5, plug: c.spacer ? { d: c.metaD - 6.4, h: 3.8 } : plugOf(c.metaD - 5.5, 8.5, c.metaD - 9, 0.05), least: c.spacer ? -99 : 3 }) }, c.spacer ? { part: 'tray', mat: 'tin', solid: dish(c.metaD, 0, c.spacer, { round: 1, recess: c.metaD - 6, deep: 4 }).cut(lathe([[c.metaD / 2 - 0.9, c.spacer * 0.45], [c.metaD / 2 + 2, c.spacer * 0.45], [c.metaD / 2 + 2, c.spacer * 0.45 + 1.4], [c.metaD / 2 - 0.9, c.spacer * 0.45 + 1.4]])) } : null],
 };
 /** The onlay face: an elongated polygon with chamfered corners, lengths along the cut (x) and front to back (y). */
 const facePoly = (a, b) => [[-0.5, -0.24], [-0.36, -0.42], [0.06, -0.5], [0.36, -0.42], [0.5, -0.2], [0.5, 0.2], [0.36, 0.42], [0.06, 0.5], [-0.36, 0.42], [-0.5, 0.24]].map(([x, y]) => [x * a, y * b]);
@@ -34,6 +34,6 @@ export const isaOnlay = {
     const all = underCut(c, silhouette(rows), 0), slab = onFace(c, prism(facePoly(A, B), 3).at(-0.8, 0, -3)), grooves = union([-1, 0, 1].map((q) => flutes(1, r + 0.4, 0.95, 0.7, c.tip + L * 0.16, z(0.55), 180 + q * 26))), up = above(all, -half).and(onFace(c, prism(facePoly(A * 1.7, B * 1.03), 90).at(6, 0, -88)));
     return [{ mat: cem ? 'tin' : 'satin', solid: slab.trim([c.k[0], 0, c.k[2]], -1.1).cut(bore) }, { mat: cem ? 'tin' : 'porous', solid: union(underCut(c, up, 1.1), slab.trim([-c.k[0], 0, -c.k[2]], 1.1)).cut(bore) }, { mat: cem ? 'tin' : 'satin', solid: cem ? below(all, -half) : below(all, -half).cut(grooves) }];
   },
-  tray(c) { const d = c.trayD, H = c.trayH, g = H > 10 ? [H * 0.3, H * 0.62] : [H * 0.45], cutRing = g.map((z) => lathe([[d / 2 - 1.1, z], [d / 2 + 2, z], [d / 2 + 2, z + 1.3], [d / 2 - 1.1, z + 1.3]])); return [{ mat: 'tin', solid: dish(d, 0, H, { round: 0.7, recess: d - 7, deep: 3.4 }).cut(cutRing).at(...c.q) }, { mat: 'satin', solid: cyl(12, 4.5, 5.1).at(0, 0, -12) }]; },
-  liner: (c) => [{ mat: 'poly', solid: cup(c, { d: c.trayD, plug: { d: c.trayD - 7.6, h: 3.2 } }) }],
+  tray(c) { const d = c.trayD, H = c.trayH, g = H > 10 ? [H * 0.3, H * 0.62] : [H * 0.45], cutRing = g.map((z) => lathe([[d / 2 - 1.1, z], [d / 2 + 2, z], [d / 2 + 2, z + 1.3], [d / 2 - 1.1, z + 1.3]])); return [{ mat: 'tin', solid: dish(d, 0, H, { round: 0.7, recess: d - 7, deep: 5 }).cut(cutRing).at(...c.q) }, { mat: 'satin', solid: cyl(12, 4.5, 5.1).at(0, 0, -12) }]; },
+  liner: (c) => [{ mat: 'poly', solid: cup(c, { d: c.trayD, plug: { d: c.trayD - 7.4, h: 4.8 }, least: -99 }) }],
 };

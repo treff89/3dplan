@@ -21,14 +21,14 @@ const named = (list, part) => (list || []).filter(Boolean).map((p) => ({ part, .
 // ── glenoid side ──
 /** Sizes of the baseplate and sphere in the plate's frame. g: placeGlenoid(). */
 function glenoidContext(g) {
-  const pl = g.plate, t = val(pl.t), top = t + g.lat, w = pl.wedge ? { type: pl.wedge.type, deg: val(pl.wedge.deg) } : null, loc = (p) => { const d = sub(p, g.b); return [dot(d, g.u), dot(d, g.a), dot(d, g.n)]; };
-  return { plate: pl, plateD: val(pl.d || pl.w), r: val(pl.d || pl.h) / 2, lat: g.lat, t, top, wedge: w, augDir: g.augDir || 0, outline: Array.from({ length: 72 }, (_, i) => { const a = (Math.PI * i) / 36, q = g.edge(Math.cos(a), Math.sin(a)); return [q * Math.cos(a), q * Math.sin(a)]; }), back: g.back, backR: pl.backR ? val(pl.backR) : 0, holes: g.holes, screwD: val(g.sys.screws.d), post: g.post, central: g.central, R: g.R, cover: g.cover, centre: loc(g.centre), sphere: g.sphere, sys: g.sys };
+  const pl = g.plate, t = val(pl.t), top = t + g.lat, w = pl.wedge ? { type: pl.wedge.type, deg: val(pl.wedge.deg), from: val(pl.wedge.from) || 0 } : null, loc = (p) => { const d = sub(p, g.b); return [dot(d, g.u), dot(d, g.a), dot(d, g.n)]; };
+  return { plate: pl, plateD: val(pl.d || pl.w), r: g.reach, lat: g.lat, t, top, wedge: w, augDir: g.augDir || 0, outline: Array.from({ length: 72 }, (_, i) => { const a = (Math.PI * i) / 36, q = g.edge(Math.cos(a), Math.sin(a)); return [q * Math.cos(a), q * Math.sin(a)]; }), back: g.back, backR: pl.backR ? val(pl.backR) : 0, holes: g.holes, screwD: val(g.sys.screws.d), post: g.post, central: g.central, R: g.R, cover: g.cover, centre: loc(g.centre), sphere: g.sphere, sys: g.sys };
 }
 export function glenoidShapes(g) {
   const D = designOf(g.sys); if (!D) return null; const c = glenoidContext(g), S = g.sys.key, out = [], put = (list, o = g.b, X = g.u, Y = g.a, Z = g.n, id = null) => { for (const m of list) out.push({ ...place(m, o, X, Y, Z), ...(id ? { id } : {}) }); };
   put(build(key(S, 'plate', c.plate.id, c.augDir, c.post.l, c.central ? c.central.l : 0), () => named(D.plate(c), 'baseplate')));
   if (g.central) { // the head sits in the plate (or in its boss); the tip lies where the plan puts it
-    const z = D.centralSeat ? D.centralSeat(c) : c.top - 2.5, l = Math.max(8, z - g.back(0, 0) + g.central.from + g.central.l); put(build(key(S, 'central', l, g.central.d), () => named([{ mat: D.screwMat ? D.screwMat('central') : 'ti', solid: D.screw(l, g.central.d, 'central') }, D.centralDrive === false ? null : { mat: 'dark', solid: drive(g.central.d) }], 'screw')), add(g.b, mul(g.n, z)));
+    const z = D.centralSeat ? D.centralSeat(c) : c.top - 2.5, l = Math.max(8, z - g.back(...g.central.at) + g.central.from + g.central.l); put(build(key(S, 'central', l, g.central.d), () => named([{ mat: D.screwMat ? D.screwMat('central') : 'ti', solid: D.screw(l, g.central.d, 'central') }, D.centralDrive === false ? null : { mat: 'dark', solid: drive(g.central.d) }], 'screw')), add(add(g.b, mul(g.n, z)), add(mul(g.u, g.central.at[0]), mul(g.a, g.central.at[1]))));
   }
   for (const s of g.screws) if (s.on) { const Z = mul(s.dir, -1), X = unit(perpTo(g.u, Z)); put(build(key(S, 'screw', s.l, s.d), () => named([{ mat: D.screwMat ? D.screwMat('peripheral') : 'ti', solid: D.screw(s.l, s.d, 'peripheral') }, { mat: 'dark', solid: drive(s.d) }], 'screw')), s.p, X, cross(Z, X), Z, s.id); }
   put(build(key(S, 'sphere', g.sphere.id, c.plate.id, c.centre), () => named(D.sphere(c), 'glenosphere')), g.centre);

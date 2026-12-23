@@ -1,7 +1,7 @@
 // The printed plan: what to have in theatre, where to put it, how it measures against the evidence, and what the numbers
 // cannot tell. Written for the surgeon, readable in black and white. No patient name is known to the app.
 import { PdfDoc, textWidth } from './pdf.js';
-import { glenoid as glenoidSys, humerus as humerusSys, hemi as hemiSys, holesOf, HOLE_NAMES, PRESETS, val } from '../implants/catalogue.js';
+import { glenoid as glenoidSys, humerus as humerusSys, hemi as hemiSys, turnedHoles, holeName, PRESETS, val } from '../implants/catalogue.js';
 import { TARGETS, ref } from '../evidence/evidence.js';
 
 const NONE = '—';
@@ -68,7 +68,7 @@ function parts(plan) {
   const G = plan.glen, H = plan.hum, gs = glenoidSys(G.sys), hs = humerusSys(H.sys), plate = byId(gs.baseplates, G.plate), po = plate.post, opts = po.lOptions || [po.l];
   const post = po.type === 'screw' ? null : opts.reduce((a, b) => (Math.abs(val(b) - (G.post ?? val(opts[0]))) < Math.abs(val(a) - (G.post ?? val(opts[0]))) ? b : a));
   const cs = gs.centralScrew, central = cs && /screw/.test(po.type) && G.central !== 0 ? { d: cs.d, l: G.central || cs.lengths[Math.floor(cs.lengths.length / 2)] } : null;
-  return { hemi: false, gs, hs, plate, sphere: byId(gs.spheres, G.sphere), post, central, stem: hs.stems ? byId(hs.stems, H.stem) : null, tray: byId(hs.trays, H.tray), insert: byId(hs.inserts, H.insert), face: byId(hs.faceDeg, H.face) };
+  return { hemi: false, gs, hs, plate, sphere: byId(gs.spheres, G.sphere), post, central, stem: hs.stems ? byId(hs.stems, H.stem) : null, tray: byId(hs.trays, H.tray), insert: byId(hs.inserts, H.insert), face: (() => { const i = byId(hs.inserts, H.insert), st = hs.stems ? byId(hs.stems, H.stem) : null; return i && i.angle != null ? { v: { v: val((st && st.angle) || hs.cutDeg) + val(i.angle), prov: 'published' } } : byId(hs.faceDeg, H.face); })() };
 }
 
 /** Dimensions in the chosen parts that are inferred, not published or measured. */
@@ -163,7 +163,7 @@ export function buildReport(d) {
     if (p.post) comp.push(['Central peg or post', mark('Central peg or post', `Diameter ${size(val(p.plate.post.d))} mm, length ${size(val(p.post))} mm`)]);
     if (p.central) comp.push(['Central screw', mark('Central screw', `Diameter ${size(val(p.central.d))} mm, length ${size(p.central.l)} mm`)]);
     comp.push(['Glenosphere', mark('Glenosphere', p.sphere.label)]);
-    for (const [id, name] of holesOf(p.gs, p.plate).map((h) => [h.id, HOLE_NAMES[h.id]])) {
+    for (const [id, name] of turnedHoles(p.gs, p.plate, p.plate.wedge ? p.plate.wedge.dir ?? plan.glen.augDir ?? 0 : 0).map((h) => [h.id, holeName(h)])) {
       const sc = plan.glen.screws?.[id] || {}, q = ex.screws?.find((x) => x.id === id), on = q ? q.on : sc.on !== false;
       if (!on) { screwRows.push([name, NONE]); continue; }
       const dirs = [num(sc.up) && Math.round(sc.up) && way(sc.up, 'up', 'down'), num(sc.ant) && Math.round(sc.ant) && way(sc.ant, 'forward', 'back')].filter(Boolean);
@@ -175,7 +175,7 @@ export function buildReport(d) {
   else comp.push(['Humeral component', `${humName}, ${p.hs.type}`]);
   if (hemi) comp.push(['Head', mark('Head', `${p.head.label} mm (diameter x height)${p.ecc ? `, offset ${size(p.ecc)} mm turned ${around(H.eccDir || 0)}` : ''}`)]);
   else {
-    if (p.tray && p.tray.id !== 'none') comp.push(['Tray', mark('Tray', `${p.tray.label}${val(p.tray.ecc) ? `, offset turned ${around(H.trayDir || 0)}` : ''}`)]);
+    if (p.tray && p.tray.id !== 'none') comp.push(['Tray', mark('Tray', `${p.tray.label}${val(p.tray.ecc) && p.tray.dir == null ? `, offset turned ${around(H.trayDir || 0)}` : ''}`)]);
     comp.push(['Liner', mark('Liner', `${p.insert.label}${p.face ? `; face angle ${size(val(p.face.v))}°` : ''}`)]);
     if (H.spacer) comp.push(['Humeral spacer', `${size(H.spacer)} mm`]);
   }
@@ -185,7 +185,7 @@ export function buildReport(d) {
     const cells = screwRows.map(([name, length, dirs, held]) => [{ t: `${name} screw`, color: GREY }, { t: length === NONE ? 'Not used' : `${length}, ${dirs === 'straight' ? 'straight' : `angled ${dirs}`}${held === NONE ? '' : ` (${held} in bone)`}` }]);
     const two = [];
     for (let k = 0; k < cells.length; k += 2) two.push([...cells[k], ...(cells[k + 1] || ['', ''])]);
-    doc.table([{ w: 74 }, { w: W / 2 - 74 }, { w: 74 }, {}], two, { size: 8.2, header: false, pad: 2.2, gap: 4 });
+    doc.table([{ w: 98 }, { w: W / 2 - 98 }, { w: 98 }, {}], two, { size: 8.2, header: false, pad: 2.2, gap: 4 });
   }
   if (est.length) doc.para('* Uses at least one estimated dimension. See "Estimated implant dimensions" and check against the maker\'s templates.', { size: 7.5, color: GREY, gap: 0 });
 

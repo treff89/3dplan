@@ -52,7 +52,7 @@ test('reverse plan report', async () => {
   const { doc, text } = read(reverse);
   check(text);
   assert.equal(pages(text), 4);
-  has(text, 'Reverse shoulder replacement plan: right shoulder', 'Name / hospital number', Gs.name, 'Superior screw', 'Not used', '6\\260 retroversion', '4\\260 inferior tilt', '3 mm lower than the anatomic neck', '26\\260 assumed',
+  has(text, 'Reverse shoulder replacement plan: right shoulder', 'Name / hospital number', Gs.name, 'Superior anterior screw', 'Inferior posterior screw', 'Not used', '6\\260 retroversion', '4\\260 inferior tilt', '3 mm lower than the anatomic neck', '26\\260 assumed',
     'Borderline', 'Outside target', '8\\260 short of side', 'Greater tuberosity on acromion', 'Deltoid, middle', 'Estimated implant dimensions', 'doi:10.4055/cios20245', 'planning aid, not a medical device');
   const blob = doc.build();
   assert.equal(blob.type, 'application/pdf');

@@ -22,7 +22,7 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 | **Anatomy** | Glenoid version and inclination (also before wear), RSA angle, wear pattern, subluxation, critical shoulder angle, neck-shaft angle, head size, canal, scapular posture. |
 | **Native humeral version** | Measured when the elbow is in the scan. Otherwise estimated from the shape of the proximal humerus, with its uncertainty. You can type your own value. |
 | **Bone quality** | Density of the glenoid, head, metaphysis and tuberosities, cortical thickness and cysts, with warnings for poor bone. |
-| **Implant** | Automatic choice and position of baseplate, augment, post, screws, glenosphere, stem, tray and liner. Everything can be adjusted with buttons or by dragging handles on the implant, with undo. Selecting a component shows it face-on, with whatever is in front of it hidden, and opens its sizes and settings in the panel. |
+| **Implant** | Automatic choice and position of baseplate, augment, post, screws, glenosphere, stem, tray and liner. Everything can be adjusted with buttons or by dragging handles on the implant, with undo. Selecting a component shows it face-on, with whatever is in front of it hidden, and opens its sizes and settings in the panel. Choosing another baseplate, flat or augmented, puts it in its own best position; *Best position* does the same at any time. |
 | **Baseplate contact** | With the baseplate selected, a picture of its back shows where it sits on bone, how much is reamed there, gaps with their depth, and overhang, with the percentage on bone. It follows every adjustment and is part of the PDF. |
 | **Stem position** | Version, cut height, medial/lateral, front/back, and tilt in the shaft in both planes. The canal fit, motion and warnings follow. |
 | **Several implants** | *Plan another implant* adds a plan for the same scan and keeps the others, up to eight. The *Compare* tab puts motion and measurements side by side, all with the same posture, resting arm and native version. |
@@ -36,7 +36,7 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 ## Implants
 
 Reverse: MoveUp isa Inlay and Onlay, FX Humelock II, FX V135, Smith+Nephew AETOS, Tornier Ascend Flex (Perform or Aequalis glenoid), Tornier Perform stem,
-Delta Xtend, Global Unite, SMR, Comprehensive, Equinoxe, Trabecular Metal Reverse, RSP with AltiVate, Affinis Inverse, Univers Revers, Medacta Shoulder System.
+Delta Xtend, Global Unite, SMR, PRIMA, Comprehensive, ZB Identity, Equinoxe, Trabecular Metal Reverse, RSP with AltiVate, Affinis Inverse, Univers Revers, Medacta Shoulder System.
 Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
 
 Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
@@ -47,9 +47,9 @@ Every component is modelled to its own design: baseplate outline, face, screw ho
 Sizes and positions follow the published and measured numbers. Makers do not publish design files, so the cross-section of most stems, rounding and surface details were modelled by eye from surgical techniques, drawings and patents.
 Always check with the maker's templates.
 
-![Baseplates and humeral components of all systems](docs/implants.jpg)
+![Baseplates, some of the augmented and modular plates, and humeral components of all systems](docs/implants.jpg)
 
-Known gaps: liner heights and medial offsets are mostly unpublished; isa Onlay, Medacta and some AETOS stem lengths, the RSP centre of rotation and the Large SMR baseplate are inferred.
+Known gaps: liner heights and medial offsets are mostly unpublished; isa Onlay, Medacta, Identity and some AETOS stem lengths, the RSP centre of rotation, the RSP modular plate and the Large SMR baseplate are inferred. No picture of the PRIMA baseplate was found, so its look is assumed. Some components are left out because no dimensions were found, such as Perform fracture stems and Ascend Flex retentive liners; the full list is in [`research/implant-dimensions.md`](research/implant-dimensions.md).
 
 ## Privacy
 
@@ -102,7 +102,8 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
-- The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about a third of 152 test pairs (19 systems, 8 people). Check the filling on the slices, or template it.
+- The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about one in five of 168 test pairs (21 systems, 8 people). Check the filling on the slices, or template it.
+- Automatic plans with an onlay stem lengthen the arm more than the evidence target in many shoulders, most of all with Ascend Flex (median 34 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)). A lower cut reduces it.
 - Stem depth from front to back is rarely published. The warning that a stem or cup is wider than the bone depends on it, so look at the slices as well.
 
 ## Development

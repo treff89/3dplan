@@ -1,6 +1,6 @@
 // Adjustment controls for each implant component, used in the side panel and in the pop-over next to a clicked implant.
 // Every control changes a copy of the plan through app.change(fn); the worker then measures the new plan.
-import { glenoid, holesOf, HOLE_NAMES, humerus, hemi, val } from '../implants/catalogue.js';
+import { fits, trayTakes, turnedHoles, holeName, glenoid, screwKind, humerus, hemi, val } from '../implants/catalogue.js';
 import { el, stepper, pickRow, check, words, fmt } from './dom.js';
 
 export const COMPONENTS = { baseplate: 'Baseplate', screws: 'Screws', sphere: 'Glenosphere', stem: 'Stem', liner: 'Tray and liner', head: 'Pyrocarbon head' };
@@ -16,6 +16,8 @@ export function estTag(part, extra = []) {
 const onFace = ['up', 'up and forward', 'forward', 'down and forward', 'down', 'down and back', 'back', 'up and back'], around = ['medial', 'medial and back', 'back', 'lateral and back', 'lateral', 'lateral and forward', 'forward', 'medial and forward'];
 const dirWord = (list) => (v) => `${((v % 360) + 360) % 360}° ${list[Math.round((((v % 360) + 360) % 360) / 45) % 8]}`;
 const opt = (list, id) => list.map((x) => ({ v: x[id || 'id'], t: x.label || x.id }));
+/** Baseplates for the menu: flat ones first, then the augmented ones by kind. */
+const plateList = (list) => { const g = [['Flat', (b) => !b.wedge], ['Half wedge', (b) => b.wedge && b.wedge.type === 'half'], ['Full wedge', (b) => b.wedge && b.wedge.type !== 'half']].map(([group, f]) => ({ group, items: opt(list.filter(f)) })).filter((x) => x.items.length); return g.length > 1 ? g : opt(list); };
 const by = (list, id) => (list || []).find((x) => x.id === id) || (list || [])[0];
 const near = (list, v) => list.reduce((m, x) => (Math.abs(x - v) < Math.abs(m - v) ? x : m), list[0]);
 
@@ -24,35 +26,38 @@ export function controlsFor(app, comp) {
   if (comp === 'baseplate') {
     const sys = glenoid(G.sys), pl = by(sys.baseplates, G.plate), posts = (pl.post.lOptions || [pl.post.l]).map(val), cs = sys.centralScrew, hasScrew = cs && /screw/.test(pl.post.type), hasPost = pl.post.type !== 'screw';
     return [
-      pickRow('Baseplate', opt(sys.baseplates), pl.id, (v) => set((p) => { const n = by(sys.baseplates, v), l = (n.post.lOptions || [n.post.l]).map(val); p.glen.plate = v; p.glen.post = near(l, p.glen.post ?? l[0]); if (!n.wedge) p.glen.augDir = 0; if (cs && /screw/.test(n.post.type)) p.glen.central = near(cs.lengths, p.glen.central ?? 30); }, 'screws'), estTag(pl)),
+      pickRow('Baseplate', plateList(sys.baseplates), pl.id, (v) => set((p) => { const n = by(sys.baseplates, v), l = (n.post.lOptions || [n.post.l]).map(val); p.glen.plate = v; p.glen.post = near(l, p.glen.post ?? l[0]); if (!n.wedge) p.glen.augDir = 0; if (cs && /screw/.test(n.post.type)) p.glen.central = near(cs.lengths, p.glen.central ?? 30); }, 'plate'), estTag(pl)),
       stepper('Version', G.version, { min: -30, max: 25, show: (v) => words(v, 'antev.', 'retrov.'), less: 'more retroversion', more: 'more anteversion' }, (v) => set((p) => { p.glen.version = v; })),
       stepper('Tilt', G.tilt, { min: -30, max: 25, show: (v) => words(v, 'superior', 'inferior'), less: 'more inferior tilt', more: 'more superior tilt' }, (v) => set((p) => { p.glen.tilt = v; })),
       stepper('Up / down', G.si, { step: 0.5, min: -15, max: 15, show: (v) => words(v, 'up', 'down', ' mm', 1), less: 'lower', more: 'higher', title: 'From the centre of the best-fit circle of the lower glenoid' }, (v) => set((p) => { p.glen.si = v; })),
       stepper('Front / back', G.ap, { step: 0.5, min: -12, max: 12, show: (v) => words(v, 'front', 'back', ' mm', 1), less: 'backwards', more: 'forwards' }, (v) => set((p) => { p.glen.ap = v; })),
       stepper('Reaming depth', G.depth, { step: 0.5, min: -8, max: 12, show: (v) => fmt(v, 1, ' mm'), less: 'shallower', more: 'deeper', title: 'Depth of the back of the plate below the glenoid face at its centre' }, (v) => set((p) => { p.glen.depth = v; })),
-      pl.wedge && stepper('Augment points', G.augDir, { step: 15, min: -360, max: 360, show: dirWord(onFace), less: 'turn back', more: 'turn forward' }, (v) => set((p) => { p.glen.augDir = v; })),
+      pl.wedge && pl.wedge.dir == null && stepper('Augment points', G.augDir, { step: 15, min: -360, max: 360, show: dirWord(onFace), less: 'turn back', more: 'turn forward' }, (v) => set((p) => { p.glen.augDir = v; })),
       stepper('Rotation', G.roll, { step: 5, min: -180, max: 180, show: (v) => `${v}°`, title: 'Turns the plate and its screw holes' }, (v) => set((p) => { p.glen.roll = v; })),
       hasPost && posts.length > 1 && pickRow('Post or peg', posts.map((l) => ({ v: l, t: `${l} mm` })), near(posts, G.post ?? posts[0]), (v) => set((p) => { p.glen.post = +v; })),
       hasScrew && pickRow('Central screw', [...(cs.optional ? [{ v: 0, t: 'None' }] : []), ...cs.lengths.map((l) => ({ v: l, t: `${l} mm` }))], G.central === 0 && cs.optional ? 0 : near(cs.lengths, G.central ?? 30), (v) => set((p) => { p.glen.central = +v; })),
-      el('div', { class: 'row gap wrap' }, el('button', { type: 'button', class: 'btn small', onclick: () => app.redo_('screws') }, 'Re-aim screws')),
+      hasScrew && cs.ds && !pl.centralD && pickRow('Its diameter', cs.ds.map((d) => ({ v: d, t: `${fmt(d, 1)} mm` })), G.centralD || cs.ds[0], (v) => set((p) => { p.glen.centralD = +v; })),
+      el('div', { class: 'row gap wrap' }, el('button', { type: 'button', class: 'btn small', title: 'Version, tilt, depth and direction of the augment for the best contact with the least reaming', onclick: () => app.redo_('plate') }, 'Best position'), el('button', { type: 'button', class: 'btn small', onclick: () => app.redo_('screws') }, 'Re-aim screws')),
     ];
   }
   if (comp === 'screws') {
-    const sys = glenoid(G.sys), holes = holesOf(sys, by(sys.baseplates, G.plate)), info = Object.fromEntries((ex.screws || []).map((s) => [s.id, s]));
+    const sys = glenoid(G.sys), plate = by(sys.baseplates, G.plate), holes = turnedHoles(sys, plate, plate.wedge ? plate.wedge.dir ?? G.augDir : 0), info = Object.fromEntries((ex.screws || []).map((s) => [s.id, s]));
     return [
       ...holes.filter((h) => G.screws[h.id]).flatMap((h) => {
-        const k = h.id, t = HOLE_NAMES[k], s = G.screws[k], i = info[k], lock = h.lock ?? (val(sys.screws.lockAngle) || 15), lens = h.lengths || sys.screws.lengths; return [
+        const k = h.id, t = holeName(h), s = G.screws[k], i = info[k], kinds = h.kinds || sys.screws.kinds, kind = screwKind(sys, h, s.kind), lock = kind.lock, lens = kind.lengths; return [
           el('div', { class: 'sub' }, check(t, s.on, (v) => set((p) => { p.glen.screws[k].on = v; })), el('span', { class: 'spacer' }), s.on && i ? el('span', { class: 'small muted' }, `${fmt(i.inside, 0)} mm in bone${i.exit ? ', far cortex passed' : ''}`) : null),
           s.on && pickRow('Length', lens.map((l) => ({ v: l, t: `${l} mm` })), near(lens, s.l), (v) => set((p) => { p.glen.screws[k].l = +v; })),
-          s.on && stepper('Aim up / down', s.up, { step: 1, min: -lock, max: lock, show: (v) => words(v, 'up', 'down') }, (v) => set((p) => { p.glen.screws[k].up = v; })),
-          s.on && stepper('Aim front / back', s.ant, { step: 1, min: -lock, max: lock, show: (v) => words(v, 'front', 'back') }, (v) => set((p) => { p.glen.screws[k].ant = v; })),
+          s.on && kinds && kinds.length > 1 && pickRow('Type', kinds.map((x) => ({ v: x.id, t: x.label })), kind.id, (v) => set((p) => { p.glen.screws[k].kind = v; }, 'screws')),
+          s.on && !lock && el('p', { class: 'small muted' }, `Locking screw with one direction: ${kind.away ? `${kind.away}° outwards` : 'parallel to the axis of the plate'}.`),
+          s.on && lock > 0 && stepper('Aim up / down', s.up, { step: 1, min: -lock, max: lock, show: (v) => words(v, 'up', 'down') }, (v) => set((p) => { p.glen.screws[k].up = v; })),
+          s.on && lock > 0 && stepper('Aim front / back', s.ant, { step: 1, min: -lock, max: lock, show: (v) => words(v, 'front', 'back') }, (v) => set((p) => { p.glen.screws[k].ant = v; })),
         ];
       }),
       el('div', { class: 'row gap wrap' }, el('button', { type: 'button', class: 'btn small', onclick: () => app.redo_('screws') }, 'Aim all automatically'), estTag(sys.screws)),
     ];
   }
   if (comp === 'sphere') {
-    const sys = glenoid(G.sys), hs = humerus(H.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), s = by(sys.spheres, G.sphere), usable = sys.spheres.filter((x) => liners.has(val(x.d)));
+    const sys = glenoid(G.sys), hs = humerus(H.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), s = by(sys.spheres, G.sphere), usable = sys.spheres.filter((x) => liners.has(val(x.d)) && fits(by(sys.baseplates, G.plate), x));
     return [
       pickRow('Glenosphere', opt(usable.length ? usable : sys.spheres), s.id, (v) => app.setSphere(v), estTag(s)),
       val(s.ecc) > 0 && stepper('Eccentric towards', G.eccRoll, { step: 15, min: -180, max: 180, show: (v) => (v ? `${Math.abs(v)}° ${v > 0 ? 'front' : 'back'} of down` : 'straight down') }, (v) => set((p) => { p.glen.eccRoll = v; })),
@@ -71,10 +76,10 @@ export function controlsFor(app, comp) {
   if (comp === 'liner') {
     const hs = humerus(H.sys), D = val(by(glenoid(G.sys).spheres, G.sphere).d), ins = hs.inserts.filter((i) => val(i.d) === D), i = by(hs.inserts, H.insert), tr = by(hs.trays, H.tray), fit = ins.length ? ins : hs.inserts, plain = fit.filter((x) => !x.constrained), con = fit.filter((x) => x.constrained);
     return [
-      hs.trays.length > 1 && pickRow('Tray', opt(hs.trays), tr.id, (v) => set((p) => { p.hum.tray = v; }), estTag(tr)),
-      val(tr.ecc) > 0 && stepper('Tray offset towards', H.trayDir, { step: 15, min: -360, max: 360, show: dirWord(around) }, (v) => set((p) => { p.hum.trayDir = v; })),
+      hs.trays.length > 1 && pickRow('Tray', opt(hs.trays.filter((x) => trayTakes(x, D))), tr.id, (v) => set((p) => { p.hum.tray = v; }), estTag(tr)),
+      val(tr.ecc) > 0 && tr.dir == null && stepper('Tray offset towards', H.trayDir, { step: 15, min: -360, max: 360, show: dirWord(around) }, (v) => set((p) => { p.hum.trayDir = v; })),
       pickRow('Liner', con.length ? [{ group: 'Standard', items: opt(plain) }, { group: 'Constrained', items: opt(con) }] : opt(plain), i.id, (v) => set((p) => { p.hum.insert = v; }), estTag(i)),
-      hs.faceDeg.length > 1 && pickRow('Neck angle', opt(hs.faceDeg), H.face, (v) => set((p) => { p.hum.face = v; }), estTag(by(hs.faceDeg, H.face))),
+      hs.faceDeg.length > 1 && i.angle == null && pickRow('Neck angle', opt(hs.faceDeg), H.face, (v) => set((p) => { p.hum.face = v; }), estTag(by(hs.faceDeg, H.face))),
       i.constrained && el('p', { class: 'small muted' }, 'A constrained liner resists dislocation and gives less motion.'),
     ];
   }

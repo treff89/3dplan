@@ -38,17 +38,25 @@ export function sphereCap(c, axis, R, deg, m = 56) {
 /** Distance from the plate centre to its edge in the direction of in-plane position x (superior), y (anterior). Plates are round or oval. */
 export function plateEdge(plate) {
   if (plate.d) { const r = val(plate.d) / 2; return () => r; }
+  if (plate.outline) { // measured outline: rows [x superior, half width], symmetric front to back
+    const P = [...plate.outline.map(([x, w]) => [x, w]), ...plate.outline.slice().reverse().map(([x, w]) => [x, -w])], n = 180, R = Array.from({ length: n }, (_, i) => { const t = (2 * Math.PI * i) / n, c = Math.cos(t), s = Math.sin(t); let r = 0; for (let k = 0; k < P.length; k++) { const [x0, y0] = P[k], [x1, y1] = P[(k + 1) % P.length], ex = x1 - x0, ey = y1 - y0, D = c * -ey + s * ex; if (Math.abs(D) < 1e-9) continue; const q = (x0 * -ey + y0 * ex) / D, u = (c * y0 - s * x0) / D; if (q > 0 && u >= -1e-6 && u <= 1 + 1e-6) r = Math.max(r, q); } return r; });
+    return (x, y) => { const f = ((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * n, i = Math.floor(f), u = f - i; return R[i % n] * (1 - u) + R[(i + 1) % n] * u; };
+  }
   const a = val(plate.h) / 2, b = val(plate.w) / 2;
   if (plate.shape === 'truncated') return (x, y) => { const q = Math.hypot(x, y); return q < 1e-6 ? b : Math.min(a, (b * q) / Math.max(1e-9, Math.abs(y))); }; // circle cut off by two straight sides
   if (plate.shape === 'stadium') return (x, y) => { const q = Math.hypot(x, y); if (q < 1e-6) return b; const c = Math.abs(x) / q, s = Math.abs(y) / q, d = a - b; if (s > 1e-9 && (b / s) * c <= d) return b / s; return d * c + Math.sqrt(Math.max(0, b * b - (d * s) ** 2)); }; return (x, y) => { const q = Math.hypot(x, y); return q < 1e-6 ? b : (a * b) / Math.hypot((b * x) / q, (a * y) / q); };
 }
+/** Distance from the plate's centre to its thin edge, opposite the thick side of the augment. */
+export function wedgeReach(plate, augDir = 0) {
+  if (plate.d) return val(plate.d) / 2; if (!plate.wedge) return val(plate.h) / 2; const e = plateEdge(plate), c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD); let r = 0; for (let i = 0; i < 72; i++) { const t = (Math.PI * i) / 36, q = e(Math.cos(t), Math.sin(t)); r = Math.max(r, -q * (Math.cos(t) * c + Math.sin(t) * s)); } return r;
+}
 /** Height (mm, + lateral) of the baseplate's back surface at in-plane position x (superior), y (anterior). */
 export function backSurface(plate, augDir = 0) {
-  const r = val(plate.d || plate.h) / 2, w = plate.wedge, deg = w ? val(w.deg) : 0, c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD), R = plate.back !== 'flat' && plate.backR ? val(plate.backR) : 0, [bx, by] = plate.backAt || [0, 0], sag = plate.backSag || 0;
+  const r = wedgeReach(plate, augDir), w = plate.wedge, deg = w ? val(w.deg) : 0, c = Math.cos(augDir * RAD), s = Math.sin(augDir * RAD), R = plate.back !== 'flat' && plate.backR ? val(plate.backR) : 0, [bx, by] = plate.backAt || [0, 0], sag = plate.backSag || 0;
   const tan = Math.tan(deg * RAD);
   return (x, y) => {
     let h = 0; const q = x * c + y * s; // distance towards the thick side of the augment
-    if (deg) h -= w.type === 'half' ? Math.max(0, q) * tan : (q + r) * tan;
+    if (deg) h -= w.type === 'half' ? Math.max(0, q - (val(w.from) || 0)) * tan : (q + r) * tan;
     if (R) h += R - Math.sqrt(Math.max(1, R * R - (x - bx) ** 2 - (y - by) ** 2)) - sag;
     return h;
   };
