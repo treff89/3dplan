@@ -105,7 +105,7 @@ export async function segmentShoulder(volume, opts = {}, onProgress = () => {}) 
   const labels = refine(g, co, mirror, o);
   const n = [0, 0, 0, 0, 0];
   for (let i = 0; i < labels.length; i++) n[labels[i]]++;
-  const seg = { grid: { dims: g.dims, voxel: g.voxel, origin: g.origin }, hu: g.hu, labels: labels, side: co.side, mirror, bothSides: co.bothSides, volMl: n.map((v) => (v * mm ** 3) / 1000), box };
+  const seg = { grid: { dims: g.dims, voxel: g.voxel, origin: g.origin }, hu: g.hu, labels: labels, side: co.side, mirror, coarse: { grid: co.grid, P: co.P }, bothSides: co.bothSides, volMl: n.map((v) => (v * mm ** 3) / 1000), box };
   onProgress(0.72, 'Bones separated'); await tick();
   return seg;
 }

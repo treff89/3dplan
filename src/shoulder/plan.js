@@ -2,14 +2,14 @@
 // and proposes a first plan automatically. Right-shoulder space, mm and degrees.
 //   version  + anteversion, - retroversion (relative to the scapular axis: trigonum to glenoid centre)
 //   tilt     + superior, - inferior (relative to the supraspinatus fossa line)
-import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mvec, RAD, DEG } from './vec.js';
+import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mvec, mmul, colsOf, transpose, RAD, DEG } from './vec.js';
 import { glenoid as sysG, humerus as sysH, hemi as sysP, PRESETS, val } from '../implants/catalogue.js';
 import { backSurface, cupMouth, glenPoint } from '../implants/geometry.js';
 import { SCAP, HUM } from './segment.js';
 import { nearest, sample } from './grid.js';
 import { median } from './anatomy.js';
 
-export const NATIVE_RETRO = 26; // mean native humeral retroversion when the elbow is not in the scan (see evidence.js NATIVE)
+export const NATIVE_RETRO = 26; // population mean, only used when version.js cannot judge the bone
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const byId = (a, id) => a.find((x) => x.id === id) || a[0];
 const isScap = (cx, p) => nearest(cx.seg.grid, cx.seg.labels, p) === SCAP;
@@ -136,6 +136,14 @@ export function evalGlenoid(cx, plan) {
 export const humFrame = (cx, plan) => { const h = cx.an.humerus, r = plan.hum.retro - (plan.nativeRetro ?? NATIVE_RETRO); return { a: h.axis, m: unit(mvec(rotAxis(h.axis, r * RAD), h.headDir)) }; };
 const neckDir = (a, m, deg) => add(mul(a, Math.cos((180 - deg) * RAD)), mul(m, Math.sin((180 - deg) * RAD)));
 
+/** Where the cup or head sits on the resection plane, measured along it from the stem axis. "Medial offset" is the horizontal
+ *  distance from the stem axis to the head centre on stems cut along the anatomic neck (convertible platforms), and to the
+ *  middle of the cup on steep 150-155 degree reverse stems. */
+export function taperOffset(medial, cutDeg, headR) {
+  const t = (180 - cutDeg) * RAD, below = cutDeg <= 142 ? 0.27 * headR * Math.sin(t) : 0;
+  return (medial + below) / Math.cos(t);
+}
+
 export function placeHumerus(cx, plan) {
   const an = cx.an, h = an.humerus, H = plan.hum, { a, m } = humFrame(cx, plan), hemi = plan.kind === 'hemi';
   const sys = hemi ? sysP(H.sys) : sysH(H.sys);
@@ -146,7 +154,7 @@ export function placeHumerus(cx, plan) {
   const at = h.axisPoint, ap = unit(cross(a, m)), base = add(at, add(mul(m, H.ml || 0), mul(ap, H.ap || 0))), onCut = madd(h.neck.c, k, H.cut || 0);
   const t = dot(sub(onCut, base), k) / dot(a, k), o = madd(base, a, t); // stem axis meets the resection plane
   const s = stem ? { id: stem.id, label: stem.label, len: val(stem.len), distal: val(stem.distal), prox: stem.prox ? val(stem.prox) : Math.min(val(stem.distal) * 1.25, val(stem.distal) + 4), cemented: stem.cemented } : null;
-  const med = stemless ? dot(sub(onCut, o), e) : val((stem && stem.medialOffset) || sys.medialOffset || 0) || 0;
+  const med = stemless ? dot(sub(onCut, o), e) : taperOffset(val((stem && stem.medialOffset) || sys.medialOffset || 6), cutDeg, h.head.r);
   const out = { kind: plan.kind, sys, axis: a, m, k, e, w, o, cutDeg, cutPoint: onCut, stem: s, retro: H.retro, stemless };
   const seat = stemless ? add(o, add(mul(e, med), mul(w, dot(sub(onCut, o), w)))) : madd(o, e, med); out.seat = seat;
   if (hemi) {
@@ -190,24 +198,35 @@ export function humeralDensity(cx) {
 }
 
 // ═══ the reduced joint ═══
+const CARTILAGE = 1.5; // glenoid cartilage under the head, mm (assumed: a hemiarthroplasty needs some left)
 /** Where the hemi head rests on the glenoid: first contact of a sphere of radius R along the face normal. */
 export function hemiCentre(cx, R) {
-  const g = cx.an.glenoid, S = cx.an.surfaces.scapula, P = S.positions; let t = -1e9; const c = g.faceCentre;
+  const g = cx.an.glenoid, S = cx.an.surfaces.scapula, P = S.positions; R += CARTILAGE; let t = -1e9; const c = g.faceCentre;
   for (let i = 0; i < P.length; i += 3) { const d = [P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]], h = dot(d, g.n), rho = len(madd(d, g.n, -h)); if (rho < 15 && h > -8 && h < 8) t = Math.max(t, h + Math.sqrt(Math.max(0, R * R - rho * rho))); }
   return madd(c, g.n, t > -1e8 ? t : R);
 }
+
+/** Centre of the humeral head in the healthy joint: on the pre-disease glenoid face, at the average height and depth found in healthy scans. */
+export function nativeCentre(cx) {
+  const g = cx.an.glenoid, r = cx.an.humerus.headPre ? cx.an.humerus.headPre.r : cx.an.humerus.head.r, up = unit(perpTo(g.up, g.pre.n)), on = madd(g.pre.c, up, dot(sub(g.faceCentre, g.pre.c), up));
+  return madd(madd(on, g.pre.n, r + NATIVE_JOINT.gap), up, NATIVE_JOINT.up);
+}
+export const NATIVE_JOINT = { gap: -1.4, up: 1.3 };
 
 export function evaluate(cx, plan) {
   const an = cx.an, hemi = plan.kind === 'hemi', h = placeHumerus(cx, plan), ge = hemi ? null : evalGlenoid(cx, plan);
   const C = hemi ? hemiCentre(cx, h.R) : ge.g.centre, Hc = an.humerus.head.c;
   // displacement of the arm compared with the scan, both with the humerus held as scanned
-  const move = sub(add(sub(Hc, h.centre), C), Hc), T = sub(C, h.centre);
+  // (and with the head where it sat before the disease: a head that has migrated upwards must not count as arm length)
+  const move = sub(C, h.centre), T = move;
   const { L, U, A } = an.frame, F = an.fossa, Uf = unit(perpTo(U, F));
   const p2 = (p) => { const d = sub(p, an.glenoid.faceCentre); return [dot(d, L), dot(d, U)]; }, ang = (a, b, c) => { const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]]; return Math.acos(clamp((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v)), -1, 1)) * DEG; };
   // LSA and DSA on the plane of the scapula with the arm at SHARA 104 (arm vertical, average scapula)
-  const Rn = poseAt(cx, plan, { ghAbd: 14 }), mv = (p) => add(mvec(Rn, sub(p, h.centre)), C), sgt = p2(an.glenoid.supTub), acr = p2(an.lm.AL);
+  const Rn = poseAt(cx, plan, { ghAbd: 14 }), mv = (p) => add(mvec(Rn, sub(p, h.centre)), C), sgt = p2(an.glenoid.supTub), acr = p2(an.lm.ACL || an.lm.AL);
+  // measured with the arm hanging beside an average scapula, so the position of the arm in the scanner has no influence
+  const moveN = add(mvec(Rn, sub(Hc, h.centre)), sub(C, nativeCentre(cx)));
   const out = {
-    h, ge, C, T, translate: T, lateralisation: dot(move, F), distalisation: -dot(move, Uf), anterior: dot(move, A),
+    h, ge, C, T, translate: T, lateralisation: dot(moveN, F), distalisation: -dot(moveN, Uf), anterior: dot(moveN, A), scanMove: { lateral: dot(move, F), distal: -dot(move, Uf) },
     lsa: ang(sgt, acr, p2(mv(an.humerus.gtLat))), dsa: ang(acr, sgt, p2(mv(an.humerus.gtTop))),
     stem: stemFit(cx, h), rmove: { gtLat: mv(an.humerus.gtLat), gtTop: mv(an.humerus.gtTop) },
     glenLateral: ge ? ge.lateralFace : null, sizeMatch: hemi || Math.abs(2 * ge.g.R - 2 * h.R) < 0.1,
@@ -230,16 +249,17 @@ function cutOverhang(cx, h) {
 /** Closest approach of the greater tuberosity to the acromion with the arm at the side. */
 function tuberosityGap(cx, ev) { const c = cx.an.acromion.centre, p = ev.rmove.gtTop; return { acromion: dist(c, p) }; }
 
-/** Humeral rotation (about the joint centre) that brings the shaft to a glenohumeral abduction in the scapular plane, keeping the scanned axial rotation. */
+/** Rotation that takes the scanned humerus to a standard position: shaft in the scapular plane at a glenohumeral abduction,
+ *  turned so that the native head faces the glenoid, as on a true AP radiograph. The arm position in the scanner drops out. */
 export function poseAt(cx, plan, { ghAbd }) {
-  const an = cx.an, a = an.humerus.axis, F = an.fossa, Uf = unit(perpTo(an.frame.U, F)), g = ghAbd * RAD;
-  const target = add(mul(Uf, Math.cos(g)), mul(F, -Math.sin(g))); // proximal direction of the shaft: abducting tips it medially
-  const ax = cross(a, target), s = len(ax); return s < 1e-6 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : rotAxis(ax, Math.atan2(s, dot(a, target)));
+  const an = cx.an, h = an.humerus, F = an.fossa, Uf = unit(perpTo(an.frame.U, F)), g = ghAbd * RAD;
+  const a1 = add(mul(Uf, Math.cos(g)), mul(F, -Math.sin(g))), m1 = unit(perpTo(mul(F, -1), a1)); // proximal: abducting tips it medially
+  return mmul(colsOf(m1, cross(a1, m1), a1), transpose(colsOf(h.headDir, cross(h.axis, h.headDir), h.axis)));
 }
 
 // ═══ automatic plan ═══
 export function autoPlan(cx, presetId, prefs = {}) {
-  const pre = PRESETS.find((p) => p.id === presetId) || PRESETS[0], an = cx.an, base = { v: 1, preset: pre.id, kind: pre.tag, nativeRetro: prefs.nativeRetro ?? NATIVE_RETRO };
+  const pre = PRESETS.find((p) => p.id === presetId) || PRESETS[0], an = cx.an, base = { v: 1, preset: pre.id, kind: pre.tag, nativeRetro: prefs.nativeRetro ?? (cx.version ? clamp(cx.version.deg, -5, 65) : NATIVE_RETRO) };
   if (pre.tag === 'hemi') return autoHemi(cx, { ...base, hum: { sys: pre.humerus } });
   const Gs = sysG(pre.glenoid), Hs = sysH(pre.humerus), g = an.glenoid, small = (prefs.sex || cx.sex) === 'F' || (!(prefs.sex || cx.sex) && g.height < 34);
   // glenosphere: anatomy first (glenoid height), then sex; must exist as a liner too
@@ -290,6 +310,8 @@ export function autoHumerus(cx, plan, Hs) {
   const opts = []; for (const t of Hs.trays.filter((x) => Math.abs((val(x.ecc) || 0) - (val(byId(Hs.trays, def.tray).ecc) || 0)) < 0.01)) for (const i of insertsFor(plan, Hs, D)) opts.push({ t: t.id, i: i.id, h: (val(t.h) || 0) + val(i.h) });
   opts.sort((a, b) => a.h - b.h);
   for (const o of opts) { plan.hum.tray = o.t; plan.hum.insert = o.i; if (evaluate(cx, plan).distalisation >= 8) break; if (o === opts[opts.length - 1]) { plan.hum.tray = opts[0].t; plan.hum.insert = opts[0].i; } }
+  // still too long with the thinnest construct: cut a little lower (a low cut costs abduction, so no more than 3 mm)
+  for (let k = 0; k < 6 && evaluate(cx, plan).distalisation > 24; k++) plan.hum.cut -= 0.5;
   return plan;
 }
 /** Liners of a sphere size that fit the chosen stem (size groups such as "1/2", "S"/"L" and the face angle). */

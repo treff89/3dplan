@@ -5,6 +5,7 @@ import { SCAP, HUM, CLAV } from './segment.js';
 import { boneField, meshField, normals } from './mesh.js';
 import { model, fitSSM, vertexOf, startsAt, rigid, Near } from './ssm.js';
 import { sample, nearest, LAT, ANT, SUP } from './grid.js';
+import { shapeFrame, headFromShape } from './version.js';
 
 const rot = (ax, d) => rotAxis(ax, d * RAD), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 const at3 = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
@@ -54,7 +55,7 @@ export function analyzeAnatomy(seg, S = surfaces(seg)) {
   if (!S.scapula || !S.humerus) throw new Error('The scapula or the humerus could not be separated.');
   const { grid } = seg, box = { min: grid.origin, max: grid.origin.map((v, a) => v + (grid.dims[a] - 1) * grid.voxel) };
   // scan limits: outside the CT the grid holds -1024; the fit must not treat the cut end as surface
-  const Pm = model('scapula'), Hm = model('humerus');
+  const Pm = model('scapula');
   const scPts = pts(S.scapula), scC = mean(scPts), hNear = new Near(S.humerus.positions);
   const d = scPts.map((p) => { const h = hNear.find(p[0], p[1], p[2], 45); return h ? h.d : 99; }), lim = Math.max(quantile(d, 0.03), 2);
   const joint = mean(scPts.filter((_, i) => d[i] <= lim));
@@ -87,6 +88,8 @@ export function analyzeAnatomy(seg, S = surfaces(seg)) {
   const gcAll = face.c, L = unit(sub(gcAll, lm.TS)); let A = unit(cross(sub(lm.AI, lm.TS), L)); if (dot(A, ANT) < 0) A = mul(A, -1);
   let U = unit(cross(A, L)); if (dot(U, sub(lm.TS, lm.AI)) < 0) U = mul(U, -1);
   const frame = { L, A, U };
+  // most lateral point of the acromion in the scapular plane (what an AP film shows), used for CSA, LSA and DSA
+  { const ac = mean([lm.AL, lm.AT, lm.AA]), P = scPts.filter((p) => dist(p, ac) < 32 && dist(p, lm.CP) > 22 && dot(sub(p, gcAll), U) > 12); if (P.length > 50) { const q = P.map((p) => dot(p, L)), hi = quantile(q, 0.995); lm.ACL = mean(P.filter((_, i) => q[i] >= hi)); } else lm.ACL = lm.AL; }
   const fossaPts = Pm.sets.FL.map((i) => vertexOf(fit, i)), fs = (() => { let sx = 0, sy = 0, xx = 0, xy = 0; for (const p of fossaPts) { const x = dot(sub(p, lm.TS), L), y = dot(sub(p, lm.TS), U); sx += x; sy += y; xx += x * x; xy += x * y; } const n = fossaPts.length; return (n * xy - sx * sy) / (n * xx - sx * sx); })();
   const fossaDeg = Math.atan(fs) * DEG, fossa = unit(add(L, mul(U, fs))); // supraspinatus fossa line, towards lateral
   const angles = (n) => ({ version: Math.atan2(dot(n, A), dot(n, L)) * DEG, incl: Math.atan2(dot(n, U), dot(n, L)) * DEG - fossaDeg });
@@ -118,48 +121,97 @@ export function analyzeAnatomy(seg, S = surfaces(seg)) {
   };
 
   // ── humerus ──
-  const ax0 = shaftGuess(S.humerus, scC), HP = pts(S.humerus), hc = mean(HP);
+  const humerus = humerusAnatomy(seg, S.humerus, scC, box), sph = humerus.head, a = humerus.axis, hfit = humerus.fit;
+  // ── relations ──
+  const rel = sub(sph.c, glenoid.faceCentre), post = -dot(rel, A), subl = 50 + (100 * post) / (2 * sph.r);
+  const tipLat = lm.ACL, csaV = sub(tipLat, toW([0, v0])), gl = sub(toW([0, v1]), toW([0, v0]));
+  const cor = (v) => [dot(v, L), dot(v, U)], g2 = cor(gl), c2 = cor(csaV), csa = Math.acos((g2[0] * c2[0] + g2[1] * c2[1]) / (Math.hypot(...g2) * Math.hypot(...c2))) * DEG;
+  const acr = acromion(seg, S.scapula, lm, frame, sph);
+  const shara = Math.acos(Math.max(-1, Math.min(1, dot(unit(perpTo(mul(a, -1), A)), mul(fossa, -1))))) * DEG;
+  const posture = { scapIR: Math.atan2(dot(L, ANT), dot(L, LAT)) * DEG, upward: Math.asin(Math.max(-1, Math.min(1, dot(fossa, SUP)))) * DEG, tilt: Math.atan2(dot(U, ANT), dot(U, SUP)) * DEG, shara, ghAbd: shara - 90, haraScan: Math.acos(Math.max(-1, Math.min(1, dot(a, SUP)))) * DEG };
+  return { lm, est, frame, fossa, fossaDeg, glenoid, humerus, fit, pre, subluxation: subl, headOffset: { post, sup: dot(rel, U), gap: dot(rel, L) - sph.r }, csa, acromion: acr, posture, quality: { scapulaRms: fit.rms, scapulaSeen: fit.inside, humerusRms: hfit.rms, humerusSeen: hfit.inside }, surfaces: S };
+}
+
+/**
+ * Direction the articular surface faces: the axis of the spherical cap, found on the bone surface itself. The cap grows from
+ * the first guess w0 outwards until the surface leaves the sphere in each direction (the anatomic neck). P, N: points and
+ * normals, W: area weights. Returns { n, c, r, rim: mean polar angle of the edge, seen: share of directions with an edge }.
+ */
+export function articularCap(P, N, W, c0, r0, w0, up) {
+  let c = c0, r = r0, w = w0; const n = P.length; let D = null;
+  const polar = () => { D = P.map((p, i) => { const d = sub(p, c), l = len(d) || 1e-6; return { l, u: mul(d, 1 / l), al: dot(d, N[i]) / l }; }); };
+  for (let it = 0; it < 12; it++) {
+    polar(); const tol = it < 4 ? 1.6 : 0.8, g = []; for (let i = 0; i < n; i++) if (Math.abs(D[i].l - r) < tol && D[i].al > 0.97 && dot(D[i].u, w) > 0.26) g.push(i);
+    if (g.length < 60) return null;
+    let v = [0, 0, 0]; for (const i of g) v = madd(v, D[i].u, W ? W[i] : 1); w = unit(v);
+    const f = fitSphere(g.map((i) => P[i]), 0.95, 2); if (f && dist(f.c, c0) < 5 && Math.abs(f.r - r0) < 4) { c = mul(add(c, f.c), 0.5); r = (r + f.r) / 2; }
+  }
+  polar(); const t = unit(cross(w, up)), s = cross(w, t), rim = [], lims = [], A = D.map((d) => [Math.acos(Math.max(-1, Math.min(1, dot(d.u, w)))) * DEG, Math.atan2(dot(d.u, s), dot(d.u, t)) * DEG, Math.abs(d.l - r) < 0.8 && d.al > 0.95]);
+  for (let q = -180; q < 180; q += 10) {
+    const h = new Float64Array(54), on = new Float64Array(54);
+    for (let i = 0; i < n; i++) { if (A[i][0] > 104 || Math.abs(((A[i][1] - q + 540) % 360) - 180) > 8) continue; const k = Math.floor(A[i][0] / 2), a = W ? W[i] : 1; h[k] += a; if (A[i][2]) on[k] += a; }
+    let lim = 0; for (let k = 10; k < 50; k++) { const tot = h[k] + h[k + 1]; if (!tot) continue; if (on[k] + on[k + 1] < 0.6 * tot) break; lim = 2 * k + 2; }
+    if (lim > 30) { lims.push(lim); const z = lim * RAD, y = q * RAD; rim.push(add(mul(w, Math.cos(z)), mul(add(mul(t, Math.cos(y)), mul(s, Math.sin(y))), Math.sin(z)))); }
+  }
+  if (rim.length < 20) return null;
+  const pl = fitPlane(rim), nn = dot(pl.n, w) < 0 ? mul(pl.n, -1) : pl.n;
+  return { n: unit(add(nn, w)), cap: w, plane: nn, c, r, rim: median(lims), seen: rim.length / 36, spread: quantile(lims, 0.85) - quantile(lims, 0.15) };
+}
+
+/** Head, tuberosities, shaft axis and canal of the humerus. toward: any point on the glenoid side. */
+export function humerusAnatomy(seg, H, scC, box) {
+  const Hm = model('humerus');
+  const ax0 = shaftGuess(H, scC), HP = pts(H), hc = mean(HP);
   const xs = unit(perpTo(sub(scC, hc), ax0)), F0 = colsOf(xs, cross(ax0, xs), ax0), topH = HP.reduce((m, p) => Math.max(m, dot(p, ax0)), -1e9);
   const headPt = mean(HP.filter((p) => dot(p, ax0) > topH - 14)), mTop = mean(Hm.sets.top.map((i) => at3(Hm.mean, i)));
-  const hfit = fitSSM(Hm, S.humerus, startsAt(mTop, headPt, [-120, -80, -40, 0, 40, 80, 120, 180].map((a) => mmul(F0, rot(Z, a)))), { box });
+  const hfit = fitSSM(Hm, H, startsAt(mTop, headPt, Array.from({ length: 12 }, (_, i) => mmul(F0, rot(Z, 30 * i)))), { box, tries: 6, focus: (i) => Hm.mean[3 * i + 2] > -20 });
   const Hset = new Set(Hm.sets.H), hmv = new Near(hfit.verts), art = [];
   for (let i = 0; i < HP.length; i++) { if (dist(HP[i], headPt) > 45) continue; const h = hmv.find(HP[i][0], HP[i][1], HP[i][2], 7); if (h && Hset.has(h.i / 3)) art.push(HP[i]); }
   const artM = Hm.sets.H.map((i) => vertexOf(hfit, i)), sphM = fitSphere(artM, 0.95), sph = (art.length > 80 && fitSphere(art, 0.85)) || sphM;
-  const hskip = new Set(Hm.sets.H), hpre = fitSSM(Hm, S.humerus, null, { box, skip: hskip, start: hfit }), sphP = fitSphere(Hm.sets.H.map((i) => vertexOf(hpre, i)), 0.95);
+  const hskip = new Set(Hm.sets.H), hpre = fitSSM(Hm, H, null, { box, skip: hskip, start: hfit }), sphP = fitSphere(Hm.sets.H.map((i) => vertexOf(hpre, i)), 0.95);
   // shaft axis from slice centres below the surgical neck
-  const axis = shaftAxis(seg, ax0, headPt, sph.c, sph.r);
-  // direction the articular surface faces: the model's, carried over by the best alignment of the whole surface
-  const Rh = rigid(Hm.sets.H.map((i) => at3(Hm.mean, i)), artM, null, true).R, nn = unit(mvec(Rh, Hm.vec.headN)), a = axis.dir, neckC = madd(sph.c, nn, Hm.vec.neckFrac * sph.r);
+  // the shape model carries its own shaft axis; it takes over when the scan shows too little of the shaft
+  const mv0 = [], fv0 = []; for (let i = 0; i < Hm.mean.length / 3; i += 2) { mv0.push(at3(Hm.mean, i)); fv0.push(vertexOf(hfit, i)); }
+  const T = rigid(mv0, fv0, null, true), mDir = unit(mvec(T.R, Z)), lowV = Array.from({ length: Hm.mean.length / 3 }, (_, i) => i).filter((i) => Hm.mean[3 * i + 2] < -15 && Hm.mean[3 * i + 2] > -52), mPt = mean(lowV.map((i) => vertexOf(hfit, i)));
+  const slices = shaftAxis(seg, mDir, headPt, sph.c, sph.r), wS = Math.max(0, Math.min(1, (slices.used - 14) / 26)), ref = madd(sph.c, mDir, -(sph.r + 40));
+  const onAx = (o, v) => madd(o, v, dot(sub(ref, o), v) / dot(v, v)), dirB = unit(add(mul(slices.dir, wS), mul(mDir, 1 - wS))), ptB = add(mul(onAx(slices.point, slices.dir), wS), mul(onAx(mPt, mDir), 1 - wS));
+  const axis = { dir: dirB, point: ptB, rms: slices.rms, length: slices.length, fromModel: 1 - wS, modelGap: Math.acos(Math.min(1, dot(slices.dir, mDir))) * DEG, at: (p) => madd(ptB, dirB, dot(sub(p, ptB), dirB)) };
+  // direction the articular surface faces, from the patient's own surface; a deformed head falls back on the shape model
+  const a = axis.dir, shape = shapeFrame(hfit.verts, sph.c, sph.r, a, axis.point), hs = headFromShape(shape);
+  const own = []; for (let i = 0; i < HP.length; i++) if (dist(HP[i], sph.c) < sph.r + 12) own.push(i);
+  const capO = articularCap(own.map((i) => HP[i]), own.map((i) => at3(H.normals, i)), null, sph.c, sph.r, hs.n, a);
+  // a leak of the cap over a smooth neck shows as disagreement with the direction the whole shape predicts
+  const gapDeg = capO ? Math.acos(Math.max(-1, Math.min(1, dot(capO.n, hs.n)))) * DEG : null, wO = capO && capO.seen > 0.8 && sph.rms < 1.2 ? Math.max(0, Math.min(1, (20 - gapDeg) / 10)) : 0, okO = wO > 0.5;
+  const nn = unit(wO ? add(mul(capO.n, wO), mul(hs.n, 1 - wO)) : hs.n), neckC = madd(sph.c, nn, Hm.vec.neckFrac * sph.r);
   const headDir = unit(perpTo(nn, a)), nsa = 180 - Math.acos(Math.max(-1, Math.min(1, dot(nn, a)))) * DEG;
-  const hsnap = (p) => { const h = S.humerus.near.find(p[0], p[1], p[2], 5); return h ? at3(S.humerus.positions, h.i / 3) : p; };
+  const hsnap = (p) => { const h = H.near.find(p[0], p[1], p[2], 5); return h ? at3(H.positions, h.i / 3) : p; };
   const GTs = Hm.sets.GT.map((i) => vertexOf(hfit, i)), LTs = Hm.sets.LT.map((i) => vertexOf(hfit, i));
   const gtTop = hsnap(GTs.reduce((m, p) => (dot(p, a) > dot(m, a) ? p : m))), gtLat = hsnap(GTs.reduce((m, p) => (dot(p, headDir) < dot(m, headDir) ? p : m)));
   const headTop = madd(sph.c, a, sph.r);
   const humerus = {
-    axis: a, axisPoint: axis.point, axisRms: axis.rms, shaftLen: axis.length, headDir, head: sph, headModel: sphM, headPre: sphP, neck: { c: neckC, n: nn }, nsa,
+    axis: a, axisPoint: axis.point, axisRms: axis.rms, axisFromModel: axis.fromModel, axisModelGap: axis.modelGap, shaftLen: axis.length, headDir, head: sph, headModel: sphM, headPre: sphP, neck: { c: neckC, n: nn, from: okO ? 'surface' : 'model', modelGap: gapDeg }, nsa,
     gtTop, gtLat, lt: hsnap(mean(LTs)), top: headTop, headAboveGT: dot(sub(headTop, gtTop), a), fit: hfit, canal: canalProfile(seg, a, axis.point, dot(sub(gtTop, axis.point), a)),
-    offset: { medial: dot(sub(sph.c, axis.at(sph.c)), headDir), height: 0 }, deltoidInsertion: madd(madd(axis.at(sph.c), a, -4.4 * sph.r), headDir, -8), distalCut: axis.length < 60,
+    shape, offset: { medial: dot(sub(sph.c, axis.at(sph.c)), headDir), height: 0 }, deltoidInsertion: madd(madd(axis.at(sph.c), a, -4.4 * sph.r), headDir, -8), distalCut: axis.length < 60,
   };
-  // ── relations ──
-  const rel = sub(sph.c, glenoid.faceCentre), post = -dot(rel, A), subl = 50 + (100 * post) / (2 * sph.r);
-  const tipLat = lm.AL, csaV = sub(tipLat, toW([0, v0])), gl = sub(toW([0, v1]), toW([0, v0]));
-  const cor = (v) => [dot(v, L), dot(v, U)], g2 = cor(gl), c2 = cor(csaV), csa = Math.acos((g2[0] * c2[0] + g2[1] * c2[1]) / (Math.hypot(...g2) * Math.hypot(...c2))) * DEG;
-  const acr = acromion(seg, S.scapula, lm, frame, sph);
-  const shara = Math.acos(Math.max(-1, Math.min(1, dot(unit(perpTo(mul(a, -1), A)), mul(fossa, -1))))) * DEG;
-  const posture = { scapIR: Math.atan2(dot(L, ANT), dot(L, LAT)) * DEG, upward: Math.asin(Math.max(-1, Math.min(1, dot(fossa, SUP)))) * DEG, tilt: Math.atan2(-dot(U, ANT) * -1, dot(U, SUP)) * DEG, shara, ghAbd: shara - 90, haraScan: Math.acos(Math.max(-1, Math.min(1, dot(a, SUP)))) * DEG };
-  return { lm, est, frame, fossa, fossaDeg, glenoid, humerus, fit, pre, subluxation: subl, headOffset: { post, sup: dot(rel, U), gap: dot(rel, L) - sph.r }, csa, acromion: acr, posture, quality: { scapulaRms: fit.rms, scapulaSeen: fit.inside, humerusRms: hfit.rms, humerusSeen: hfit.inside }, surfaces: S };
+  return humerus;
 }
 
 /** Straight shaft axis from the centroids of axial slices of the humerus below the surgical neck. */
 function shaftAxis(seg, dir0, headPt, hc, hr) {
-  const { labels, grid } = seg, [nx, ny, nz] = grid.dims; let dir = dir0, point = hc, rms = 0, length = 0;
-  const V = []; for (let z = 0, v = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, v++) if (labels[v] === HUM && !((x + y + z) & 1)) V.push([grid.origin[0] + x * grid.voxel, grid.origin[1] + y * grid.voxel, grid.origin[2] + z * grid.voxel]);
+  const { labels, grid, hu } = seg, [nx, ny, nz] = grid.dims, nn = nx * ny; let dir = dir0, point = hc, rms = 0, length = 0, used = 0;
+  // voxels where the edge of the scan cuts the bone: a slice through them is a partial section, its centre lies off the axis
+  const cut = (x, y, z, v) => x < 3 || y < 3 || z < 3 || x > nx - 4 || y > ny - 4 || z > nz - 4 || hu[v - 3] < -1000 || hu[v + 3] < -1000 || hu[v - 3 * nx] < -1000 || hu[v + 3 * nx] < -1000 || hu[v - 3 * nn] < -1000 || hu[v + 3 * nn] < -1000;
+  const V = [], E = []; for (let z = 0, v = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, v++) if (labels[v] === HUM && !((x + y + z) & 1)) { V.push([grid.origin[0] + x * grid.voxel, grid.origin[1] + y * grid.voxel, grid.origin[2] + z * grid.voxel]); E.push(cut(x, y, z, v)); }
   for (let it = 0; it < 4; it++) {
     const st = 2, B = new Map(); let far = 0;
-    for (const p of V) { const h = -dot(sub(p, hc), dir) - hr; if (h < 22) continue; const k = Math.floor(h / st); far = Math.max(far, h); let b = B.get(k); if (!b) B.set(k, (b = [0, 0, 0, 0])); b[0] += p[0]; b[1] += p[1]; b[2] += p[2]; b[3]++; }
+    for (let i = 0; i < V.length; i++) {
+      const p = V[i], h = -dot(sub(p, hc), dir) - hr; if (h < 0) continue;
+      const k = Math.floor(h / st); let b = B.get(k); if (!b) B.set(k, (b = [0, 0, 0, 0, 0])); b[0] += p[0]; b[1] += p[1]; b[2] += p[2]; b[3]++; if (E[i]) b[4]++;
+    }
+    const last = Math.max(...B.keys()); for (let k = Math.ceil(16 / st), miss = 0; k <= last && miss < 2; k++) { const q = B.get(k); if (!q || q[4] > 0.02 * q[3] + 1) miss++; else { miss = 0; far = (k + 1) * st; } }
     // skip the flare just below the neck and the last slices at the edge of the scan
-    const from = Math.min(38, 22 + 0.3 * (far - 22)), C = [...B].filter(([k, b]) => k * st >= from && k * st < far - 4 && k * st < 170 && b[3] > 25).sort((a, b) => a[0] - b[0]).map(([, b]) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
-    length = far; if (C.length < 4) break;
+    const from = Math.min(38, 22 + 0.3 * (far - 22)), C = [...B].filter(([k, b]) => k * st >= from && k * st < far - 2 && k * st < 170 && b[3] > 25 && b[4] <= 0.02 * b[3] + 1).sort((a, b) => a[0] - b[0]).map(([, b]) => [b[0] / b[3], b[1] / b[3], b[2] / b[3]]);
+    length = far; used = C.length * st; if (C.length < 4) break;
     const m = mean(C); let v = dir;
     const K = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (const p of C) { const d = sub(p, m); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) K[3 * i + j] += d[i] * d[j]; }
     for (let i = 0; i < 40; i++) v = unit([K[0] * v[0] + K[1] * v[1] + K[2] * v[2], K[3] * v[0] + K[4] * v[1] + K[5] * v[2], K[6] * v[0] + K[7] * v[1] + K[8] * v[2]]);
@@ -167,7 +219,7 @@ function shaftAxis(seg, dir0, headPt, hc, hr) {
     if (C.length * st < 24 && dot(v, dir) < Math.cos(12 * RAD)) break; // too short a shaft to trust
     dir = v; point = m; rms = Math.sqrt(C.reduce((s, p) => { const d = sub(p, m); return s + dot(d, d) - dot(d, v) ** 2; }, 0) / C.length);
   }
-  return { dir, point, rms, length, at: (p) => madd(point, dir, dot(sub(p, point), dir)) };
+  return { dir, point, rms, length, used, at: (p) => madd(point, dir, dot(sub(p, point), dir)) };
 }
 
 /** Endosteal and outer diameters along the shaft: [{ h (mm along the axis from `point`, + proximal), inner, outer, minInner, hu, cortex }]. */
@@ -201,7 +253,7 @@ function acromion(seg, S, lm, fr, head) {
     if (best > 2 && best < 22) th.push(best);
   }
   let ahd = Infinity; const P = S.positions;
-  for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]]; if (dot(sub(p, head.c), fr.U) < head.r * 0.4 || dist(p, c) > 34) continue; ahd = Math.min(ahd, dist(p, head.c) - head.r); }
+  for (let i = 0; i < P.length; i += 3) { const p = [P[i], P[i + 1], P[i + 2]]; const q = sub(p, head.c); if (dot(q, fr.U) < head.r * 0.5 || dot(q, fr.L) < -0.55 * head.r || dot(q, fr.A) > 0.5 * head.r || dist(p, c) > 34) continue; ahd = Math.min(ahd, dist(p, head.c) - head.r); }
   return { thickness: th.length > 8 ? median(th) : NaN, ahd, centre: c };
 }
 export { LAT, ANT, SUP };

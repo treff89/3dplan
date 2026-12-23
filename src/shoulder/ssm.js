@@ -88,7 +88,7 @@ function vnormals(v, f) {
  * skip: Set of model vertices that must not steer the fit (e.g. the worn glenoid). box: scan limits; model points
  * outside it are ignored. Returns { R, t, b, verts, rms, cover, share } with verts in patient space.
  */
-export function fitSSM(m, surf, starts, { skip = null, box = null, modes = m.k, start = null, reg = 1 } = {}) {
+export function fitSSM(m, surf, starts, { skip = null, box = null, modes = m.k, start = null, reg = 1, focus = null, tries = 1, its = 0 } = {}) {
   const near = surf.near || (surf.near = new Near(surf.positions)), P = surf.positions, Q = surf.normals, n = m.n;
   const inBox = (x, y, z) => !box || (x > box.min[0] + 1.5 && y > box.min[1] + 1.5 && z > box.min[2] + 1.5 && x < box.max[0] - 1.5 && y < box.max[1] - 1.5 && z < box.max[2] - 1.5);
   const match = (V, N, R, t, step, max, cos) => {
@@ -105,7 +105,7 @@ export function fitSSM(m, surf, starts, { skip = null, box = null, modes = m.k, 
     return { A, B, I, D, tot, out };
   };
   const trim = (M, share) => { const s = [...M.D].sort((a, b) => a - b), lim = s[Math.floor(share * (s.length - 1))] || 0, k = M.D.map((d) => d <= lim); for (const key of ['A', 'B', 'I', 'D']) M[key] = M[key].filter((_, i) => k[i]); return M; };
-  let best = null; const N0 = vnormals(m.mean, m.faces);
+  let best = null; const N0 = vnormals(m.mean, m.faces), cand = [];
   if (start) best = { R: start.R, t: start.t };
   else {
     const step = Math.max(1, Math.round(n / 420));
@@ -116,12 +116,22 @@ export function fitSSM(m, surf, starts, { skip = null, box = null, modes = m.k, 
         e = (M.D.reduce((a, d) => a + Math.min(d, 12), 0) + 14 * (M.tot - M.A.length)) / Math.max(1, M.tot) + 2 * (M.out / (M.out + M.tot));
         const r = rigid(trim(M, 0.9).A, M.B); R = r.R; t = r.t;
       }
-      if (!best || e < best.e) best = { e, R, t };
+      cand.push({ e, R, t });
     }
+    cand.sort((p, q) => p.e - q.e);
+    // several rotations can look alike to the average shape: let the best few adapt their shape before choosing
+    const pick = []; for (const c of cand) { if (c.e >= 1e9 || pick.length >= tries) break; if (!pick.some((p) => p.R.reduce((a, v, i) => a + v * c.R[i], 0) > 2.9)) pick.push(c); }
+    if (pick.length > 1) for (const c of pick) {
+      const f = fitSSM(m, surf, null, { skip, box, modes: Math.min(modes, 14), start: c, reg, its: 16 }), F = match(f.shape, vnormals(f.shape, m.faces), f.R, f.t, 1, 8, 0.6); let q = 0, w = 0; const got = new Map(F.I.map((i, k) => [i, F.D[k]]));
+      for (let i = 0; i < n; i++) { if ((focus && !focus(i)) || (skip && skip.has(i))) continue; const x = f.verts[3 * i], y = f.verts[3 * i + 1], z = f.verts[3 * i + 2]; if (!inBox(x, y, z)) continue; w++; q += got.has(i) ? Math.min(got.get(i), 4) ** 2 : 16; }
+      let sh = 0; for (let k = 0; k < f.b.length; k++) sh += (f.b[k] / m.sd[k]) ** 2; // unlikely shapes cost a little
+      c.e2 = q / Math.max(1, w) + 0.02 * sh;
+    }
+    best = pick.reduce((p, c) => ((c.e2 ?? c.e) < (p.e2 ?? p.e) ? c : p), pick[0] || cand[0]); best.runner = pick.filter((c) => c !== best).reduce((p, c) => Math.min(p, c.e2 ?? 1e9), 1e9);
   }
   let { R, t } = best, b = new Float64Array(modes), V = m.mean, N = N0, last = null;
   if (start && start.b) { b = Float64Array.from({ length: modes }, (_, k) => start.b[k] || 0); V = shape(m, b); N = vnormals(V, m.faces); }
-  const n3 = 3 * n, IT = start ? 14 : 34;
+  const n3 = 3 * n, IT = its || (start ? 14 : 34);
   for (let it = 0; it < IT; it++) {
     const M = trim(match(V, N, R, t, 1, it < 10 ? 20 : 10, 0.4), it < 10 ? 0.93 : 0.97); last = M;
     if (M.A.length < 60) break;
@@ -145,7 +155,7 @@ export function fitSSM(m, surf, starts, { skip = null, box = null, modes = m.k, 
   const verts = new Float32Array(n3);
   for (let q = 0; q < n3; q += 3) for (let a = 0; a < 3; a++) verts[q + a] = R[3 * a] * V[q] + R[3 * a + 1] * V[q + 1] + R[3 * a + 2] * V[q + 2] + t[a];
   const rms = last && last.D.length ? Math.sqrt(last.D.reduce((s, d) => s + d * d, 0) / last.D.length) : NaN;
-  return { R, t, b, verts, rms, share: last ? last.A.length / Math.max(1, last.tot) : 0, inside: last ? last.tot / Math.max(1, last.tot + last.out) : 0, model: m };
+  return { R, t, b, verts, rms, share: last ? last.A.length / Math.max(1, last.tot) : 0, inside: last ? last.tot / Math.max(1, last.tot + last.out) : 0, model: m, shape: V, margin: best.runner != null && best.e2 != null ? best.runner - best.e2 : null };
 }
 export const vertexOf = (fit, i) => [fit.verts[3 * i], fit.verts[3 * i + 1], fit.verts[3 * i + 2]];
 /** Starting poses: rotations about the model's anchor point, placed at `at`. */

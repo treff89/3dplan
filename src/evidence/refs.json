@@ -544,5 +544,17 @@
   "title": "Three Dimensional Anthropometric Analysis of Glenoid Anatomy in Normal Indian Population.",
   "quote": "version 0.07 ± 5.38° (- 11° to + 10.85°) and inclination 6.68 ± 5.49°",
   "from": "abstract"
+ },
+ "10.1016/j.jseint.2026.101775": {
+  "cite": "Oswald A et al. JSES Int 2026;10:101775",
+  "title": "Prediction of humeral torsion from proximal humerus computed tomography is enabled by three-dimensional estimation of the transepicondylar axis using deep learning.",
+  "quote": "581 shoulders: mean absolute error 5.35° ± 3.96°, rising from 6.23° to 8.26° as the scanned part of the humerus shrinks from 35% to 15%.",
+  "from": "fulltext"
+ },
+ "10.1002/jor.70209": {
+  "cite": "Bruyer-Montéléone F et al. J Orthop Res 2026;44:e70209",
+  "title": "Accurate Humeral Version Angle Prediction From Limited Anatomical Data Using Statistical Shape Models.",
+  "quote": "61 healthy humeri: error 3.3° ± 2.3° from the proximal 25% of the bone, against 7.5° ± 3.5° when 25° is assumed for everyone.",
+  "from": "fulltext"
  }
 }

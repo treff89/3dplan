@@ -1,22 +1,25 @@
 // The planning case: everything between a segmented scan and the page. Runs inside the worker (and in tests).
 import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpose, RAD, DEG } from './vec.js';
 import { analyzeAnatomy, median } from './anatomy.js';
-import { autoPlan, evaluate, evalGlenoid, placeHumerus, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
+import { autoPlan, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { boneField, meshField } from './mesh.js';
-import { romContext, romTable, romMap, poseMatrix, poseContacts, thoraxFrame, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
+import { romContext, romTable, romMap, poseMatrix, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
 import { SCAP, HUM, CLAV } from './segment.js';
 import { nearest, sample } from './grid.js';
+import { nativeVersion, VERSION_CONST } from './version.js';
 import { TARGETS, TIPS, NATIVE, POSTURE, BONE } from '../evidence/evidence.js';
 
 const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : v);
 const num = Number.isFinite;
 
 /** Build the case. demo: { age, sex, heightCm, weightKg, contrast }. */
-export function buildCase(seg, demo = {}, onProgress = () => {}) {
+export function buildCase(seg, demo = {}, onProgress = () => {}, volume = null) {
   onProgress(0.1, 'Finding the landmarks');
   const an = analyzeAnatomy(seg), cx = { seg, an, sex: demo.sex || null, demo };
+  onProgress(0.55, 'Judging the native version of the humerus');
+  try { cx.version = nativeVersion(seg, an.humerus, volume); } catch { cx.version = { deg: NATIVE_RETRO, sd: 11, mae: VERSION_CONST.mae, method: 'assumed', label: 'population mean: it could not be judged from this scan' }; }
   onProgress(0.6, 'Measuring bone density');
   cx.density = boneDensity(cx);
   onProgress(0.7, 'Assessing the muscles');
@@ -45,7 +48,7 @@ function vaultDepth(cx) { // bone available behind the centre of the glenoid, al
 /** Glenoid wear pattern (Walch-like), from version, biconcavity and head position. A suggestion for the surgeon to confirm. */
 export function walch(an) {
   const g = an.glenoid, bi = g.versionAnt - g.versionPost, s = an.subluxation;
-  if (g.version > 5) return 'D';
+  if (g.version > 8 || (g.version > 4 && s < 42)) return 'D';
   if (g.pre.version < -25) return 'C';
   if (bi > 9 && s > 55) return 'B2';
   if (g.version <= -15 || (s >= 70 && g.version < -12)) return 'B3';
@@ -63,6 +66,7 @@ export function summary(cx) {
     side: cx.seg.side, voxel: cx.seg.grid.voxel, demo: { ...cx.demo, bmi: bmi ? r1(bmi) : null },
     glenoid: { version: r1(g.version), inclination: r1(g.inclination), rsaAngle: r1(g.inferiorIncl), height: r1(g.height), width: r1(g.width), preVersion: r1(g.pre.version), preInclination: r1(g.pre.inclination), wear: r1(g.wearMm), walch: cx.walch, favard: favard(an), biconcave: r1(g.versionAnt - g.versionPost), vault: r1(d.vaultDepth), centre: g.centre, faceCentre: g.faceCentre, n: g.n, up: g.up, ant: g.ant },
     humerus: { headD: r1(2 * h.head.r), headPreD: r1(2 * h.headPre.r), nsa: r1(h.nsa), offset: r1(h.offset.medial), headAboveGT: r1(h.headAboveGT), shaftLen: r1(h.shaftLen), axis: h.axis, axisPoint: h.axisPoint, headC: h.head.c, canal: h.canal.map((c) => ({ h: c.h, inner: c.inner, outer: c.outer, cortex: c.cortex })) },
+    version: { ...cx.version, constMae: VERSION_CONST.mae },
     joint: { subluxation: r1(an.subluxation), csa: r1(an.csa), ahd: r1(an.acromion.ahd), acromion: r1(an.acromion.thickness), gap: r1(an.headOffset.gap) },
     posture: { ...Object.fromEntries(Object.entries(an.posture).map(([k, v]) => [k, r1(v)])), type: cx.postureType },
     density: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, r1(v)])), bone: boneWarnings(cx), muscles: cx.quality,
@@ -147,7 +151,7 @@ export function context(cx, plan, ev, rom = null) {
     glenVersion: an.glenoid.version, glenInclination: an.glenoid.inclination, walch: cx.walch, subluxation: an.subluxation, acromionThickness: an.acromion.thickness,
     scapIR: plan.rom ? plan.rom.ir : an.posture.scapIR, hara: plan.rom ? plan.rom.hara : an.posture.haraScan, postureType: plan.rom ? plan.rom.posture : null,
     huHead: d.head, huGT: d.gt, huMeta: d.meta, huGlenoid: d.vault, deltoidFat: f('deltoid'), ssFat: f('supraspinatus'), isFat: f('infraspinatus'), tmFat: f('teres_minor'), scFat: f('subscapularis'), deltoidVolIndex: q.deltoid ? q.deltoid.volumeMl : NaN,
-    canalFill: ev.stem ? ev.stem.fill : NaN, distalisation: g ? ev.distalisation : NaN, lateralisation: g ? g.lateralFace : NaN, lsa: g ? ev.lsa : NaN, dsa: g ? ev.dsa : NaN, retroversion: plan.hum.retro,
+    canalFill: ev.stem ? ev.stem.fill : NaN, distalisation: g ? ev.distalisation : NaN, lateralisation: g ? g.lateralFace : NaN, lsa: g ? ev.lsa : NaN, dsa: g ? ev.dsa : NaN, retroversion: plan.hum.retro, nativeRetro: plan.nativeRetro, versionMethod: plan.nativeManual ? 'manual' : cx.version && cx.version.method, versionSd: cx.version ? cx.version.sd : NaN,
   };
   if (g) Object.assign(c, { planVersion: plan.glen.version, planTilt: plan.glen.tilt, seating: g.seat.pct, overhang: g.overhang, sphereD: 2 * g.g.R, augmentDeg: aug, correctionDeg: Math.hypot(g.correctionV, g.correctionT) });
   else Object.assign(c, { headDiff: ev.hemi.headDiff, corDev: ev.hemi.corDev });
@@ -174,12 +178,14 @@ const pick = (m) => ({ positions: m.positions, indices: m.indices });
 export function posturePlan(cx, prefs = {}) { // default simulation posture from the patient's own scapula, corrected for lying down
   const t = cx.postureType, p = POSTURE_PRESETS[t]; return { posture: t, ir: p.ir, tilt: p.tilt, up: p.up, hara: 0, rhythm: false, shr: 1.9, ...prefs };
 }
+/** Rotation of the humerus with the arm at rest: the posture's scapula and the resting abduction. */
+export function restPose(cx, plan, o) { return mmul(thoraxFrame(cx.an, o), mmul(armRotation(o.hara || 0, 0, 0), transpose(humeralBasis(cx.an, plan.nativeRetro ?? NATIVE_RETRO)))); }
 export function runRom(cx, plan, ev, opts = {}, { maps = true } = {}) {
   const R = romContext(cx, plan, ev, opts), t = romTable(R), m = {};
   for (const [id, k] of [['romAbd', 'abd'], ['romAdd', 'add'], ['romFlex', 'flex'], ['romExt', 'ext'], ['romER0', 'er0'], ['romIR0', 'ir0']]) m[id] = { value: t[k].angle };
   return { R, out: { table: t, m: rate(plan, m), maps: maps ? [romMap(R, 0), romMap(R, 90)] : null, opts: R.o, rest: t.rest, tips: tipsFor(context(cx, plan, ev, t)) } };
 }
-export function romPose(R, { el = 0, plane = 0, er = 0 }) { const M = poseMatrix(R, el, plane, er), Mt = null; void Mt; return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre }; }
+export function romPose(R, { el = 0, plane = 0, er = 0 }) { const M = poseMatrix(R, el, plane, er); return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre }; }
 
 /** Compare glenospheres (size, offset, eccentricity) by simulated motion: a quick table to choose from. */
 export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
@@ -195,5 +201,5 @@ export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
   return out.sort((a, b) => b.score - a.score);
 }
 
-export { autoPlan, evaluate, evalGlenoid, placeHumerus, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
+export { autoPlan, evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
 export { sub, cross, unit, len, perpTo, mvec, mmul, transpose, RAD, DEG, dot };
