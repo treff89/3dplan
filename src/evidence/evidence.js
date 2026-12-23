@@ -176,6 +176,8 @@ export const TIPS = [
     'Beyond 8 to 10 mm there is little clinical or simulation evidence; check reducibility and fixation.', ['10.1302/2633-1462.510.BJO-2024-0097.R1', '10.1016/j.jse.2023.11.018']),
   tip('lengthHigh', 'warn', 'Lengthening above 25 mm', (c) => rev(c) && n(c.distalisation) && c.distalisation > 25,
     'Marked lengthening: more lengthening is associated with acromial fracture, without a clear gain in motion.', ['10.1016/j.jse.2023.11.018', '10.1016/j.otsr.2022.103502', '10.1007/s00264-013-2175-z']),
+  tip('lowCut', 'info', 'Cut more than 3 mm below the anatomic neck', (c) => rev(c) && n(c.cut) && c.cut < -3,
+    'A lower cut limits lengthening, and with it the forces on the deltoid and cuff, but costs some abduction. Check that the subscapularis and the remaining cuff keep their attachment.', ['10.1016/j.jse.2024.07.055']),
   tip('lengthShort', 'warn', 'Arm shortened', (c) => rev(c) && n(c.distalisation) && c.distalisation < 0,
     'A shortened arm is associated with weaker elevation.', ['10.1016/j.jse.2011.04.020', '10.1007/s00264-013-2175-z']),
   tip('lsaDsa', 'info', 'LSA or DSA outside the published bands', (c) => rev(c) && ((n(c.lsa) && (c.lsa < 75 || c.lsa > 95)) || (n(c.dsa) && (c.dsa < 40 || c.dsa > 65))),

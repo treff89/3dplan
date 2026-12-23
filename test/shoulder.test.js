@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { phantom } from './phantom.js';
 import { cadReady } from '../src/implants/cad.js';
 import * as K from '../src/shoulder/case.js';
-import { placeGlenoid } from '../src/shoulder/plan.js';
+import { placeGlenoid, lowestCut } from '../src/shoulder/plan.js';
 import { fits } from '../src/implants/catalogue.js';
 const { autoPlan, refitPlate, evalGlenoid, placeHumerus, sysG } = K;
 import { glenoid as glenoidSystem } from '../src/implants/catalogue.js';
@@ -224,4 +224,30 @@ test('screws that lock in one direction run parallel, and offset trays move the 
   p.glen.screws.SA.kind = 'free'; p.glen.screws.SA.up = 8; assert.ok(Math.abs(placeGlenoid(cx, p).screws.find((s) => s.id === 'SA').angle - 8) < 0.5);
   const c = autoPlan(cx, 'comprehensive'); assert.equal(c.hum.tray, '0-0'); assert.match(c.hum.stem, /^u/); const at = (tray) => { const q = structuredClone(c); q.hum.tray = tray; return placeHumerus(cx, q); }, h0 = at('0-0'), h6 = at('0-6'), d = h6.centre.map((v, i) => v - h0.centre[i]), along = d.reduce((s, v, i) => s + v * h0.e[i], 0);
   assert.ok(Math.abs(along + 6) < 0.01, `the tray goes up and lateral: ${along}`);
+});
+
+test('an arm that would be too long gets a lower cut, but not beyond the lesser tuberosity or 8 mm', () => {
+  for (const id of ['flex-perform', 'comprehensive', 'equinoxe', 'delta-xtend', 'isa-inlay']) {
+    const p = autoPlan(cx, id), low = lowestCut(cx, p), long = K.evaluate(cx, p).distalisation; assert.ok(low >= 5 && low <= 8, `${id} limit ${low}`); assert.ok(p.hum.cut <= 0 && -p.hum.cut <= low, `${id} cut ${p.hum.cut}, limit ${low}`);
+    if (long > 26) assert.ok(-p.hum.cut >= 3, `${id}: ${long.toFixed(1)} mm longer with a cut of ${p.hum.cut}`);
+    if (p.hum.cut < 0) { const q = structuredClone(p); q.hum.cut = 0; assert.ok(K.evaluate(cx, q).distalisation > long + 0.9 * -p.hum.cut, `${id}: the lower cut shortens the arm`); }
+  }
+});
+
+test('PRIMA: centre of rotation, pegs, connectors and liners as in the technique guide', () => {
+  const G = sysG('prima'), H = K.sysH('prima'), v = K.val, want = { 0: 5, 10: 7.7, 15: 9, 20: 10.2 }, p = autoPlan(cx, 'prima');
+  for (const b of G.baseplates) { const deg = b.wedge ? v(b.wedge.deg) : 0, q = structuredClone(p); q.glen.plate = b.id; q.glen.sphere = '40-5'; const g = placeGlenoid(cx, q), depth = g.centre.reduce((s, x, i) => s + (x - g.b[i]) * g.n[i], 0) + (deg ? (v(b.d) / 2) * Math.tan((deg * Math.PI) / 180) : 0); near(depth, want[deg], 0.06, `${b.id} centre of rotation`); }
+  const by = (id) => G.baseplates.find((b) => b.id === id), sph = (id) => G.spheres.find((s) => s.id === id); assert.ok(fits(by('25m15'), sph('40-5')) && !fits(by('25m15'), sph('40-7')) && fits(by('28m10'), sph('v44-7')) && !fits(by('28m10'), sph('v44-9')) && fits(by('28m'), sph('v44-9')));
+  const q = structuredClone(p); q.glen.plate = '28m'; q.glen.central = 30; q.glen.post = 17; assert.ok(placeGlenoid(cx, q).central); q.glen.post = 25; assert.equal(placeGlenoid(cx, q).central, null, 'long pegs have no hole for a central screw');
+  q.glen.sphere = 'v44-5'; K.autoHumerus(cx, q, H); const ins = H.inserts.find((i) => i.id === q.hum.insert); assert.ok(ins.metal && v(ins.d) === 44, `metal insert for a polyethylene ball: ${ins.id}`); assert.equal(q.hum.tray, 'n'); assert.ok(!sph(p.glen.sphere).poly && p.hum.tray !== 'n');
+});
+
+test('Perform fracture stems: printed length from the collar to the tip, and liners of the right size', () => {
+  const H = K.sysH('perform'), p = autoPlan(cx, 'perform'); assert.notEqual(H.stems.find((s) => s.id === p.hum.stem).variant, 'fracture', 'never chosen automatically');
+  const list = H.stems.filter((s) => s.variant === 'fracture'); assert.equal(list.length, 22);
+  for (const s of list) { const q = structuredClone(p); q.hum.stem = s.id; const h = placeHumerus(cx, q), top = K.val(s.prox) * Math.SQRT1_2 / 2 - K.val(s.seatX); near(h.stem.len + top, K.val(s.len), 0.05, s.id); q.hum.insert = '36-0-3/4'; const l = K.insertsFor(q, H, 36); assert.ok(l.length && l.every((i) => i.meta === s.meta), s.id); }
+});
+
+test('a plan saved with the one-piece 15 degree PRIMA plate of version 1.4 opens with the modular one', async () => {
+  const { cleanPlan } = await import('../src/app/planfile.js'), p = autoPlan(cx, 'prima'); p.glen.plate = '25s15'; assert.equal(cleanPlan(JSON.parse(JSON.stringify(p))).glen.plate, '25m15');
 });

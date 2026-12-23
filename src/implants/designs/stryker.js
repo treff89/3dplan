@@ -15,8 +15,21 @@ export const aequalis = {
   plate: (c) => [...layered(c, [screwHoles(c, { seat: 7, deep: 2.8 }), cyl(12, 3).at(0, 0, c.top - 9), pegSlots(c)], { back: 'grit', chamfer: 0.7 }), { part: 'post', mat: 'grit', solid: c.post.l ? peg(c.post.l, c.post.d, { rings: Math.round(c.post.l * 0.6), nose: 1.4 }) : lathe([[3.4, 0.3], [5.6, 0.3], [5, -3], [3.4, -3]]) }],
   sphere: (c) => [{ mat: 'polished', solid: dome(c, { recess: c.plateD + 0.6, flat: 1, hex: 3.6 }) }], screw: (l, d) => screw(l, d, { head: 'ball', hd: 6.4, core: 0.66 }),
 };
+/** Fracture stem, traced from the picture of the 90 mm size in the technique guide (collar 32 mm), levels from the pictures of the 130 and 170 mm sizes; z from the top of the collar.
+ *  Smooth cup with grooves for the sutures, open window under it, porous neck with a hole from front to back, bright fluted shaft with two cross holes, slender tip. */
+function performFracture(c) {
+  const D = c.prox, q = D / 32, u = D / 38, r = c.d / 2, T = D * 0.35355 - c.seat[0], Z = (z) => T - z * q, small = /7S/.test(c.stem.id), top = 53 * q, y = (R, L = 60) => cyl(L, R, R, 28).at(0, 0, -L / 2).turn(90, 0, 0), x = (R) => cyl(60, R, R, 28).at(0, 0, -30).turn(0, 90, 0), tp = Math.min(28, (T - c.tip) * 0.2);
+  const rows = [[6, 7.6, 3, 11], [10, 9.6, 8, 14.6], [15.5, 9.8, 12, 15], [22, 9.5, 11.4, 14.4], [24.3, 9.1, 10.3, 13.9], [28.7, 8.4, 9.2, 13], [33, 7.5, 7.2, 11.8], [37.6, 6.8, 5.4, 10.4], [42, 6.1, 4.6, 9.4], [48.6, 5.2, 4, 8.4], [53, 4.5, 3.8, 7.6]].map(([z, l, m, d]) => [Z(z), -Math.max(r, l * q), Math.max(r, m * q), Math.max(2 * r, d * q), 2.5]);
+  const body = underCut(c, silhouette([...rows, [T - top - 9 * q, -r, r, 2 * r], [c.tip + tp, -r, r, 2 * r], [c.tip + 2.6, -0.7 * r, 0.7 * r, 1.4 * r], [c.tip + 1, -0.56 * r, 0.56 * r, 1.12 * r], [c.tip, -0.24 * r, 0.24 * r, 0.48 * r]]), 2.6);
+  const window = hull(y(2.5 * q).at(-2.6 * q, 0, Z(22)), y(2 * q).at(0.4 * q, 0, Z(23.5)), y(1.9 * q).at(-0.6 * q, 0, Z(32.5))), cross = small ? [] : [y(2.3).at(0, 0, Z(34.4) - 6), x(2.3).at(0, 0, T - 76), x(2.3).at(0, 0, T - 96)];
+  const cupBody = onFace(c, lathe([[0, -12 * u], [10 * u, -11.6 * u], [13.4 * u, -9.8 * u], [15.4 * u, -6.6 * u], [15.8 * u, -2.6], [0, -2.6]], 72)), grooves = [-4.4, -6.4, -8.4].map((z) => onFace(c, lathe([[13.6 * u, z * u - 0.5], [18 * u, z * u - 0.5], [18 * u, z * u + 0.5], [13.6 * u, z * u + 0.5]], 60).trim([-1, 0, 0], 2 * u)));
+  const lip = onFace(c, union(cyl(1.3, D / 2 - 0.3, D / 2).at(0, 0, -1.3), cyl(1.4, D / 2 - 2.4 * u).at(0, 0, -2.6))), well = onFace(c, union(cyl(6, 13 * u).at(0, 0, -5.2), cyl(0.9, 13.7 * u).at(0, 0, -3), cyl(20, 4.2, 5).at(0, 0, -17 * u)));
+  const flute = flutes(4, r * 1.06, Math.max(1.1, r * 0.34), 0.8, c.tip + 6, T - 80, 45), z1 = Z(36), z2 = T - Math.max(56, top + 3), solid = body.cut(window, well, cross), shaft = below(solid, z2).cut(T - c.tip > 100 ? flute : []);
+  return [{ mat: 'satin', solid: union(above(solid, z1), cupBody.cut(grooves, well), lip.cut(well)).cut(window) }, { mat: 'porous', solid: below(above(solid, z2), z1 - 0.02) }, { mat: 'polished', solid: shaft }];
+}
 export const perform = {
-  stem(c) { // traced from US 12,370,051 fig. 6A/6B (collar 38 mm, tip 7.75 mm): numbers from the point where the stem axis meets the collar face
+  stem(c) {
+    if (c.stem.variant === 'fracture') return performFracture(c); // traced from US 12,370,051 fig. 6A/6B (collar 38 mm, tip 7.75 mm): numbers from the point where the stem axis meets the collar face
     const D = c.prox || 38, q = D / 38, r = c.d / 2, s = c.seat, X = (x) => s[0] + (x - 10.8) * q, Z = (z) => s[2] + (z + 11.1) * q, wide = Z(-32.2), L = wide - c.tip, long = L > 62 * q, run = Math.min(L - r - 1, 47.5 * q); // the taper is as long as on the short stem; longer stems go on as a fluted rod
     const rows = [[0, 10.3, 16.6], [0.09, 8.9, 15.6], [0.223, 7.1, 13.3], [0.337, 5.9, 11.8], [0.48, 4.75, 10.3], [0.657, 4.3, 8.9], [0.92, 3.87, 7.8]], mix = (v, ref, f) => (v - ref) * q * (1 - Math.max(0, f - 0.5) * 2) + ref * (r / ref);
     const lat = (f) => -r - Math.max(0, 1 - f) * (6 * q - 3.9), inner = (f) => X(2.2 + (f / 0.41) * 2.4), tail = [[c.tip + r, -r, r, 2 * r], [c.tip + r * 0.62, -r * 0.92, r * 0.92, 1.84 * r], [c.tip + r * 0.28, -r * 0.7, r * 0.7, 1.4 * r], [c.tip + r * 0.06, -r * 0.34, r * 0.34, 0.68 * r], [c.tip, -r * 0.08, r * 0.08, 0.16 * r]];

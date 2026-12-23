@@ -8,6 +8,9 @@ const n = (v, lo, hi, d) => { const x = typeof v === 'number' && Number.isFinite
 const pick = (list, id, d) => ((list || []).some((x) => x.id === id) ? id : d);
 const bool = (v) => v === true;
 
+/** Parts that were listed under another name in older versions: the 15 degree PRIMA plate exists only with a modular peg. */
+const RENAMED = { 'prima/25s15': '25m15' };
+
 export const fingerprint = (s) => ({ side: s.side, glenoidHeight: s.glenoid.height, headDiameter: s.humerus.headD, voxel: s.voxel });
 /** How well a saved plan matches the open scan: null when it fits, else a sentence. */
 export function mismatch(fp, s) {
@@ -39,7 +42,7 @@ export function cleanPlan(p) {
   } else {
     const hs = humerus(pre.humerus), okG = hs.glenoids || [pre.glenoid], gs = glenoid(okG.includes(G.sys) ? G.sys : pre.glenoid);
     out.glen = {
-      sys: gs.key, plate: pick(gs.baseplates, G.plate, gs.defaults.baseplate), sphere: pick(gs.spheres, G.sphere, gs.defaults.sphere),
+      sys: gs.key, plate: pick(gs.baseplates, RENAMED[`${gs.key}/${G.plate}`] || G.plate, gs.defaults.baseplate), sphere: pick(gs.spheres, G.sphere, gs.defaults.sphere),
       version: n(G.version, -45, 45, 0), tilt: n(G.tilt, -45, 45, 0), roll: n(G.roll, -180, 180, 0), ap: n(G.ap, -20, 20, 0), si: n(G.si, -25, 25, 0), depth: n(G.depth, -20, 20, 0), augDir: n(G.augDir, -360, 360, 0), eccRoll: n(G.eccRoll, -360, 360, 0),
       post: G.post == null ? null : n(G.post, 0, 60, null), central: G.central == null ? null : n(G.central, 0, 70, null), ...(typeof G.centralD === 'number' ? { centralD: n(G.centralD, 4, 10, 6.5) } : {}), screws: {},
     };

@@ -556,5 +556,11 @@
   "title": "Accurate Humeral Version Angle Prediction From Limited Anatomical Data Using Statistical Shape Models.",
   "quote": "61 healthy humeri: error 3.3° ± 2.3° from the proximal 25% of the bone, against 7.5° ± 3.5° when 25° is assumed for everyone.",
   "from": "fulltext"
+ },
+ "10.1016/j.jse.2024.07.055": {
+  "cite": "Zitnay JL et al. J Shoulder Elbow Surg 2025;34:1280-1290",
+  "title": "Isolated humeral distalization in reverse total shoulder arthroplasty: a biorobotic shoulder simulator study.",
+  "quote": "During active elevation, deltoid and rotator cuff muscle forces, and joint reaction forces, increased up to 37% per 5 mm of distalization.",
+  "from": "abstract"
  }
 }

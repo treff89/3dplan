@@ -38,6 +38,8 @@ export const SOURCES = {
   rspPat: { t: 'US patent 6,790,234, RSP glenosphere and baseplate (figure 4)', url: 'https://patents.google.com/patent/US6790234B1/en' },
   rspCuff: { t: 'Radiographs and glenosphere offsets of the AltiVate Reverse, JSEA 2026', url: 'https://doi.org/10.1016/j.jsea.2026.100129' },
   smr360: { t: 'SMR TT Augmented 360 metal back surgical technique (wedge, thickness and peg table)', url: 'https://enovis-surgical.com/repo/storage/3606/file/B-1375-23-01B-1_092100_SRT_SMR-TT-AUGMENTED-360-METAL-BACK_EN_US-only.pdf' },
+  primaTT: { t: 'PRIMA TT Glenoid surgical technique B-1974-23-012-1 (measurement chart, screw positions, product codes)', url: 'https://enovis-surgical.com/' },
+  performFx: { t: 'Tornier Perform Humeral System, Fracture: operative technique (sizes, liners, pictures of the stems)', url: 'https://www.stryker.com/' },
   primaST: { t: 'PRIMA stem surgical technique', url: 'https://online.flippingbook.com/view/235460481' },
   primaPat: { t: 'US patent 12,245,946, Prima humeral stem, tray and insert (figures 3 and 19)', url: 'https://patents.google.com/patent/US12245946B2/en' },
   medThread: { t: 'Medacta threaded glenoid baseplate and lateralised glenosphere technique', url: 'https://www.medacta.com/EN/shoulder' },
@@ -290,8 +292,8 @@ const gSmr = {
         P(round(smrLat[key][0] + p), 'smr', 'Centre of rotation from the glenoid surface, connector table'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null), fits: suf ? 'std' : p ? 'sr' : ['sr', 'sr360'] }))),
     ...[40].flatMap((d) => [['', 5.4, ['std']], ['r', 5.1, ['sr', 'sr360']]].map(([suf, c, f]) => ({ ...sphere(`${d}${suf}`, `Ø${d} metal${suf ? ', Small-R connector' : ''}`, P(d, 'gudid'), E(c, 'As the 36 mm sphere on the same connector'), noEcc('gudid'), cover0()), fits: f }))),
     sphere('36e', 'Ø36 eccentric', P(36, 'gudid'), P(5.4, 'smr', 'Small/Std connector'), E(4, 'Secondary source: 4 mm offset from the metal-back axis'), cover0()),
-    ...[[0, 5.9], [2, 7.9], [4, 9.9]].map(([p, c]) => sphere(`40hp${p ? '-l' + p : ''}`, `Ø40 Reverse HP${p ? ` +${p}` : ''}`, P(40, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null)),
-    ...[[0, 5.4], [2, 7.4]].map(([p, c]) => sphere(`44hp${p ? '-l' + p : ''}`, `Ø44 Reverse HP${p ? ` +${p}` : ''}`, P(44, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null)),
+    ...[[0, 5.9], [2, 7.9], [4, 9.9]].map(([p, c]) => ({ poly: true, ...sphere(`40hp${p ? '-l' + p : ''}`, `Ø40 Reverse HP${p ? ` +${p}` : ''}`, P(40, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
+    ...[[0, 5.4], [2, 7.4]].map(([p, c]) => ({ poly: true, ...sphere(`44hp${p ? '-l' + p : ''}`, `Ø44 Reverse HP${p ? ` +${p}` : ''}`, P(44, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
   ],
   defaults: { baseplate: 'std', sphere: '36s' },
   note: 'Reverse HP uses a polyethylene glenosphere on a metal liner. The round Augmented 360 plates take the Small-R peg and the neutral Small-R connector only; put the thick side where the bone is worn most.',
@@ -436,19 +438,22 @@ const gMed = {
   note: 'Published combinations: 22 with 32 and 36; 24.5 with all; 27 with 36, 39 and 42.',
 };
 
-// Lima PRIMA: short porous stem with a cup on four struts, metal tray in the cup, insert on the tray; round Trabecular Titanium baseplates with spheres on 5, 7 or 9 mm connectors
-const primaPlate = (d, type, deg, x, mod) => ({ ...plate(`${d}${mod ? 'm' : 's'}${deg || ''}${x ? 'x' : ''}`, `Ø${d}${deg ? ` ${deg}° full wedge${x ? ' X' : ''}` : ''}, ${mod ? 'peg' : 'central screw'}`, {
-  d: P(d, 'gudid'), t: E(4.2, 'Thickness not found; as the SMR Augmented 360'), back: 'convex', backR: E(d * d / 20 + 1.25, 'Gently domed; shape not found'), ...(deg ? { wedge: { ...wedge('full', P(deg, 'gudid')), at: x ? 45 : 0 } } : {}),
-  post: mod ? post('peg', P(11, 'gudid', 'Trabecular Titanium peg'), [12, 17, 25, 30].map((l) => P(l, 'gudid'))) : post('screw', P(6.5, 'gudid'), [20, 25, 30, 35, 40, 45, 50].map((l) => P(l, 'gudid'))),
-}), backSag: 2.5, holes: cross4(d === 25 ? 8.2 : 9.2), special: x, dome: true });
+// Lima PRIMA: short porous stem with a cup on four struts, metal tray in the cup, insert on the tray. Baseplate: a round drum with a sloping edge and four lugs that stand up between the
+// screw holes; the sphere's connector goes into its open middle. A: height of the wall at the thin side (published); the floor lies 1.1 mm above it, the lugs 4.4 mm above the floor (drawing).
+const primaPlate = (d, deg, x, mod) => { const A = d === 25 ? 3.1 : { 0: 3.4, 10: 3.0, 15: 2.8, 20: 2.5 }[deg], full = { 0: 5, 10: 7.7, 15: 9, 20: 10.2 }[deg], src = mod && (d === 25 && deg < 15 || d === 28 && x) || !mod && deg > 10 ? 'gudid' : 'primaTT'; return { ...plate(`${d}${mod ? 'm' : 's'}${deg || ''}${x ? 'x' : ''}`, `Ø${d}${deg ? ` ${deg}°${x ? ' X screws' : ''}` : ''}, ${mod ? 'modular peg' : 'one piece'}`, {
+  d: P(d, src), t: M(round(A + 1.1), 'primaTT', `Published wall of ${A} mm and the sloping edge above it on the drawing`), back: 'convex', backR: M(d * d / 20 + 1.25, 'primaTT', 'Dome of about 2.5 mm on the drawing'), ...(deg ? { wedge: { ...wedge('full', P(deg, src)), at: x ? 45 : 0 } } : {}),
+  post: mod ? { ...post('peg+screw', P(11, 'primaTT', 'Trabecular Titanium peg'), [12, 17, 25, 30].map((l) => P(l, 'primaTT'))), screwMax: 17 } : post('peg+screw', P(8.9, 'primaTT'), [P(9.9, 'primaTT')]),
+}), backSag: 2.5, lug: 4.4, ...(deg ? { raise: M(round(full - 5 - (d / 2) * Math.tan((deg * Math.PI) / 180)), 'primaTT', `Brings the centre of rotation to the published ${full} mm from the glenoid face`) } : {}), holes: cross4(d === 25 ? 7.4 : 8.3), family: deg >= 15 ? 'w15' : deg ? 'w10' : 'w0', special: x, dome: true }; };
+const primaFits = (c) => ({ 5: ['w0', 'w10', 'w15'], 7: ['w0', 'w10'], 9: ['w0'] }[c]);
 const gPrima = {
   key: 'prima', name: 'PRIMA TT glenoid', maker: 'Lima / Enovis',
-  baseplates: [primaPlate(25, 'full', 0, false, true), primaPlate(28, 'full', 0, false, true), primaPlate(25, 'full', 0, false, false), ...[[25, 10, false], [25, 15, false]].map(([d, w]) => primaPlate(d, 'full', w, false, false)), ...[[25, 15], [25, 20], [28, 10], [28, 15], [28, 20]].map(([d, w]) => primaPlate(d, 'full', w, false, true)), ...[[25, 15], [25, 20], [28, 15], [28, 20]].map(([d, w]) => primaPlate(d, 'full', w, true, true))],
-  screws: screws(4, P(5, 'gudid', 'With separate locking caps'), [18, 20, 22, 24, 26, 30, 34, 38, 42, 46, 50], E(15, N.lock), E(8.2, 'Number and place of the holes were not found; four in a cross assumed')),
-  centralScrew: { d: P(6.5, 'gudid'), ds: [6.5, 5], lengths: [20, 25, 30, 35, 40, 45, 50] },
-  spheres: [36, 40, 42].flatMap((d) => [5, 7, 9].flatMap((c) => [0, 4].map((e) => sphere(`${d}-${c}${e ? 'e' : ''}`, `Ø${d}, ${c} mm connector${e ? ', 4 eccentric' : ''}`, P(d, 'gudid'), P(c, 'gudid', 'Lateral offset of the connector'), e ? P(4, 'gudid') : noEcc('gudid'), cover0())))),
+  baseplates: [primaPlate(25, 0, false, true), primaPlate(28, 0, false, true), primaPlate(25, 0, false, false), primaPlate(25, 10, false, false), ...[[25, 10], [25, 15], [25, 20], [28, 10], [28, 15], [28, 20]].map(([d, w]) => primaPlate(d, w, false, true)), ...[[25, 15], [25, 20], [28, 15], [28, 20]].map(([d, w]) => primaPlate(d, w, true, true))],
+  screws: screws(4, P(5, 'primaTT', 'Locked by separate caps'), [18, 20, 22, 24, 26, 30, 34, 38, 42, 46, 50], E(15, N.lock), M(7.4, 'primaTT', 'Four in a cross, 7.4 mm from the middle of the Ø25 plate')),
+  centralScrew: { d: P(6.5, 'primaTT'), ds: [6.5, 5], lengths: [20, 25, 30, 35, 40, 45, 50], optional: true, note: 'The central screw goes through the 12 and 17 mm pegs only; 20 mm screws with the 12 mm peg only.' },
+  spheres: [...[36, 40, 42].flatMap((d) => [5, 7, 9].flatMap((c) => [0, 4].map((e) => ({ ...sphere(`${d}-${c}${e ? 'e' : ''}`, `Ø${d}, ${c} mm connector${e ? ', 4 eccentric' : ''}`, P(d, 'gudid'), P(c, 'primaTT', 'Centre of rotation from the glenoid face on a flat plate'), e ? P(4, 'gudid') : noEcc('gudid'), cover0()), fits: primaFits(c) })))),
+    ...[[40, 0], [44, 0], [44, 4]].flatMap(([d, e]) => [5, 7, 9].map((c) => ({ ...sphere(`v${d}-${c}${e ? 'e' : ''}`, `Ø${d} polyethylene, ${c} mm${e ? ', 4 eccentric' : ''}`, P(d, 'primaTT'), P(c, 'primaTT', 'Centre of rotation from the glenoid face on a flat plate'), e ? P(4, 'primaTT') : noEcc('primaTT'), cover0()), fits: primaFits(c), poly: true })))],
   defaults: { baseplate: '25m', sphere: '36-5' },
-  note: 'No technique guide or picture of this glenoid could be found: sizes, wedges, pegs, screws and connectors come from the FDA device records, the drawing is an assumption.',
+  note: 'Superior and inferior screws: at least 20 mm on a flat plate, 26 mm on a wedge; without a central screw also one of 18 mm or more in front or behind. Connectors: 9 mm on flat plates only, 7 mm up to a 10° wedge. Polyethylene spheres need metal inserts.',
 };
 export const GLENOIDS = [gIsa, gFx, gAetos, gPerform, gAeq, gXtend, gSmr, gPrima, gComp, gEq, gTm, gRsp, gAff, gUr, gMed];
 for (const g of GLENOIDS) {
@@ -604,12 +609,17 @@ const hFlex = {
 };
 
 const perfIns = [['1/2', [33, 36, 39]], ['3/4', [36, 39, 42]]].flatMap(([mg, ds]) => ds.flatMap((d) => [0, 3, 6].map((p) =>
-  insert(`${d}-${p}-${mg}`, `Ø${d} +${p} (size ${mg})`, P(d, 'gudid'), M(p + 9, 'performStem', `${MF}: the insert stands about 9, 12 and 15 mm above the collar`), M({ 33: 7.3, 36: 8.0, 39: 8.5, 42: 9.9 }[d], 'jump'), false, { plus: P(p, 'gudid'), meta: mg }))));
-const perfCollar = (d) => ({ prox: P(d, 'performStem', 'Collar'), seatX: M(Math.round(d * 2.84) / 10, 'performPat', 'Axis of the shaft to the middle of the collar, traced on figure 6A') });
+  insert(`${d}-${p}-${mg}`, `Ø${d} +${p} (size ${mg})`, P(d, 'gudid'), M(p + 9, 'performStem', `${MF}: the insert stands about 9, 12 and 15 mm above the collar`), P(round(0.45 * d / 2), 'performFx', '45% capture printed, taken as depth over the radius of the ball (8.0 mm measured on the Ø36)'), false, { plus: P(p, 'gudid'), meta: mg })).concat([0, 3, 6].map((p) =>
+  insert(`${d}-${p}-${mg}c`, `Ø${d} +${p} retentive (size ${mg})`, P(d, 'performFx'), M(p + 9, 'performStem', 'As the standard insert'), P(round(0.55 * d / 2), 'performFx', '55% capture printed, taken as depth over the radius of the ball'), true, { plus: P(p, 'performFx'), meta: mg })))));
+const perfCollar = (d) => ({ meta: d <= 34 ? '1/2' : '3/4', prox: P(d, 'performStem', 'Collar'), seatX: M(Math.round(d * 2.84) / 10, 'performPat', 'Axis of the shaft to the middle of the collar, traced on figure 6A') });
 const perfStems = [
   ...['1', '1+', '2', '2+', '3', '3+', '4', '4+'].map((s, i) => stem(s, `Short ${s}`, P([56, 59, 62, 65, 68, 71, 74, 77][i], 'performStem'), P(5 + i, 'performStem', 'Distal tip'), 'short', false, perfCollar([32, 32, 34, 34, 38, 38, 42, 42][i]))),
   ...['1+', '2+', '3+', '4+'].map((s, i) => stem(`${s}L`, `Long ${s}`, P([89, 98, 107, 116][i], 'performStem'), P([6, 8, 10, 12][i], 'performStem'), 'standard', false, perfCollar([32, 34, 38, 42][i]))),
   ...['2', '3'].map((s, i) => stem(`${s}XL`, `X-long ${s}`, P(150, 'performStem'), P([7, 9][i], 'performStem'), 'long', false, perfCollar([34, 38][i]))),
+  // fracture stems: printed lengths run from the top of the collar to the tip (the pictures of the 8S stems then show the right shaft and collar)
+  ...[['7S', 90], ...['7S', '8S', '9S', '9', '10', '11', '12', '13', '14', '15', '16', '17'].map((n) => [n, 130]), ...['8S', '9S', '9', '10', '11', '12', '13', '14', '15'].map((n) => [n, 170])].map(([n, l]) => {
+    const D = n === '7S' ? 32 : /S/.test(n) ? 34 : 38, sx = round(D * 0.172); return stem(`f${n}-${l}`, `Fracture ${n} × ${l}`, P(l, 'performFx'), P(parseInt(n, 10), 'performFx'), 'fracture', false, { meta: D <= 34 ? '1/2' : '3/4', prox: D < 38 ? M(D, 'performFx', 'Collar, on the pictures') : E(38, 'Collar taken as that of stem size 3, which takes the same inserts', 'performStem'), seatX: M(sx, 'performFx', 'Axis of the shaft to the middle of the collar, on the picture of the 90 mm stem'), lenRef: { above: -(D * 0.35355 - sx) } });
+  }),
 ];
 const hPerform = {
   key: 'perform', name: 'Perform Humeral (reversed)', maker: 'Tornier / Stryker', type: 'inlay',
@@ -624,6 +634,7 @@ const hPerform = {
     tip('Use the 135° cut guide; the extramedullary guide offers 10, 20 and 30° of retroversion or native version.', 'performStem'),
     tip('Symmetric inserts give 135° and 10° inserts give 145°.', 'performStem'),
     tip('A +9 mm spacer (size 1/2 or 3/4) adds thickness to the reverse construct.', 'performStem'),
+    tip('Fracture stems: cement, or press-fit with three 4.26 mm cortical screws (20 to 36 mm). Size 7S has no screws. They need their own spacers.', 'performFx'),
   ],
 };
 
@@ -680,18 +691,20 @@ const smrIns = [
     insert(`${d}-${p}${c ? 'c' : ''}`, `Ø${d} +${p}${c ? ' retentive' : ''}`, P(d, 'gudid'), E(p + 5.3, 'From the published centre of the Ø36 sphere, 42 mm above and 12 mm medial to the stem junction', 'smr'),
       d === 36 ? (c ? E(12, 'Retentive depth not measured') : M(10.4, 'jump')) : estJump(d), c, { plus: P(p, 'gudid') })))),
   ...[['40s', 40, 'short'], ['40m', 40, 'medium'], ['40l', 40, 'long'], ['44s', 44, 'short'], ['44m', 44, 'medium'], ['44l', 44, 'long']].map(([id, d, l], i) =>
-    insert(`hp${id}`, `HP metal liner Ø${d} ${l}`, P(d, 'gudid'), E([0, 3, 6][i % 3] + 5.3, 'As the Ø36 liner; short/medium/long heights not published'), M(d === 40 ? 8.9 : 8.8, 'jump'), false, { plus: E([0, 3, 6][i % 3], 'Label only') })),
+    ({ metal: true, ...insert(`hp${id}`, `HP metal liner Ø${d} ${l}`, P(d, 'gudid'), E([0, 3, 6][i % 3] + 5.3, 'As the Ø36 liner; short/medium/long heights not published'), M(d === 40 ? 8.9 : 8.8, 'jump'), false, { plus: E([0, 3, 6][i % 3], 'Label only') }) })),
 ];
 const primaIns = [36, 40, 42].flatMap((d) => [[0, 'short'], [3, 'medium']].flatMap(([p, l]) => [0, 7].flatMap((a) => [false, true].map((c) => { const j = round(0.24 * d); return insert(`${d}-${p}-${a}${c ? 'c' : ''}`, `Ø${d} ${l} ${a}°${c ? ' retentive' : ''}`, P(d, 'gudid'), p ? E(round(j - 0.4 + p), 'Medium taken as 3 mm thicker than short') : M(round(j - 0.4), 'primaPat', 'The bottom of the bowl lies level with the flange of the tray'), c ? E(round(j + 2.4), 'Taken as 2.4 mm deeper than the standard insert') : M(j, 'primaPat', 'Depth 0.24 of the diameter in the section'), c, { angle: P(a, 'gudid'), plus: P(p, 'gudid') }); }))));
+// metal inserts for the polyethylene spheres: straight into the cup of the stem. Their heights are not published; the short one puts the ball where the short tray with its insert does
+const primaMetal = [40, 44].flatMap((d) => [[0, 'short'], [3, 'medium'], [6, 'long']].flatMap(([p, l]) => [0, 7].map((a) => ({ metal: true, ...insert(`m${d}-${p}-${a}`, `Ø${d} metal, ${l} ${a}°`, P(d, 'primaST'), E(round(0.24 * d + 2.1 + p), 'Height not published: as the short tray with its insert, 3 mm more per step'), E(round(0.24 * d), 'As the polyethylene inserts', 'primaPat'), false, { plus: P(p, 'primaST'), angle: P(a, 'primaST') }) }))));
 const hPrima = {
   key: 'prima', name: 'PRIMA reverse', maker: 'Lima / Enovis', type: 'inlay', medialOffset: M(10.7, 'primaPat', 'Stem 3; see seatX of each stem'),
   cutDeg: P(135, 'primaPat'), faceDeg: [face('142', '142°', P(142, 'gudid', '7° insert')), face('135', '135°', P(135, 'primaPat'))],
   meta: meta(P(32, 'primaST', 'Diameter of the cup, stem 3'), M(9, 'primaPat', 'Height of the cup')), lenRef: { to: 'bore' },
   stems: [[1, 66, 28], [2, 66.7, 30], [3, 67.4, 32], [4, 68.1, 34], [5, 68.9, 36], [6, 69.6, 38], [7, 70.3, 40]].map(([n, l, c]) => stem(`${n}`, `Short stem ${n} (cup Ø${c})`, n < 6 ? P(l, 'primaST') : E(l, 'Continues the published row'), M(round(0.265 * c), 'primaPat', 'Shaft above its groove, traced on figure 19'), 'short', false, { prox: n < 6 ? P(c, 'primaST') : E(c, 'Continues the published row'), seatX: M(round(0.335 * c), 'primaPat', 'Middle of the cup to the axis of the shaft') })),
-  trays: [tray('s', 'Reverse tray short', M(2.5, 'primaPat', 'Flange on the rim of the cup, which stands 0.5 mm proud'), P(0, 'primaPat')), tray('m', 'Reverse tray medium', E(5.5, 'Taken as 3 mm higher than the short tray'), P(0, 'primaPat'))],
-  inserts: primaIns, spacers: [], retroversion: retro(20, 'primaST', 'Guide offers 0, 20 and 30°'),
+  trays: [{ ...tray('s', 'Reverse tray short', M(2.5, 'primaPat', 'Flange on the rim of the cup, which stands 0.5 mm proud'), P(0, 'primaPat')), metal: false }, { ...tray('m', 'Reverse tray medium', E(5.5, 'Taken as 3 mm higher than the short tray'), P(0, 'primaPat')), metal: false }, { ...tray('n', 'None: metal insert in the stem', P(0, 'primaST'), P(0, 'primaST')), metal: true }],
+  inserts: [...primaIns, ...primaMetal], spacers: [], retroversion: retro(20, 'primaST', 'Guide offers 0, 20 and 30°'),
   defaults: { stem: '3', tray: 's', insert: '36-0-7', face: '142' }, glenoids: ['prima', 'smr'],
-  note: 'Plus stems (longer) are sold too; their lengths were not found. Polyethylene spheres 40 and 44 with metal inserts are not listed.',
+  note: 'Plus stems (longer) are sold too; their lengths were not found.',
   technique: [tip('Cut at 135°; the rim of the cup should stand 0.5 mm proud of the cut.', 'primaST'), tip('Retroversion guides for 0, 20 and 30°.', 'primaST'), tip('Inserts are level or raise the neck angle by 7°.', 'gudid')],
 };
 
@@ -999,8 +1012,12 @@ export function holesOf(sys, plate) {
   const own = (plate && plate.holes) || sys.screws.holes; if (own) return own; const r = val(sys.screws.holeR), l = [{ id: 'S', x: r, y: 0 }, { id: 'I', x: -r, y: 0 }]; return sys.screws.n === 2 ? l : [...l, { id: 'A', x: 0, y: r }, { id: 'P', x: 0, y: -r }];
 }
 /** Does a liner of this diameter go into the tray? trayFor: the tray itself, or the nearest one that takes it. */
-export const trayTakes = (tray, D) => !tray || !tray.takes || tray.takes.includes(D);
-export function trayFor(hs, id, D) { const l = hs.trays, t = l.find((x) => x.id === id) || l[0]; if (trayTakes(t, D)) return t.id; const far = (x) => Math.abs(val(x.h) - val(t.h)) + 2 * Math.abs((val(x.ecc) || 0) - (val(t.ecc) || 0)) + (x.dir !== t.dir ? 1 : 0); const o = l.filter((x) => trayTakes(x, D)).sort((a, b) => far(a) - far(b))[0]; return (o || t).id; }
+/** Polyethylene spheres go with metal (or ceramic) liners and metal spheres with polyethylene ones, in systems that have both. */
+export const pairs = (sph, ins) => Boolean(sph && sph.poly) === Boolean(ins.metal);
+/** Lengths of the central screw that fit the plate with a post of length l; none if the post is too long to have a hole. */
+export function centralLengths(sys, plate, l) { const cs = sys.centralScrew; if (!cs || !/screw/.test(plate.post.type) || (plate.post.screwMax && l > plate.post.screwMax)) return []; return plate.post.screwMax ? cs.lengths.filter((x) => x >= l + 8) : cs.lengths; }
+export const trayTakes = (tray, D, poly = false) => !tray || ((!tray.takes || tray.takes.includes(D)) && (tray.metal == null || tray.metal === Boolean(poly)));
+export function trayFor(hs, id, D, poly = false) { const l = hs.trays, t = l.find((x) => x.id === id) || l[0]; if (trayTakes(t, D, poly)) return t.id; const far = (x) => Math.abs(val(x.h) - val(t.h)) + 2 * Math.abs((val(x.ecc) || 0) - (val(t.ecc) || 0)) + (x.dir !== t.dir ? 1 : 0); const o = l.filter((x) => trayTakes(x, D, poly)).sort((a, b) => far(a) - far(b))[0]; return (o || t).id; }
 /** Does a glenosphere go on a baseplate? Some systems have families of plates (small, standard ...) with their own spheres. */
 export const fits = (plate, sph) => !sph.fits || (Array.isArray(sph.fits) ? sph.fits : [sph.fits]).includes((plate && plate.family) || 'std');
 /** Screw that goes into a hole: the system's kinds (locking, non-locking ...) or the only one it has. lock: half angle of the cone it may be aimed in, 0 = one fixed direction. */

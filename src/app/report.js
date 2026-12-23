@@ -1,7 +1,7 @@
 // The printed plan: what to have in theatre, where to put it, how it measures against the evidence, and what the numbers
 // cannot tell. Written for the surgeon, readable in black and white. No patient name is known to the app.
 import { PdfDoc, textWidth } from './pdf.js';
-import { glenoid as glenoidSys, humerus as humerusSys, hemi as hemiSys, turnedHoles, holeName, PRESETS, val } from '../implants/catalogue.js';
+import { glenoid as glenoidSys, humerus as humerusSys, hemi as hemiSys, turnedHoles, holeName, centralLengths, PRESETS, val } from '../implants/catalogue.js';
 import { TARGETS, ref } from '../evidence/evidence.js';
 
 const NONE = '—';
@@ -67,7 +67,7 @@ function parts(plan) {
   }
   const G = plan.glen, H = plan.hum, gs = glenoidSys(G.sys), hs = humerusSys(H.sys), plate = byId(gs.baseplates, G.plate), po = plate.post, opts = po.lOptions || [po.l];
   const post = po.type === 'screw' ? null : opts.reduce((a, b) => (Math.abs(val(b) - (G.post ?? val(opts[0]))) < Math.abs(val(a) - (G.post ?? val(opts[0]))) ? b : a));
-  const cs = gs.centralScrew, central = cs && /screw/.test(po.type) && G.central !== 0 ? { d: cs.d, l: G.central || cs.lengths[Math.floor(cs.lengths.length / 2)] } : null;
+  const cs = gs.centralScrew, central = centralLengths(gs, plate, post == null ? 0 : val(post)).length && G.central !== 0 ? { d: cs.d, l: G.central || cs.lengths[Math.floor(cs.lengths.length / 2)] } : null;
   return { hemi: false, gs, hs, plate, sphere: byId(gs.spheres, G.sphere), post, central, stem: hs.stems ? byId(hs.stems, H.stem) : null, tray: byId(hs.trays, H.tray), insert: byId(hs.inserts, H.insert), face: (() => { const i = byId(hs.inserts, H.insert), st = hs.stems ? byId(hs.stems, H.stem) : null; return i && i.angle != null ? { v: { v: val((st && st.angle) || hs.cutDeg) + val(i.angle), prov: 'published' } } : byId(hs.faceDeg, H.face); })() };
 }
 

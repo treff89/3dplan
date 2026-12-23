@@ -3,7 +3,7 @@ import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpo
 import { analyzeAnatomy, median } from './anatomy.js';
 import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
-import { fits } from '../implants/catalogue.js';
+import { fits, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
 import { romContext, romTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
@@ -155,7 +155,7 @@ export function context(cx, plan, ev, rom = null) {
     glenVersion: an.glenoid.version, glenInclination: an.glenoid.inclination, walch: cx.walch, subluxation: an.subluxation, acromionThickness: an.acromion.thickness,
     scapIR: plan.rom ? plan.rom.ir : an.posture.scapIR, hara: plan.rom ? plan.rom.hara : an.posture.haraScan, postureType: plan.rom ? plan.rom.posture : null,
     huHead: d.head, huGT: d.gt, huMeta: d.meta, huGlenoid: d.vault, deltoidFat: f('deltoid'), ssFat: f('supraspinatus'), isFat: f('infraspinatus'), tmFat: f('teres_minor'), scFat: f('subscapularis'), deltoidVolIndex: q.deltoid ? q.deltoid.volumeMl : NaN,
-    canalFill: ev.stem ? ev.stem.fill : NaN, distalisation: g ? ev.distalisation : NaN, lateralisation: g ? g.lateralFace : NaN, lsa: g ? ev.lsa : NaN, dsa: g ? ev.dsa : NaN, retroversion: plan.hum.retro, nativeRetro: plan.nativeRetro, versionMethod: plan.nativeManual ? 'manual' : cx.version && cx.version.method, versionSd: cx.version ? cx.version.sd : NaN,
+    cut: plan.hum.cut, canalFill: ev.stem ? ev.stem.fill : NaN, distalisation: g ? ev.distalisation : NaN, lateralisation: g ? g.lateralFace : NaN, lsa: g ? ev.lsa : NaN, dsa: g ? ev.dsa : NaN, retroversion: plan.hum.retro, nativeRetro: plan.nativeRetro, versionMethod: plan.nativeManual ? 'manual' : cx.version && cx.version.method, versionSd: cx.version ? cx.version.sd : NaN,
   };
   if (g) Object.assign(c, { planVersion: plan.glen.version, planTilt: plan.glen.tilt, seating: g.seat.pct, overhang: g.overhang, sphereD: 2 * g.g.R, augmentDeg: aug, correctionDeg: Math.hypot(g.correctionV, g.correctionT) });
   else Object.assign(c, { headDiff: ev.hemi.headDiff, corDev: ev.hemi.corDev });
@@ -197,7 +197,7 @@ export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
   const sys = sysG(plan.glen.sys), hs = sysH(plan.hum.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), pl = sys.baseplates.find((b) => b.id === plan.glen.plate), list = sys.spheres.filter((s) => liners.has(val(s.d)) && fits(pl, s)), out = [];
   list.forEach((s, k) => {
     onProgress(k / list.length, `Testing ${s.label}`);
-    const p = { ...plan, glen: { ...plan.glen, sphere: s.id }, hum: { ...plan.hum } }, ins = insertsFor(p, hs, val(s.d)); if (!ins.some((i) => i.id === p.hum.insert)) { const h0 = val((hs.inserts.find((i) => i.id === plan.hum.insert) || ins[0]).h); p.hum.insert = ins.reduce((m, i) => (Math.abs(val(i.h) - h0) < Math.abs(val(m.h) - h0) ? i : m)).id; }
+    const p = { ...plan, glen: { ...plan.glen, sphere: s.id }, hum: { ...plan.hum, tray: trayFor(hs, plan.hum.tray, val(s.d), s.poly) } }, ins = insertsFor(p, hs, val(s.d)); if (!ins.length) return; if (!ins.some((i) => i.id === p.hum.insert)) { const h0 = val((hs.inserts.find((i) => i.id === plan.hum.insert) || ins[0]).h); p.hum.insert = ins.reduce((m, i) => (Math.abs(val(i.h) - h0) < Math.abs(val(m.h) - h0) ? i : m)).id; }
     const ev = evaluate(cx, p), t = romTable(romContext(cx, p, ev, opts)), g = (k2) => t[k2].angle;
     // reward the arcs patients use, with diminishing returns beyond the target
     const sc = [['abd', 90, 1], ['add', 15, 2.2], ['flex', 120, 0.8], ['ext', 40, 1.2], ['er0', 40, 1.5], ['ir0', 60, 1.2]].reduce((a, [q, tgt, w]) => a + w * Math.min(1.15, Math.max(-0.4, g(q) / tgt)), 0);

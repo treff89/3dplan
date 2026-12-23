@@ -23,13 +23,13 @@ The same shapes are used in the 3D view, on the X-ray and slices, in the motion 
 | FX Humelock II, V135, Humelock Reversed | Ø24 plate with a dished face, four countersunk holes with lobed threads at 12, 3, 6 and 9 o'clock, coated back and hollow peg. | One-piece cup (polyethylene in a metal shell) standing entirely on the stem face. Humelock II: narrow stem with a central peg. V135 and Reversed: large epiphysis in the metaphysis, lateral fin with suture holes, two distal locking holes. |
 | Smith+Nephew AETOS | Thick round drum with a raised lip, four countersunk holes in a cross and a hex in the middle; porous back and post, with post extensions. | Short stem with a collar ring at the cut and a porous metaphysis. The liner plugs into the collar and stands well above the cut. |
 | Tornier Perform glenoid | Raised smooth taper with a recessed face, locking rings in the upper and lower holes, porous back, hollow boss with a central screw or post. The 29 mm plate is stepped; half and full wedges. | - |
-| Tornier Perform stem | - | Collar face at the cut with a shallow bowl; the liner body stands above it. Medial calcar curve, porous metaphysis, polished tip; drawn after the sections in US 12,370,051 and the long-stem picture. Short, plus, long and extra long stems. |
+| Tornier Perform stem | - | Collar face at the cut with a shallow bowl; the liner body stands above it. Medial calcar curve, porous metaphysis, polished tip; drawn after the sections in US 12,370,051 and the long-stem picture. Short, plus, long and extra long stems. Fracture stems (90, 130 and 170 mm, sizes 7S to 17) after the pictures in their technique guide: smooth cup, open window for a bone graft, porous neck, polished fluted shaft with cross holes. The printed 45% and 55% capture of the liners is taken as depth over the radius of the ball. |
 | Tornier Ascend Flex | - | Short curved stem in three neck angles, with a flat polished face and a taper hole beside the shaft axis. Reverse, after the sections in EP 4 309 631: a metal cup 9, 15 or 21 mm high stands 1 mm above the stem; the liner plugs into it and widens above its rim; its 7.5, 12.5 or 17.5° slope makes the neck angle 145°. Eccentric trays turn freely. Hemi: pyrocarbon head on the same taper. |
 | Aequalis Reversed II | Thick flat Ø29 or Ø25 disc, integral ribbed peg (15 or 25 mm) or central screw, four holes in a cross. | (used with Ascend Flex) |
 | Delta Xtend | Flat round metaglene with a slightly convex coated back, ribbed hollow peg; upper and lower locking screws with expanding heads. | 155° bowl sunk flush into the metaphysis. Monobloc cemented with a fin, or modular: epiphysis on a coated, fluted stem. |
 | Global Unite | (Delta Xtend metaglene) | Fracture epiphysis with a collar of twelve suture holes and side windows, on a stem with a trapezoidal top. |
 | SMR | Metal back with two straight sides and one large porous peg; or the round Augmented 360 plate with a 7, 10, 15 or 19° full wedge or 2 or 4 mm of extra thickness, holes in line with the wedge or turned by 45°. Connectors of 0 to 5 mm. | Modular: finned, cemented or long conical stem, separate flared reverse body in the metaphysis, liner in the body. |
-| Lima PRIMA | Round TT plate, flat or with a 10, 15 or 20° wedge. No picture of the plate was found: its look follows the SMR 360 plate. | Short curved stem with an integral ring for a metal or polyethylene tray and liner; drawn after the patent figures. |
+| Lima PRIMA | After the measurement chart and pictures in the technique guide B-1974-23-012-1: a drum with four lugs standing between the screw holes, porous dome, one-piece peg or modular peg of 12, 17, 25 or 30 mm; flat or with a 10, 15 or 20° wedge, cross or X screws. Connectors of 7 and 9 mm fit only the plates the maker allows. Metal or polyethylene spheres. | Short curved stem with an integral ring for a metal tray and polyethylene liner, or a metal insert for polyethylene spheres; drawn after the patent figures. |
 | Comprehensive | Thin flat disc, porous rim and back, large central hole with boss and 6.5 mm screw, four equal threaded holes. Augmented plates: 10, 20 or 30° full wedge. | Onlay: Micro (55 mm, the default), Mini, standard, long and fracture stems. The Micro and Mini outlines were checked against radiographs. 40 mm mini tray (default) or 44 mm tray entirely above the bone; the offset trays move the joint up and lateral, with the peg towards the medial tab. |
 | ZB Identity | (Comprehensive baseplates) | Convertible stem with its face a few millimetres below the cut. Inlay trays sink into the reamed metaphysis, onlay trays stand on the bone; 145° in total. |
 | Equinoxe | Standard 25.4 × 33.8 mm plate with straight sides and six holes; pear-shaped small plate with four holes; central-screw plate. Each also with a superior 10°, posterior 8° or combined wedge whose direction is fixed. | Onlay: platform stem (also Preserve, long and fracture) with an inclined face at the cut, adapter tray and wedge liner on top. |
@@ -43,6 +43,10 @@ The same shapes are used in the 3D view, on the X-ray and slices, in the motion 
 ## Where an augmented plate goes
 
 Choosing another baseplate, or pressing *Best position*, searches version (-10 to 3°), tilt (-10 to 0°), front/back, depth and the direction of the augment, and takes the position with the best mix of bone contact, little reaming, neutral alignment and a post that stays in bone. Plates whose wedge has one fixed direction (Equinoxe) keep it. On 16 shoulders the median contact of half wedges was 94%, against 43% when the plate was only swapped in place; full wedges reached 95% and flat plates 90%.
+
+## How low the humerus is cut
+
+The automatic plan starts at the anatomic neck with the thinnest tray and liner. If the arm would become more than 24 mm longer, the cut goes lower in steps of 0.5 mm: up to 5 mm, and up to 8 mm as long as the middle of the lesser tuberosity stays below the cut. It goes back up if the stem would leave the bone. These limits are a choice, not a published rule. On 16 shoulders and 20 systems, plans that lengthened the arm by more than 25 mm fell from 188 to 90 of 320, and median abduction fell by 0 to 5°.
 
 ## Dimension counts
 
@@ -59,13 +63,13 @@ Choosing another baseplate, or pressing *Best position*, searches version (-10 t
 | glenoid | Perform Reversed glenoid | 56 | 31 | 46 |
 | humerus | Ascend Flex reversed | 226 | 199 | 27 |
 | glenoid | Aequalis Reversed II glenoid | 44 | 5 | 19 |
-| humerus | Perform Humeral (reversed) | 83 | 50 | 5 |
+| humerus | Perform Humeral (reversed) | 199 | 60 | 39 |
 | glenoid | Delta Xtend metaglene | 93 | 9 | 65 |
 | humerus | Delta Xtend | 57 | 8 | 13 |
 | glenoid | SMR Reverse glenoid | 170 | 27 | 47 |
 | humerus | SMR Reverse | 118 | 11 | 37 |
-| glenoid | PRIMA TT glenoid | 174 | 0 | 62 |
-| humerus | PRIMA reverse | 89 | 35 | 35 |
+| glenoid | PRIMA TT glenoid | 186 | 40 | 42 |
+| humerus | PRIMA reverse | 127 | 35 | 59 |
 | glenoid | Comprehensive Versa-Dial glenoid | 93 | 19 | 29 |
 | humerus | Comprehensive Reverse | 184 | 19 | 14 |
 | humerus | Identity Reverse | 137 | 65 | 19 |
@@ -153,7 +157,9 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 
 **Perform Humeral (reversed)** (humerus)
 - meta depth: Not published
+- stems prox: Collar taken as that of stem size 3, which takes the same inserts
 - medialOffset: Not published; typical neck-plane offset of a reverse stem
+- inserts height: Higher rim of the retentive liner; same bowl as the standard one
 - retroversion: Cut guide offers 10/20/30° and native; 20° default
 
 **Delta Xtend metaglene** (glenoid)
@@ -197,10 +203,7 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 - inserts plus: Label only
 
 **PRIMA TT glenoid** (glenoid)
-- baseplates thickness: Thickness not found; as the SMR Augmented 360
-- baseplates backR: Gently domed; shape not found
 - screws lockAngle: Polyaxial range not published; typical value
-- screws holeR: Number and place of the holes were not found; four in a cross assumed
 - spheres depth past the equator: Sphere assumed hemispherical (or as typical for this design); not published
 
 **PRIMA reverse** (humerus)
@@ -209,6 +212,8 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 - inserts height: Higher rim of the retentive liner; same bowl as the standard one
 - inserts liner depth: Taken as 2.4 mm deeper than the standard insert
 - inserts height: Medium taken as 3 mm thicker than short
+- inserts height: Height not published: as the short tray with its insert, 3 mm more per step
+- inserts liner depth: As the polyethylene inserts
 
 **Comprehensive Versa-Dial glenoid** (glenoid)
 - spheres offset: Versa-Dial offset adjustable 0.5-4.5 mm (published), mid value
@@ -337,8 +342,8 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 
 Left out because no usable dimensions were found:
 
-- Tornier Perform fracture stems; retentive liners for Ascend Flex and Perform.
-- SMR: 42 mm spheres and 140° bodies. PRIMA Plus stems and polyethylene spheres.
+- Retentive liners for Ascend Flex.
+- SMR: 42 mm spheres and 140° bodies. PRIMA Plus stems.
 - isa: short metaphyseal components 29, 33 and 37. Affinis: revision baseplate with one central peg.
 - Equinoxe: augmented humeral trays. Univers: Universal Glenoid. RSP: sphere 40 NX. Delta Xtend: high-mobility cups.
 
@@ -347,9 +352,10 @@ In the app, with a value that is uncertain:
 - isa: tray and liner outer diameters, Onlay stem lengths, stem cross-sections. No 510(k) or patent was found.
 - FX: cup heights and diameters as numbers, stem cross-sections.
 - AETOS: stem lengths of sizes 0 to 3, liner diameters. The published 7 mm lateralisation is used, although the pictures suggest about 5 mm.
-- Ascend Flex: heights of tray and liner are measured on patent sections, not published as numbers. The bottom of the bowl lies about 9 mm above the cut with the thinnest parts, so this system lengthens the arm more than the others here (median 34 mm in the automatic plans). In patients the mean was 22 ± 17 mm on radiographs ([Werner 2017](https://doi.org/10.1016/j.jse.2017.05.021)); onlay stems measured on CT gave 28 mm, range 2 to 52 ([Werner 2015](https://doi.org/10.1007/s00264-015-2780-0)).
+- Ascend Flex: heights of tray and liner are measured on patent sections, not published as numbers. The bottom of the bowl lies about 9 mm above the cut with the thinnest parts, so this system lengthens the arm more than the others here (median 31 mm in the automatic plans, with the cut 6.5 mm below the anatomic neck). In patients the mean was 22 ± 17 mm on radiographs ([Werner 2017](https://doi.org/10.1016/j.jse.2017.05.021)); onlay stems measured on CT gave 28 mm, range 2 to 52 ([Werner 2015](https://doi.org/10.1007/s00264-015-2780-0)).
 - SMR: the Large metal back (graded from Small and Standard), diameters of body and liner.
-- PRIMA: the look of the baseplate and most of its thicknesses.
+- PRIMA: heights of the metal inserts and of the medium tray; hole positions on the Ø28 plate, scaled from the Ø25.
+- Perform fracture: collar diameter of sizes 9 to 17 (taken as 38 mm, which takes the same inserts) and depth from front to back.
 - Identity: Micro and standard stem lengths, about ± 3 mm.
 - Equinoxe: Preserve stem lengths. Sources give 2.3, 3.6 and 4.1 mm for the centre of rotation.
 - RSP: outline and wedge type of the modular plate; centre-of-rotation offsets in a source by the maker. The enovis.com site refuses automated access. One brochure gives 150° for the old monobloc stem; 135° is used.
@@ -374,15 +380,17 @@ In the app, with a value that is uncertain:
 | Stryker Tornier Perform Reversed Glenoid operative technique AP-012146 | Perform Reversed glenoid | https://www.stryker.com/content/dam/stryker/trauma-and-extremeties/products/tornier-perform-reversed-glenoid-reversed-augmented-glenoid/resources/Tornier%20Perform%20Reversed%20Glenoid%20operative%20technique.pdf |
 | Tornier Flex Shoulder System operative technique AP-011040 | Ascend Flex reversed, Tornier pyrocarbon head on Ascend Flex | https://www.stryker.com/content/dam/stryker/trauma-and-extremeties/products/tornier-flex/resources/Tornier%20Flex%20Shoulder%20System%20Operative%20Technique.pdf |
 | EP 4 309 631 A2, Ascend Flex stem, tray and insert (sections, figures 6 and 39) | Ascend Flex reversed, Tornier pyrocarbon head on Ascend Flex | https://patents.google.com/patent/EP4309631A2/en |
-| Liner jump height of rTSA systems measured in mediCAD, Bone Jt Open 2024 (Tables II/III) | Ascend Flex reversed, Perform Humeral (reversed), Delta Xtend, SMR Reverse, Comprehensive Reverse, Identity Reverse, Equinoxe reverse, Global Unite (reverse fracture), Trabecular Metal Reverse, RSP / AltiVate reverse, Affinis Inverse, Univers Revers, Medacta Shoulder System (reverse) | https://doi.org/10.1302/2633-1462.510.BJO-2024-0100.R1 |
+| Liner jump height of rTSA systems measured in mediCAD, Bone Jt Open 2024 (Tables II/III) | Ascend Flex reversed, Delta Xtend, SMR Reverse, Comprehensive Reverse, Identity Reverse, Equinoxe reverse, Global Unite (reverse fracture), Trabecular Metal Reverse, RSP / AltiVate reverse, Affinis Inverse, Univers Revers, Medacta Shoulder System (reverse) | https://doi.org/10.1302/2633-1462.510.BJO-2024-0100.R1 |
 | Tornier Aequalis Reversed (II) surgical technique | Aequalis Reversed II glenoid | https://faculty.washington.edu/alexbert/Shoulder/Surgery/TornierAequalisReversedTechnique.pdf |
 | Stryker Tornier Perform Humeral System stem operative technique AP-012819D | Perform Humeral (reversed) | https://www.stryker.com/content/dam/stryker/trauma-and-extremeties/products/tornier-perform/documents/AP-012819D%20PERFORM%20Stem_Op%20Tech.pdf |
 | US patent 12,370,051, humeral stem (figures 6A and 6B show the size 2 stem) | Perform Humeral (reversed) | https://patents.google.com/patent/US12370051B2/en |
+| Tornier Perform Humeral System, Fracture: operative technique (sizes, liners, pictures of the stems) | Perform Humeral (reversed) | https://www.stryker.com/ |
 | DELTA XTEND surgical technique (DePuy Synthes, 60 pp): sections, stem length table | Delta Xtend metaglene, Delta Xtend | https://www.ortomedic.no/wp-content/uploads/2019/01/Delta-Xtend-Surgical-Technique.pdf |
 | DePuy Delta Xtend reverse shoulder surgical technique | Delta Xtend metaglene, Delta Xtend, Global Unite (reverse fracture) | https://faculty.washington.edu/alexbert/Shoulder/Surgery/DPY_DeltaXtend_SurgTech_0612-53-505.pdf |
 | Lima SMR TT Metal Back surgical technique (dimensioned drawings p30-31) | SMR Reverse glenoid | https://enovis-surgical.com/repo/storage/3377/file/B-1375-23-021-1_042100_SRT_SMR-TT-METAL-BACK_EN_US-only_V2.pdf |
 | SMR TT Augmented 360 metal back surgical technique (wedge, thickness and peg table) | SMR Reverse glenoid | https://enovis-surgical.com/repo/storage/3606/file/B-1375-23-01B-1_092100_SRT_SMR-TT-AUGMENTED-360-METAL-BACK_EN_US-only.pdf |
 | Lima SMR primary surgical technique (incl. lateralised connector table p72) | SMR Reverse glenoid, SMR Reverse | https://limacorporate.com/repo/storage/4157/file/B-1304-23-03J-1_122300_SRT_SMR-SYSTEM_EN_AU-only_Mach3.pdf |
+| PRIMA TT Glenoid surgical technique B-1974-23-012-1 (measurement chart, screw positions, product codes) | PRIMA TT glenoid | https://enovis-surgical.com/ |
 | US patent 12,245,946, Prima humeral stem, tray and insert (figures 3 and 19) | PRIMA reverse | https://patents.google.com/patent/US12245946B2/en |
 | PRIMA stem surgical technique | PRIMA reverse | https://online.flippingbook.com/view/235460481 |
 | Zimmer Biomet Japan Comprehensive reverse brochure C3081-2 (stem lengths) | Comprehensive Versa-Dial glenoid, Comprehensive Reverse | https://www.zimmerbiomet.com/content/dam/zimmer-biomet-japan/Health%20Care%20Professionals/surgical-techniques/shoulder/C3081-2.pdf |

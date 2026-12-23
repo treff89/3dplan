@@ -1,6 +1,6 @@
 // Adjustment controls for each implant component, used in the side panel and in the pop-over next to a clicked implant.
 // Every control changes a copy of the plan through app.change(fn); the worker then measures the new plan.
-import { fits, trayTakes, turnedHoles, holeName, glenoid, screwKind, humerus, hemi, val } from '../implants/catalogue.js';
+import { fits, pairs, centralLengths, trayTakes, turnedHoles, holeName, glenoid, screwKind, humerus, hemi, val } from '../implants/catalogue.js';
 import { el, stepper, pickRow, check, words, fmt } from './dom.js';
 
 export const COMPONENTS = { baseplate: 'Baseplate', screws: 'Screws', sphere: 'Glenosphere', stem: 'Stem', liner: 'Tray and liner', head: 'Pyrocarbon head' };
@@ -24,7 +24,7 @@ const near = (list, v) => list.reduce((m, x) => (Math.abs(x - v) < Math.abs(m - 
 export function controlsFor(app, comp) {
   const { st } = app, P = st.plan, G = P.glen, H = P.hum, ex = st.out ? st.out.extra : {}, set = (f, after) => app.change((p) => f(p), { after });
   if (comp === 'baseplate') {
-    const sys = glenoid(G.sys), pl = by(sys.baseplates, G.plate), posts = (pl.post.lOptions || [pl.post.l]).map(val), cs = sys.centralScrew, hasScrew = cs && /screw/.test(pl.post.type), hasPost = pl.post.type !== 'screw';
+    const sys = glenoid(G.sys), pl = by(sys.baseplates, G.plate), posts = (pl.post.lOptions || [pl.post.l]).map(val), cs = sys.centralScrew, cl = centralLengths(sys, pl, near(posts, G.post ?? posts[0])), hasScrew = cl.length > 0, hasPost = pl.post.type !== 'screw';
     return [
       pickRow('Baseplate', plateList(sys.baseplates), pl.id, (v) => set((p) => { const n = by(sys.baseplates, v), l = (n.post.lOptions || [n.post.l]).map(val); p.glen.plate = v; p.glen.post = near(l, p.glen.post ?? l[0]); if (!n.wedge) p.glen.augDir = 0; if (cs && /screw/.test(n.post.type)) p.glen.central = near(cs.lengths, p.glen.central ?? 30); }, 'plate'), estTag(pl)),
       stepper('Version', G.version, { min: -30, max: 25, show: (v) => words(v, 'antev.', 'retrov.'), less: 'more retroversion', more: 'more anteversion' }, (v) => set((p) => { p.glen.version = v; })),
@@ -34,8 +34,8 @@ export function controlsFor(app, comp) {
       stepper('Reaming depth', G.depth, { step: 0.5, min: -8, max: 12, show: (v) => fmt(v, 1, ' mm'), less: 'shallower', more: 'deeper', title: 'Depth of the back of the plate below the glenoid face at its centre' }, (v) => set((p) => { p.glen.depth = v; })),
       pl.wedge && pl.wedge.dir == null && stepper('Augment points', G.augDir, { step: 15, min: -360, max: 360, show: dirWord(onFace), less: 'turn back', more: 'turn forward' }, (v) => set((p) => { p.glen.augDir = v; })),
       stepper('Rotation', G.roll, { step: 5, min: -180, max: 180, show: (v) => `${v}°`, title: 'Turns the plate and its screw holes' }, (v) => set((p) => { p.glen.roll = v; })),
-      hasPost && posts.length > 1 && pickRow('Post or peg', posts.map((l) => ({ v: l, t: `${l} mm` })), near(posts, G.post ?? posts[0]), (v) => set((p) => { p.glen.post = +v; })),
-      hasScrew && pickRow('Central screw', [...(cs.optional ? [{ v: 0, t: 'None' }] : []), ...cs.lengths.map((l) => ({ v: l, t: `${l} mm` }))], G.central === 0 && cs.optional ? 0 : near(cs.lengths, G.central ?? 30), (v) => set((p) => { p.glen.central = +v; })),
+      hasPost && posts.length > 1 && pickRow('Post or peg', posts.map((l) => ({ v: l, t: `${l} mm` })), near(posts, G.post ?? posts[0]), (v) => set((p) => { p.glen.post = +v; const n = centralLengths(sys, pl, +v); if (n.length && p.glen.central) p.glen.central = near(n, p.glen.central); })),
+      hasScrew && pickRow('Central screw', [...(cs.optional ? [{ v: 0, t: 'None' }] : []), ...cl.map((l) => ({ v: l, t: `${l} mm` }))], G.central === 0 && cs.optional ? 0 : near(cl, G.central ?? 30), (v) => set((p) => { p.glen.central = +v; })),
       hasScrew && cs.ds && !pl.centralD && pickRow('Its diameter', cs.ds.map((d) => ({ v: d, t: `${fmt(d, 1)} mm` })), G.centralD || cs.ds[0], (v) => set((p) => { p.glen.centralD = +v; })),
       el('div', { class: 'row gap wrap' }, el('button', { type: 'button', class: 'btn small', title: 'Version, tilt, depth and direction of the augment for the best contact with the least reaming', onclick: () => app.redo_('plate') }, 'Best position'), el('button', { type: 'button', class: 'btn small', onclick: () => app.redo_('screws') }, 'Re-aim screws')),
     ];
@@ -74,9 +74,9 @@ export function controlsFor(app, comp) {
     ];
   }
   if (comp === 'liner') {
-    const hs = humerus(H.sys), D = val(by(glenoid(G.sys).spheres, G.sphere).d), ins = hs.inserts.filter((i) => val(i.d) === D), i = by(hs.inserts, H.insert), tr = by(hs.trays, H.tray), fit = ins.length ? ins : hs.inserts, plain = fit.filter((x) => !x.constrained), con = fit.filter((x) => x.constrained);
+    const hs = humerus(H.sys), ball = by(glenoid(G.sys).spheres, G.sphere), D = val(ball.d), stm = hs.stems && by(hs.stems, H.stem), right = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i)), own = right.filter((i) => !i.meta || !stm || !stm.meta || i.meta === stm.meta), ins = own.length ? own : right, i = by(hs.inserts, H.insert), tr = by(hs.trays, H.tray), fit = ins.length ? ins : hs.inserts, plain = fit.filter((x) => !x.constrained), con = fit.filter((x) => x.constrained);
     return [
-      hs.trays.length > 1 && pickRow('Tray', opt(hs.trays.filter((x) => trayTakes(x, D))), tr.id, (v) => set((p) => { p.hum.tray = v; }), estTag(tr)),
+      hs.trays.length > 1 && pickRow('Tray', opt(hs.trays.filter((x) => trayTakes(x, D, ball.poly))), tr.id, (v) => set((p) => { p.hum.tray = v; }), estTag(tr)),
       val(tr.ecc) > 0 && tr.dir == null && stepper('Tray offset towards', H.trayDir, { step: 15, min: -360, max: 360, show: dirWord(around) }, (v) => set((p) => { p.hum.trayDir = v; })),
       pickRow('Liner', con.length ? [{ group: 'Standard', items: opt(plain) }, { group: 'Constrained', items: opt(con) }] : opt(plain), i.id, (v) => set((p) => { p.hum.insert = v; }), estTag(i)),
       hs.faceDeg.length > 1 && i.angle == null && pickRow('Neck angle', opt(hs.faceDeg), H.face, (v) => set((p) => { p.hum.face = v; }), estTag(by(hs.faceDeg, H.face))),

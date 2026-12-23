@@ -35,7 +35,7 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 
 ## Implants
 
-Reverse: MoveUp isa Inlay and Onlay, FX Humelock II, FX V135, Smith+Nephew AETOS, Tornier Ascend Flex (Perform or Aequalis glenoid), Tornier Perform stem,
+Reverse: MoveUp isa Inlay and Onlay, FX Humelock II, FX V135, Smith+Nephew AETOS, Tornier Ascend Flex (Perform or Aequalis glenoid), Tornier Perform stem (also for fractures),
 Delta Xtend, Global Unite, SMR, PRIMA, Comprehensive, ZB Identity, Equinoxe, Trabecular Metal Reverse, RSP with AltiVate, Affinis Inverse, Univers Revers, Medacta Shoulder System.
 Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
 
@@ -49,7 +49,7 @@ Always check with the maker's templates.
 
 ![Baseplates, some of the augmented and modular plates, and humeral components of all systems](docs/implants.jpg)
 
-Known gaps: liner heights and medial offsets are mostly unpublished; isa Onlay, Medacta, Identity and some AETOS stem lengths, the RSP centre of rotation, the RSP modular plate and the Large SMR baseplate are inferred. No picture of the PRIMA baseplate was found, so its look is assumed. Some components are left out because no dimensions were found, such as Perform fracture stems and Ascend Flex retentive liners; the full list is in [`research/implant-dimensions.md`](research/implant-dimensions.md).
+Known gaps: liner heights and medial offsets are mostly unpublished; isa Onlay, Medacta, Identity and some AETOS stem lengths, the RSP centre of rotation, the RSP modular plate, the PRIMA metal inserts and the Large SMR baseplate are inferred. Some components are left out because no dimensions were found, such as Ascend Flex retentive liners; the full list is in [`research/implant-dimensions.md`](research/implant-dimensions.md).
 
 ## Privacy
 
@@ -103,7 +103,7 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
 - The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about one in five of 168 test pairs (21 systems, 8 people). Check the filling on the slices, or template it.
-- Automatic plans with an onlay stem lengthen the arm more than the evidence target in many shoulders, most of all with Ascend Flex (median 34 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)). A lower cut reduces it.
+- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. About a quarter of the test plans still lengthened the arm by more than 25 mm, most of all with Ascend Flex (median 31 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
 - Stem depth from front to back is rarely published. The warning that a stem or cup is wider than the bone depends on it, so look at the slices as well.
 
 ## Development
