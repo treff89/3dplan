@@ -70,10 +70,21 @@ Measurements from the app's own outlines on the same 16 shoulders, compared with
 | Head diameter | 1.8 mm (3.2 mm) | 1.3 mm | 1.2 mm |
 | Neck-shaft angle | 3.4° (5.4°) | 3.2° | 3.6° |
 | Native humeral version (estimated) | 6.5° (25°) | 12.5° | 9.0° |
+| Planned lateralisation angle (LSA) | 10.4° (51°) | 3.1° | 29.9° |
+| Planned distalisation angle (DSA) | 8.6° (24°) | 4.6° | 14.3° |
 
-The reference outlines were made for general use at 1.5 mm. In the shoulders looked at in detail they cut off part of the glenoid rim or the acromion, which explains much of the version and width difference.
+The reference outlines were made for general use at 1.5 mm. In the shoulders looked at in detail they cut off part of the glenoid rim or the acromion, which explains much of the version and width difference. LSA and DSA depend on the acromion tip, and many of the left-side reference outlines miss its front part. One right shoulder also differed by 45° in LSA, so check the acromion point on the *X-ray* view.
 One of the 16 shoulders, with a very narrow joint space, first gave a wrong result and was then used to improve how the bones are separated.
-**The estimated native humeral version is the least certain number**: treat it as ± 10° and check rotation against the forearm in theatre.
+Eight of the 16 shoulders include the elbow. The app found it in all eight, and in none of the others:
+
+| Native humeral version, 8 shoulders of 5 people | Mean difference (largest) |
+| --- | --- |
+| Measured at the elbow, against the elbow in the reference outline | 2.6° (4.2°) |
+| Estimated without the elbow, against the elbow in the reference outline | 8.7° (17°), too high in 7 of 8 |
+
+Both use the app's own direction of the head and the same way of finding the epicondyles, so errors in those do not show here. The search for the elbow was adjusted on these scans.
+
+**The estimated native humeral version is the least certain number**: treat it as ± 10° and check rotation against the forearm in theatre. If you can, include the elbow in the scan.
 
 These are small test sets of general CT scans, not of shoulders waiting for surgery, and no surgeon has read the same scans for comparison. Severe arthritis, fractures and metal are the likeliest causes of
 a wrong result, so check the bone outlines under *Slices* before using a plan.

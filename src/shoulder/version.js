@@ -64,19 +64,30 @@ export function elbowFromPoints(pts, f, guess = null) {
     for (let b = 0; b < E.bands; b++) if (cnt[b] <= 5) F.fill(0, b * E.dirs, (b + 1) * E.dirs); let e = 0, y = E.b; for (let i = 0; i < F.length; i++) { e += ((F[i] - m[i]) / sd[i]) ** 2; y += W[i] * F[i]; } return { az: wrap(deg + y), nov: Math.sqrt(e / F.length) };
   };
   const o = [tryAt(at), tryAt(at + 180)].sort((a, b) => a.nov - b.nov)[0]; if (o.nov > 2.2 || (guess != null && Math.abs(wrap(o.az - guess)) > 60)) return null;
-  return { az: o.az, sd: E.sd, mae: E.mae, width: w };
+  return { az: o.az, sd: E.sd, mae: E.mae, width: w, nov: o.nov };
+}
+
+/** Height of the distal end of the humerus. The coarse outline can run on into the forearm, so this looks for the height where the end is most like an elbow. near: [[point, height]]. */
+export function distalEnd(near, f, guess = null) {
+  const lo = near.reduce((m, [, h]) => Math.min(m, h), 1e9); let end = lo, best = 1e9;
+  for (let c = lo; c < Math.min(lo + 90, -8.5 * f.r); c += 3) {
+    const e = elbowFromPoints(near.filter(([, h]) => h >= c && h < c + 66).map(([p]) => p), f, guess);
+    if (e && e.nov < best - (end === lo && best < 1e9 ? 0.3 : 0)) { best = e.nov; end = c; }
+  }
+  return end;
 }
 
 /** Bone points of the distal humerus from the whole scan (right-shoulder space), or null when the elbow is not in it. */
-function distalPoints(seg, volume, f) {
+function distalPoints(seg, volume, f, guess) {
   const co = seg.coarse; if (!co || !volume) return null; const g = co.grid, [nx, ny] = g.dims, P = co.P[HUM], sx = seg.mirror ? -1 : 1, near = []; let lo = 1e9;
   for (let q = 0; q < P.length; q++) if (P[q] > 128) { const p = toWorld(g, q % nx, Math.floor(q / nx) % ny, Math.floor(q / (nx * ny))); p[0] *= sx; const h = dot(sub(p, f.C), f.a); near.push([p, h]); if (h < lo) lo = h; }
   if (lo > -8.5 * f.r) return null; // shorter than any adult humerus down to the epicondyles
-  const D = near.filter(([, h]) => h < lo + 66).map(([p]) => p); if (D.length < 300) return null;
+  const end = distalEnd(near, f, guess);
+  const D = near.filter(([, h]) => h >= end && h < end + 66).map(([p]) => p); if (D.length < 300) return null;
   const min = [0, 1, 2].map((a) => Math.min(...D.map((p) => p[a])) - 6), max = [0, 1, 2].map((a) => Math.max(...D.map((p) => p[a])) + 6), box = sx < 0 ? { min: [-max[0], min[1], min[2]], max: [-min[0], max[1], max[2]] } : { min, max };
   const v = resample(volume, box, 1, { mirror: sx < 0 }), set = new Set(D.map((p) => p.map((x) => Math.round(x / 3)).join())), out = [], [vx, vy, vz] = v.dims;
   const ok = (p) => { const k = p.map((x) => Math.round(x / 3)); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (set.has(`${k[0] + a},${k[1] + b},${k[2] + c}`)) return true; return false; };
-  for (let z = 0, q = 0; z < vz; z++) for (let y = 0; y < vy; y++) for (let x = 0; x < vx; x++, q++) if (v.hu[q] > 170) { const p = toWorld(v, x, y, z); if (ok(p)) out.push(p); }
+  for (let z = 0, q = 0; z < vz; z++) for (let y = 0; y < vy; y++) for (let x = 0; x < vx; x++, q++) if (v.hu[q] > 170) { const p = toWorld(v, x, y, z); if (dot(sub(p, f.C), f.a) > end - 3 && ok(p)) out.push(p); }
   return out;
 }
 
@@ -84,7 +95,7 @@ function distalPoints(seg, volume, f) {
 export function nativeVersion(seg, h, volume = null) {
   const f = h.shape, az = angleOf(f, h.headDir), p = predictElbow(seg, f), out = (az2, o) => ({ deg: Math.round(wrap(az - az2)), sd: o.sd, mae: o.mae, tea: dirAt(f, az2), ...o });
   const sdHead = h.neck.from === 'surface' ? 5 : 7, plus = (sd) => Math.round(Math.hypot(sd, sdHead) * 10) / 10; // the direction of the head is itself uncertain on a CT surface
-  let e = null; try { const pts = distalPoints(seg, volume, f); e = pts && elbowFromPoints(pts, f, p.az); } catch { e = null; }
+  let e = null; try { const pts = distalPoints(seg, volume, f, p.az); e = pts && elbowFromPoints(pts, f, p.az); } catch { e = null; }
   if (e) return out(e.az, { method: 'measured', sd: plus(e.sd), mae: e.mae, label: 'measured at the elbow, which is in the scan', estimate: Math.round(wrap(az - p.az)) });
   return out(p.az, { method: 'estimated', sd: plus(p.sd), mae: p.mae, shaftMm: p.L, label: `estimated from the shape of the proximal humerus${p.L ? ` and ${p.L} mm of shaft` : ''}; the elbow is not in the scan` });
 }
