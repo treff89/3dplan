@@ -88,8 +88,13 @@ export function romContext(cx, plan, ev, opts = {}) {
 
 /** World rotation of the humerus (about the joint centre) for an arm position; scapular rhythm optionally shares the elevation. */
 export function poseMatrix(R, el, plane, er) {
-  const o = R.o; let up = o.up; if (o.rhythm && el > 0 && Math.abs(plane) <= 100) up += el / (1 + o.shr);
+  const o = R.o; let up = o.up; if (o.rhythm && el > 0 && plane > -45 && plane <= 100) up += el / (1 + o.shr);
   return mmul(thoraxFrame(R.cx.an, { ...o, up }), mmul(armRotation(el, plane, er), R.N));
+}
+/** Flexion (+) or extension (-) that starts from the resting arm, which hangs a little abducted (hara) in most patients. */
+export function poseSwing(R, deg, hara, er = 0) {
+  const o = R.o; let up = o.up; if (o.rhythm && deg > 0) up += deg / (1 + o.shr);
+  return mmul(thoraxFrame(R.cx.an, { ...o, up }), mmul(mmul(rotAxis(LAT, deg * RAD), armRotation(hara, 0, er)), R.N));
 }
 /** Least clearance in a pose: { d, i } (stops early once below `stop`). */
 export function clearance(R, M, stop = -1e9, only = -1) {
@@ -135,14 +140,14 @@ export function romTable(R) {
   run('abd', (x) => P(x, 0), h, 150);
   run('add', (x) => (x >= 0 ? P(x, 0) : P(-x, 180)), h, -60, (x) => -x);
   run('scap', (x) => P(x, 30), h > 0 ? h : 0, 150);
-  run('flex', (x) => P(x, 90), 0, 160);
-  run('ext', (x) => P(x, -90), 0, 90);
+  run('flex', (x) => poseSwing(R, x, h), 0, 160);
+  run('ext', (x) => poseSwing(R, -x, h), 0, 90);
   run('er0', (x) => P(h, 0, x), 0, 90);
   run('ir0', (x) => P(h, 0, -x), 0, 110);
   run('er60', (x) => P(60, 0, x), 0, 100);
   run('ir60', (x) => P(60, 0, -x), 0, 100);
   // hand behind the back: internal rotation in 20 deg of extension
-  run('irb', (x) => P(20, -90, -x), 0, 110);
+  run('irb', (x) => poseSwing(R, -20, h, -x), 0, 110);
   const rest = P(h, 0), c = clearance(R, rest), rim = R.ev.h.kind === 'reverse' ? clearance(R, rest, -1e9, 1) : null;
   out.rest = { clearance: c.d, site: c.d < 0 ? contactSite(R, rest, c.i) : null, rim: rim ? rim.d : null, shara: SHARA_VERTICAL + (R.o.up + 14) * -1 + h, hara: h };
   return out;

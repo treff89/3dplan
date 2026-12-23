@@ -1,0 +1,170 @@
+// Side panel: what to implant, how it measures, the patient, motion, muscles and files.
+import { PRESETS, glenoid, humerus, hemi } from '../implants/catalogue.js';
+import { TARGETS, MUSCLE, ref } from '../evidence/evidence.js';
+import REGISTRY from '../evidence/registry.json';
+import { POSTURE_PRESETS } from '../shoulder/rom.js';
+import { el, card, fold, kv, field, chips, check, stepper, select, fmt, sgn, words } from './dom.js';
+import { controlsFor, compsOf, COMPONENTS } from './controls.js';
+import { romMapChart, dumbbell, bandBar } from './charts.js';
+
+const num = Number.isFinite, btn = (t, on, attrs = {}) => el('button', { type: 'button', class: `btn small ${attrs.class || ''}`, onclick: on, disabled: attrs.disabled, title: attrs.title }, t);
+export const cites = (refs = []) => (refs.length ? el('span', { class: 'refs' }, refs.map((d, i) => { const r = ref(d); return [i ? '; ' : '', el('a', { href: `https://doi.org/${d}`, target: '_blank', rel: 'noopener noreferrer', title: [r.title, r.quote].filter(Boolean).join('\n\n') }, r.cite || d)]; })) : null);
+const sexWord = (s) => (s === 'F' ? 'woman' : s === 'M' ? 'man' : 'patient');
+
+export const TABS = {
+  plan: [['plan', 'Plan'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']],
+  xray: [['plan', 'Plan'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']], slices: [['plan', 'Plan'], ['patient', 'Patient'], ['tips', 'Tips'], ['files', 'Files']],
+  motion: [['motion', 'Motion'], ['compare', 'Compare spheres']], muscles: [['muscles', 'Muscles']],
+};
+export function panelFor(app, tab) { return { plan: planTab, patient: patientTab, tips: tipsTab, files: filesTab, motion: motionTab, compare: compareTab, muscles: muscleTab }[tab](app); }
+
+// ═══ plan ═══
+const FOCUS = ['isa-inlay', 'isa-onlay', 'humelock2', 'fx-v135', 'aetos'];
+export function presetSelect(value, on, kind = null) {
+  const o = (l) => l.map((p) => ({ v: p.id, t: p.label })), rev = PRESETS.filter((p) => p.tag === 'reverse');
+  return select([...(kind !== 'hemi' ? [{ group: 'Reverse', items: o(rev.filter((p) => FOCUS.includes(p.id))) }, { group: 'Reverse, by registry use', items: o(rev.filter((p) => !FOCUS.includes(p.id))) }] : []), ...(kind !== 'reverse' ? [{ group: 'Pyrocarbon hemiarthroplasty', items: o(PRESETS.filter((p) => p.tag === 'hemi')) }] : [])], value, on, { 'aria-label': 'Implant system' });
+}
+function planTab(app) {
+  const { st } = app, P = st.plan, hs = P.kind === 'reverse' ? humerus(P.hum.sys) : null, gl = hs ? (hs.glenoids || []) : [], other = P.kind === 'reverse' ? 'hemi' : 'reverse';
+  return [
+    card('Implant',
+      chips([{ v: 'reverse', t: 'Reverse' }, { v: 'hemi', t: 'Pyrocarbon hemi' }], P.kind, (v) => v === other && app.auto(st.lastOf[v] || (v === 'hemi' ? 'flex-pyc' : 'isa-inlay')), 'Procedure'),
+      field('System', presetSelect(P.preset, (v) => app.auto(v), P.kind)),
+      gl.length > 1 && field('Glenoid side', select(gl.map((k) => ({ v: k, t: glenoid(k).name })), P.glen.sys, (v) => app.auto(PRESETS.find((p) => p.humerus === P.hum.sys && p.glenoid === v)?.id || P.preset))),
+      registryLine(P.preset),
+      el('div', { class: 'row gap wrap' }, btn('Plan again automatically', () => app.auto(P.preset), { title: 'Discards your adjustments (Undo brings them back)' }))),
+    measures(app),
+    ...compsOf(P).map((c) => fold(COMPONENTS[c] === 'Pyrocarbon head' ? 'Head' : COMPONENTS[c], !!st.open[c], ...controlsFor(app, c))).map((f, i) => { const c = compsOf(P)[i]; f.addEventListener('toggle', () => { st.open[c] = f.open; }); return f; }),
+  ];
+}
+function registryLine(id) {
+  const e = REGISTRY.presets[id]; if (!e) return el('p', { class: 'small muted' }, 'None of the five national registries that publish results by implant lists this system yet.');
+  const R = REGISTRY.registries, rows = Object.entries(e).map(([k, x]) => { const y = x.cpr && ['10', '7', '5', '3', '1'].find((q) => x.cpr[q]), v = y && x.cpr[y]; return el('tr', {}, el('td', {}, el('a', { href: R[k].url, target: '_blank', rel: 'noopener noreferrer', title: `${R[k].report}${x.ref ? `, ${x.ref}` : ''}` }, R[k].country)), el('td', {}, x.n.toLocaleString('en')), el('td', {}, x.cpr && x.cpr['5'] ? `${x.cpr['5'][0]}%` : x.rate ? `${x.rate[0]} per 100 yr` : '—'), el('td', {}, v && y !== '5' ? `${v[0]}% at ${y} yr` : '—')); });
+  return el('details', { class: 'glw' }, el('summary', { class: 'small muted' }, 'Revision rates in national registries'), el('div', { class: 'tw' }, el('table', { class: 't' }, el('thead', {}, el('tr', {}, ['Registry', 'Implanted', 'Revised at 5 yr', 'Longest'].map((t) => el('th', {}, t)))), el('tbody', {}, rows))), el('p', { class: 'refs' }, 'Case mix and definitions differ between countries: compare within a registry.'));
+}
+const show = (id, v) => { const u = (TARGETS.find((t) => t.id === id) || {}).unit; if (id === 'canalFill') return fmt(v, 2); if (id === 'seating') return fmt(v, 0, '%'); if (id === 'glenVersion') return words(v, 'antev.', 'retrov.'); if (id === 'glenInclination') return words(v, 'sup.', 'inf.'); if (u === 'deg') return fmt(v, 0, '°'); return fmt(v, 1, ' mm'); };
+const SHORT = { glenVersion: 'Baseplate version', glenInclination: 'Baseplate tilt', overhang: 'Overhang below the glenoid', seating: 'Baseplate on bone', lateralisation: 'Glenoid lateralisation', distalisation: 'Arm lengthening', lsa: 'Lateralisation angle (LSA)', dsa: 'Distalisation angle (DSA)', humRetroversion: 'Humeral retroversion', canalFill: 'Stem filling', screwLen: 'Longest inferior or central screw', headSizeDiff: 'Head size against native', corDev: 'Centre of rotation shift', headHeightAboveGT: 'Head above tuberosity', romAbd: 'Abduction', romAdd: 'Adduction past the side', romFlex: 'Flexion', romExt: 'Extension', romER0: 'External rotation', romIR0: 'Internal rotation' };
+const STATUS = { ok: 'in target', near: 'borderline', out: 'outside target', none: 'not rated' };
+function measureRow(id, x, st) {
+  const t = TARGETS.find((q) => q.id === id) || {}, tgt = x.good && `${show(id, x.good[0])} to ${show(id, x.good[1])}`, top = x.good && x.good[1] >= 90 && id.startsWith('rom');
+  const d = el('details', { class: 'ms', open: !!st.openM[id] }, el('summary', {}, el('i', { class: `st ${x.status}`, role: 'img', 'aria-label': STATUS[x.status], title: STATUS[x.status] }), el('span', {}, SHORT[id] || x.label), x.good && num(x.value) ? bandBar(x.value, x.good, x.warn) : el('span'), el('span', { class: 'v' }, show(id, x.value))),
+    el('div', { class: 'more' }, el('span', {}, `Target ${top ? `at least ${show(id, x.good[0])}` : tgt || 'not set'}. ${x.why || ''}`), t.strength ? el('span', {}, `Evidence: ${t.strength}.${t.note ? ` ${t.note}` : ''}`) : null, cites(x.refs)));
+  d.addEventListener('toggle', () => { st.openM[id] = d.open; }); return d;
+}
+function measures(app) {
+  const { st } = app, M = st.out.m, bad = Object.values(M).filter((x) => x.status === 'out').length, near = Object.values(M).filter((x) => x.status === 'near').length, r = st.rom, ex = st.out.extra;
+  return card(['Measurements', el('span', { class: 'spacer' }), el('span', { class: 'small muted' }, bad ? `${bad} outside target` : near ? `${near} borderline` : 'All in target')],
+    st.out.warnings.length ? el('div', { class: 'warnings' }, st.out.warnings.map((w) => el('div', { class: 'w' }, w))) : null,
+    el('div', {}, Object.entries(M).filter(([, x]) => num(x.value)).map(([id, x]) => measureRow(id, x, st))),
+    r ? el('div', {}, el('div', { class: 'sub' }, 'Simulated motion', el('span', { class: 'spacer' }), btn('Open', () => app.view('motion'), { class: 'ghost' })), Object.entries(r.m).map(([id, x]) => measureRow(id, x, st))) : el('p', { class: 'small muted' }, 'Simulated motion follows in a moment.'),
+    ex.reamMl != null ? kv([['Bone reamed', `${fmt(ex.reamMl, 1)} ml, up to ${fmt(ex.reamMax, 1)} mm`], ['Correction', `${fmt(Math.abs(ex.corrV), 0)}° version, ${fmt(Math.abs(ex.corrT), 0)}° tilt`], ['Bone density under the plate', fmt(ex.seatHU, 0, ' HU')], ex.stem && ex.stem.cortex ? ['Cortex beside the stem', fmt(ex.stem.cortex, 1, ' mm')] : null]) : ex.hemi ? kv([['Centre of rotation, medial', sgn(ex.hemi.corMed, 1, ' mm')], ['Centre of rotation, up', sgn(ex.hemi.corUp, 1, ' mm')], ['Native head (fitted)', fmt(2 * ex.hemi.nativeR, 1, ' mm across')]]) : null);
+}
+
+// ═══ patient ═══
+function patientTab(app) {
+  const { st } = app, s = st.a.summary, g = s.glenoid, h = s.humerus, j = s.joint, d = s.demo, nat = (id) => { const n = s.native[id]; return n ? el('small', {}, ` usual ${fmt(n.ref[0], 0)} ± ${fmt(n.ref[1], 0)}`) : null; };
+  const inp = (k, label, unit, lo, hi) => field(label, el('input', { type: 'number', min: lo, max: hi, value: num(d[k]) ? d[k] : '', placeholder: unit, onchange: (e) => { const v = e.target.value === '' ? null : Math.min(hi, Math.max(lo, +e.target.value)); app.demo({ [k]: v }); } }));
+  return [
+    card(['Patient', el('span', { class: 'spacer' }), el('span', { class: 'small muted' }, 'from the scan header, editable')],
+      el('div', { class: 'grid2' }, inp('age', 'Age (years)', 'years', 0, 115), field('Sex', select([{ v: '', t: 'Not given' }, { v: 'F', t: 'Female' }, { v: 'M', t: 'Male' }], d.sex || '', (v) => app.demo({ sex: v || null }))), inp('heightCm', 'Height (cm)', 'cm', 90, 230), inp('weightKg', 'Weight (kg)', 'kg', 20, 300)),
+      d.bmi ? el('p', { class: 'small muted' }, `BMI ${fmt(d.bmi, 1)}. A higher BMI holds the arm further from the side: consider raising the resting angle under Motion.`) : null,
+      check('Contrast was given for this scan', !!d.contrast, (v) => app.demo({ contrast: v }), 'Contrast makes muscle look denser and hides fat')),
+    s.scan.length || s.bone.length ? card('Bone quality and scan', el('div', { class: 'warnings' }, s.scan.map((w) => el('div', { class: 'w note' }, w)), s.bone.map((w) => el('div', { class: `w ${w.level === 'bad' ? 'bad' : ''}`, title: w.why }, w.text, w.refs && w.refs.length ? [el('br'), cites(w.refs)] : null)))) : card('Bone quality', el('p', { class: 'small' }, 'No warning from the density measurements.')),
+    fold('Bone density', false, kv([['Glenoid, first 5 mm', fmt(s.density.subchondral, 0, ' HU')], ['Glenoid vault', fmt(s.density.vault, 0, ' HU')], ['Vault depth at the centre', fmt(s.density.vaultDepth, 0, ' mm')], ['Cysts or voids in the vault', fmt(s.density.lowShare, 0, '%')], ['Humeral head', fmt(s.density.head, 0, ' HU')], ['Metaphysis', fmt(s.density.meta, 0, ' HU')], ['Greater tuberosity', fmt(s.density.gt, 0, ' HU')], ['Lesser tuberosity', fmt(s.density.lt, 0, ' HU')], ['Humeral cortex', fmt(s.density.cortex, 1, ' mm')]]), el('p', { class: 'refs' }, 'HU depend on the scanner, the kernel and contrast. The cut-offs come from small series.')),
+    versionCard(app),
+    card('Glenoid', kv([['Version', [words(g.version, 'antev.', 'retrov.'), g.preVersion != null ? el('small', {}, ` before wear ${words(g.preVersion, 'antev.', 'retrov.')}`) : null]], ['Inclination', [words(g.inclination, 'superior', 'inferior')]], ['Inclination, lower half (RSA angle)', words(g.rsaAngle, 'superior', 'inferior')], ['Height', [fmt(g.height, 1, ' mm'), nat('glenoidHeight')]], ['Width', [fmt(g.width, 1, ' mm'), nat('glenoidWidth')]], ['Deepest wear', fmt(g.wear, 1, ' mm')], ['Wear pattern (Walch)', g.walch, '', 'Suggested from version, two-faced wear and head position'], ['Superior wear (Favard)', g.favard]]), el('p', { class: 'refs' }, 'The patterns are automatic suggestions: confirm them on the slices.')),
+    card('Humerus and joint', kv([['Head diameter', [fmt(h.headD, 1, ' mm'), nat('headDiameter')]], ['Neck-shaft angle', [fmt(h.nsa, 0, '°'), nat('neckShaft')]], ['Medial head offset', fmt(h.offset, 1, ' mm')], ['Head above greater tuberosity', fmt(h.headAboveGT, 1, ' mm')], ['Head position on the glenoid', `${fmt(j.subluxation, 0)}% ${j.subluxation > 55 ? 'posterior' : j.subluxation < 45 ? 'anterior' : 'centred'}`], ['Space under the acromion', fmt(j.ahd, 1, ' mm')], ['Acromion thickness', fmt(j.acromion, 1, ' mm')], ['Critical shoulder angle', fmt(j.csa, 0, '°')], ['Shaft in the scan', fmt(h.shaftLen, 0, ' mm')]])),
+    card('Scapular posture', kv([['Internal rotation, lying down', fmt(s.posture.scapIR, 0, '°')], ['Posture type (suggested)', `${s.posture.type}: ${{ A: 'upright', B: 'intermediate', C: 'round-backed' }[s.posture.type]}`]]), el('p', { class: 'small muted' }, 'The motion test uses the average standing scapula of this type, because a scan is taken lying down.')),
+  ];
+}
+function versionCard(app) {
+  const { st } = app, v = st.a.summary.version, P = st.plan, man = !!P.nativeManual, now = P.nativeRetro;
+  return card(['Native humeral version', el('span', { class: 'spacer' }), el('span', { class: 'small muted' }, man ? 'entered by hand' : v.method)],
+    kv([[v.method === 'measured' ? 'Measured' : 'Estimated', `${words(v.deg, 'retrov.', 'antev.')} ± ${fmt(v.sd, 0)}°`], man ? ['Used in the plan', words(now, 'retrov.', 'antev.')] : null, v.method === 'measured' && num(v.estimate) ? ['Shape estimate, for comparison', words(v.estimate, 'retrov.', 'antev.')] : null]),
+    el('p', { class: 'small muted' }, `${v.label.charAt(0).toUpperCase()}${v.label.slice(1)}.${v.method === 'estimated' ? ` In 234 test bones the average error was ${fmt(v.mae, 0)}°, against ${fmt(v.constMae, 0)}° when the same value is assumed for everyone.` : ''}`),
+    stepper('Version to use', Math.round(now), { min: -40, max: 100, show: (x) => words(x, 'retrov.', 'antev.') }, (x) => app.nativeVersion(x)),
+    man ? btn(`Back to ${v.method === 'measured' ? 'the measured' : 'the estimated'} value`, () => app.nativeVersion(null)) : null,
+    v.method === 'measured' ? null : cites(['10.1016/j.jseint.2026.101775', '10.1002/jor.70209']));
+}
+
+// ═══ tips ═══
+function tipsTab({ st }) {
+  const L = { warn: 'Take care', tip: 'Suggestion', info: 'Good to know' }, own = [...((st.rom && st.rom.tips) || st.out.tips)], sys = st.plan.kind === 'hemi' ? hemi(st.plan.hum.sys) : humerus(st.plan.hum.sys), tech = sys.technique || [];
+  return [
+    card(['For this patient and plan', el('span', { class: 'spacer' }), el('span', { class: 'small muted' }, `${own.length}`)], own.length ? own.map((t) => el('div', { class: `tipc ${t.level}` }, el('b', {}, `${L[t.level]}: ${t.when.charAt(0).toLowerCase()}${t.when.slice(1)}`), t.text, cites(t.refs))) : el('p', { class: 'small' }, 'Nothing stands out.')),
+    tech.length ? card(`Technique: ${sys.name}`, el('ul', { class: 'small tech' }, tech.map((t) => el('li', {}, typeof t === 'string' ? t : t.t || t.text)))) : null,
+    sys.note ? card('About the size data', el('p', { class: 'small muted' }, sys.note)) : null,
+  ];
+}
+
+// ═══ motion ═══
+const ROWS = [['abd', 'Abduction', 'romAbd'], ['add', 'Adduction past the side', 'romAdd'], ['scap', 'Elevation in the scapular plane'], ['flex', 'Flexion', 'romFlex'], ['ext', 'Extension', 'romExt'], ['er0', 'External rotation at rest', 'romER0'], ['ir0', 'Internal rotation at rest', 'romIR0'], ['er60', 'External rotation at 60°'], ['ir60', 'Internal rotation at 60°'], ['irb', 'Hand behind the back']];
+function motionTab(app) {
+  const { st } = app, o = st.plan.rom, r = st.rom, s = st.a.summary, rest = o.count === 'rest' ? o.hara : 0, set = (f) => app.change((p) => f(p.rom), { rom: true }), off = { abd: -rest, add: rest, scap: -rest };
+  const norm = o.posture === 'neutral' && !o.hara, own = o.posture === s.posture.type;
+  const slider = (label, k, lo, hi, text, title) => { const val = el('span', { class: 'val' }, text(o[k])), i = el('input', { type: 'range', min: lo, max: hi, step: 1, value: o[k], oninput: () => { val.textContent = text(+i.value); }, onchange: () => set((q) => { q[k] = +i.value; if (k !== 'hara' && k !== 'shr') q.posture = 'custom'; }) }); return el('label', { class: 'fld', title }, el('span', { class: 'row' }, label, el('span', { class: 'spacer' }), val), i); };
+  return [
+    card('Scapula and resting arm',
+      chips([{ v: 'own', t: 'This patient', title: 'Scapular posture type suggested from the scan' }, { v: 'norm', t: 'Normalised', title: 'Average standing scapula and a vertical arm: compares plans and patients on equal terms' }], norm ? 'norm' : own ? 'own' : null, (v) => set((q) => { const t = v === 'norm' ? 'neutral' : s.posture.type, p = POSTURE_PRESETS[t]; Object.assign(q, { posture: t, ir: p.ir, tilt: p.tilt, up: p.up, ...(v === 'norm' ? { hara: 0, count: 'trunk' } : q.hara ? {} : { hara: 12 }) }); }), 'Posture'),
+      field('Posture', select([...Object.entries(POSTURE_PRESETS).map(([v, p]) => ({ v, t: v === s.posture.type ? `${p.label} (suggested)` : p.label })), ...(o.posture === 'custom' ? [{ v: 'custom', t: 'Custom' }] : [])], o.posture, (v) => set((q) => { const p = POSTURE_PRESETS[v]; if (p) Object.assign(q, { posture: v, ir: p.ir, tilt: p.tilt, up: p.up }); }))),
+      slider('Resting abduction of the arm (HARA)', 'hara', 0, 45, (v) => `${v}°`, 'Rotation, flexion and extension are tested from this position'),
+      el('div', { class: 'row gap wrap' }, el('span', { class: 'small muted' }, 'Measured on standing films: 12 ± 8° on average.'), o.hara !== 12 ? btn('Use 12°', () => set((q) => { q.hara = 12; }), { class: 'ghost' }) : null, cites(['10.1016/j.jseint.2025.05.001'])),
+      field('Count abduction and adduction from', chips([{ v: 'trunk', t: 'The vertical' }, { v: 'rest', t: 'The resting arm' }], o.count === 'rest' ? 'rest' : 'trunk', (v) => set((q) => { q.count = v; }), 'Zero of the angles')),
+      el('details', { class: 'glw' }, el('summary', { class: 'small muted' }, 'Fine-tune the posture'), slider('Internal rotation', 'ir', 0, 75, (v) => `${v}°`), slider('Forward tilt', 'tilt', -10, 50, (v) => `${v}°`), slider('Upward rotation', 'up', -40, 30, (v) => words(v, 'up', 'down'), '14° down is the average standing scapula (SHARA 104 with a vertical arm)')),
+      check('Let the scapula follow the arm', !!o.rhythm, (v) => set((q) => { q.rhythm = v; }), 'Scapulohumeral rhythm: the scapula rotates upwards as the arm rises'),
+      o.rhythm ? slider('Joint to scapula ratio', 'shr', 1, 4, (v) => `${v} : 1`) : null),
+    card(['Motion until contact', el('span', { class: 'spacer' }), btn(st.playing ? 'Stop' : 'Play', () => app.play(), { disabled: !r })],
+      r ? el('table', { class: 't' }, el('thead', {}, el('tr', {}, el('th', {}, 'Movement'), el('th', {}, 'Reaches'), el('th', { class: 'l' }, 'Stopped by'))), el('tbody', {}, ROWS.filter(([k]) => r.table[k]).map(([k, label, id]) => { const x = r.table[k], m = id && r.m[id]; return el('tr', { class: st.poseKey === k ? 'on' : '' }, el('td', {}, el('button', { type: 'button', class: 'row', title: 'Move the arm to this limit', onclick: () => app.goto(k) }, label)), el('td', {}, m ? el('i', { class: `st inline-st ${m.status}`, title: STATUS[m.status] }) : null, `${x.angle + (off[k] || 0)}°`), el('td', { class: 'l small muted' }, x.site ? `${x.site.part} on ${x.site.fixed}` : x.startBlocked ? 'contact at rest' : 'nothing')); }))) : el('p', { class: 'small muted' }, 'Moving the arm'),
+      r ? kv([['Least gap at rest', fmt(Math.max(0, r.rest.clearance), 1, ' mm'), r.rest.clearance < 0 ? 'bad' : ''], ['Scapulohumeral angle at rest (SHARA)', fmt(r.rest.shara, 0, '°')]]) : null,
+      r && r.rest.clearance < 0 ? el('div', { class: 'w bad' }, `The arm touches at rest${r.rest.site ? `: ${r.rest.site.part} on ${r.rest.site.fixed}` : ''}.`) : null,
+      el('p', { class: 'refs' }, 'Bone and implant contact only. Muscles, capsule and scars stop the arm earlier, and planning software tends to overestimate rotation.')),
+    r ? card('Free motion', chips([{ v: 0, t: 'Abduction' }, { v: 1, t: 'Flexion' }], st.mapSel, (v) => { st.mapSel = v; app.panel(); }, 'Plane'), romMapChart(r.maps[st.mapSel], st.pose && st.pose.plane === r.maps[st.mapSel].plane ? st.pose : null, (p) => app.pose({ el: p.el, er: p.er, plane: r.maps[st.mapSel].plane }), { offset: st.mapSel ? 0 : rest })) : null,
+    card('Move the arm yourself', ...[['el', 'Elevation', -20, 140], ['plane', 'Plane (0° side, 90° front)', -60, 120], ['er', 'Rotation (external +)', -100, 100]].map(([k, label, lo, hi]) => { const p = st.pose || { el: o.hara, plane: 0, er: 0 }, val = el('span', { class: 'val' }, `${p[k]}°`), i = el('input', { type: 'range', min: lo, max: hi, value: p[k], oninput: () => { val.textContent = `${i.value}°`; app.pose({ ...(st.pose || p), [k]: +i.value }, { quiet: true }); }, onchange: () => app.panel() }); return el('label', { class: 'fld' }, el('span', { class: 'row' }, label, el('span', { class: 'spacer' }), val), i); }), btn('Back to rest', () => app.pose(null))),
+  ];
+}
+function compareTab(app) {
+  const { st } = app, L = st.cmp; if (st.plan.kind === 'hemi') return [card('Compare glenospheres', el('p', { class: 'small' }, 'A hemiarthroplasty has no glenosphere.'))];
+  return [card('Compare glenospheres', el('p', { class: 'small muted' }, 'Every size that has a matching liner, tested with the current position and posture. The order rewards the movements patients use and penalises excessive lengthening.'), btn(st.cmpBusy ? 'Testing' : L ? 'Test again' : 'Test all sizes', () => app.compare(), { disabled: st.cmpBusy, class: 'primary' }),
+    L ? el('div', { class: 'tw' }, el('table', { class: 't' }, el('thead', {}, el('tr', {}, ['Sphere', 'Abd', 'Add', 'Flex', 'Ext', 'ER', 'IR', 'Longer', ''].map((t) => el('th', {}, t)))), el('tbody', {}, L.map((x) => el('tr', { class: x.id === st.plan.glen.sphere ? 'on' : '' }, el('td', {}, x.label), [x.abd, x.add, x.flex, x.ext, x.er, x.ir].map((v) => el('td', {}, `${v}°`)), el('td', {}, fmt(x.distal, 0, ' mm')), el('td', {}, x.id === st.plan.glen.sphere ? 'chosen' : btn('Use', () => app.setSphere(x.id, x.insert)))))))) : null, L && st.cmpStale ? el('p', { class: 'small muted' }, 'The plan has changed since this test.') : null)];
+}
+
+// ═══ muscles ═══
+const MUS = { deltoid_anterior: 'Deltoid, front', deltoid_middle: 'Deltoid, middle', deltoid_posterior: 'Deltoid, back', supraspinatus: 'Supraspinatus', infraspinatus: 'Infraspinatus', teres_minor: 'Teres minor', subscapularis: 'Subscapularis' };
+function muscleTab(app) {
+  const { st } = app, q = st.a.summary.muscles, m = st.mus, k = m ? m.angles.indexOf(st.musAng) : 0, axis = st.musAxis;
+  const qual = Object.entries(q.muscles || {}), name = { ...MUS, deltoid: 'Deltoid' }, state = (g) => (g == null ? '—' : ['normal', 'a little fat', 'some fat', 'as much fat as muscle', 'more fat than muscle'][g]);
+  return [
+    card('Muscle quality in the scan', q.usable ? el('table', { class: 't' }, el('thead', {}, el('tr', {}, ['Muscle', 'Fat', 'Area', 'Goutallier (est.)'].map((t) => el('th', {}, t)))), el('tbody', {}, qual.map(([id, x]) => el('tr', {}, el('td', {}, name[id] || id), el('td', {}, fmt(x.fat, 0, '%')), el('td', {}, num(x.areaCm2) ? `${fmt(x.areaCm2, 1)} cm²` : num(x.thickness) ? `${fmt(x.thickness, 0)} mm thick` : '—'), el('td', {}, x.grade == null ? '—' : `${x.grade}, ${state(x.grade)}`))))) : el('p', { class: 'small' }, 'Too little of the muscles is in this scan to judge them.'), el('p', { class: 'small muted' }, q.note), cites(MUSCLE.fatFractionByGoutallier.refs)),
+    m ? card('Leverage before and after',
+      el('div', { class: 'row gap wrap' }, chips([{ v: 'abd', t: 'Lifting' }, { v: 'er', t: 'Rotation' }], axis, (v) => { st.musAxis = v; app.panel(); }, 'Movement'), chips(m.angles.map((a) => ({ v: a, t: `${a}°` })), st.musAng, (v) => { st.musAng = v; app.panel(); }, 'Abduction of the joint')),
+      dumbbell(Object.entries(m.groups).map(([id, g]) => ({ label: MUS[id], a: g.native[k] && g.native[k][axis], b: g.rev[k] && g.rev[k][axis] })), axis === 'abd' ? {} : { zero: 'turns in', pos: 'turns out' }),
+      el('table', { class: 't' }, el('thead', {}, el('tr', {}, ['Muscle', 'Before', 'Planned', 'Length'].map((t) => el('th', {}, t)))), el('tbody', {}, Object.entries(m.groups).map(([id, g]) => el('tr', {}, el('td', {}, el('i', { class: 'sw', style: { background: app.colours[id] } }), MUS[id]), el('td', {}, fmt(g.native[k][axis], 0, ' mm')), el('td', {}, fmt(g.rev[k][axis], 0, ' mm')), el('td', { title: `${sgn(100 * g.strain, 0, '%')} of the best fibre length` }, sgn(g.dL, 0, ' mm')))))),
+      el('p', { class: 'small muted' }, `Moment arms at ${st.musAng}° in the scapular plane; length at 30°. In cadavers a reverse joint gave the middle deltoid ${MUSCLE.momentArms.middleDeltoidGainMm} mm and the front ${MUSCLE.momentArms.anteriorDeltoidGainMm} mm more leverage.`), cites(MUSCLE.momentArms.refs.slice(0, 2))) : card('Leverage before and after', el('p', { class: 'small muted' }, 'Working out the muscles')),
+    m ? card('Expected balance', balance(m, q, st)) : null,
+    card('Shown in 3D', chips([{ v: 'rev', t: 'Planned' }, { v: 'native', t: 'Before surgery' }], st.musShow, (v) => { st.musShow = v; app.paintMuscles(); app.panel(); }, 'Joint'), el('p', { class: 'refs' }, `Lines of action from attachments of the Wu and Delft shoulder models, fitted to this patient's bones${m && m.estimated && m.estimated.length ? '; parts outside the scan are estimated' : ''}.`)),
+  ];
+}
+function balance(m, q, st) {
+  const c = m.capacity, ratio = (x) => (x.native > 0.5 ? x.rev / x.native : NaN), say = (r) => (!num(r) ? '—' : r > 1.15 ? `about ${fmt(r, 1)} times` : r < 0.85 ? `about ${fmt(100 * r, 0)}%` : 'much the same'), tm = q.muscles && q.muscles.teres_minor, mid = m.groups.deltoid_middle, out = [];
+  out.push(kv([['Deltoid lifting, against before', say(ratio(c.abduction))], ['Cuff lifting, against before', say(ratio(c.cuffAbduction))], ['External rotators, against before', say(ratio(c.externalRotation))], ['Subscapularis, against before', say(ratio(c.internalRotation))]]));
+  if (mid && mid.strain > 0.2) out.push(el('div', { class: 'w' }, `The middle deltoid is stretched by ${fmt(100 * mid.strain, 0)}% of its fibre length: high tension raises the risk of an acromial stress fracture and of a stiff shoulder.`));
+  if (mid && mid.strain < -0.05) out.push(el('div', { class: 'w' }, 'The middle deltoid is shorter than before: the joint may be unstable.'));
+  if (st.plan.kind === 'reverse' && tm && tm.grade >= 3) out.push(el('div', { class: 'w' }, 'Teres minor is badly infiltrated: expect little gain in external rotation. ', cites(MUSCLE.teresMinor.refs.slice(0, 2))));
+  out.push(el('p', { class: 'refs' }, 'Largest static moment from moment arm, muscle size, fat and fibre length, averaged over 15 to 90°. A torn tendon contributes nothing: read the cuff lines accordingly. Useful to compare plans, not to predict strength.'));
+  return out;
+}
+
+// ═══ files ═══
+function filesTab(app) {
+  const { st } = app, notes = el('textarea', { rows: 4, 'aria-label': 'Notes', placeholder: 'Notes for theatre: printed in the report and saved with the plan', oninput: () => { st.notes = notes.value; } }); notes.value = st.notes || '';
+  const hemiP = st.plan.kind === 'hemi', pr = st.print, parts = [{ v: 'scapula', t: hemiP ? 'Scapula' : 'Scapula, baseplate, glenosphere' }, { v: 'humerus', t: hemiP ? 'Humerus, stem, head' : 'Humerus, stem, tray, liner' }];
+  return [
+    card('Notes', notes),
+    card('Report and plan', el('div', { class: 'row gap wrap' }, btn(st.pdfBusy ? 'Making the report' : 'PDF summary', () => app.pdf(), { class: 'primary', disabled: st.pdfBusy }), btn('Save plan', () => app.save()), btn('Open plan', () => app.openPlan())), el('p', { class: 'small muted' }, 'The plan file holds the settings, your notes and three bone sizes to recognise the scan. It has no images and no name.')),
+    card('3D print', el('p', { class: 'small muted' }, 'The planned final position at full size, as two separate models.'),
+      chips([{ v: '3mf', t: '3MF' }, { v: 'stl', t: 'STL' }], pr.format, (v) => { pr.format = v; app.panel(); }, 'File format'),
+      check('Fuse bone and implant into one solid', pr.solid, (v) => { pr.solid = v; app.panel(); }, 'Prints without repair. Switch off to get separate objects, for example to print them in different colours.'),
+      el('div', { class: 'row gap wrap' }, parts.map((p) => btn(st.printBusy === p.v ? 'Preparing' : p.t, () => app.print(p.v), { disabled: !!st.printBusy }))), pr.note ? el('p', { class: 'small' }, pr.note) : null),
+    st.a.canSwitch && st.a.bothSides ? card('Other shoulder', el('p', { class: 'small muted' }, 'This scan holds both shoulders. The plan on screen is replaced: save it first if you need it.'), btn(`Plan the ${st.a.summary.side === 'R' ? 'left' : 'right'} shoulder`, () => app.other())) : null,
+  ];
+}

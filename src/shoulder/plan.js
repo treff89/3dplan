@@ -4,7 +4,7 @@
 //   tilt     + superior, - inferior (relative to the supraspinatus fossa line)
 import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mvec, mmul, colsOf, transpose, RAD, DEG } from './vec.js';
 import { glenoid as sysG, humerus as sysH, hemi as sysP, PRESETS, val } from '../implants/catalogue.js';
-import { backSurface, cupMouth, glenPoint } from '../implants/geometry.js';
+import { backSurface, cupMouth, glenPoint, stemMesh } from '../implants/geometry.js';
 import { SCAP, HUM } from './segment.js';
 import { nearest, sample } from './grid.js';
 import { median } from './anatomy.js';
@@ -105,8 +105,8 @@ export function aimScrews(cx, plan) {
       if (Math.hypot(u, a) > lock + 0.1) continue;
       if ((s.id === 'S' && u < 0) || (s.id === 'I' && u > lock * 0.35) || (s.id === 'A' && a < -lock * 0.4) || (s.id === 'P' && a > lock * 0.4)) continue;
       const dir = unit(add(add(mul(g.n, -1), mul(g.u, Math.tan(u * RAD))), mul(g.a, Math.tan(a * RAD))));
-      let hold = 0, end = 0, gap = 0, score = 0;
-      for (let h = 0; h <= max; h += 0.8) { const q = madd(s.p, dir, h); if (isScap(cx, q)) { hold += 0.8; end = h; gap = 0; score += 0.8 * clamp(sample(cx.seg.grid, cx.seg.hu, q) / 400, 0.3, 2); } else if (hold > 0) { gap += 0.8; if (gap > 2.4) break; } else if (h > 10) break; }
+      let hold = 0, end = 0, gap = 0, score = 0; const x1 = unit(perpTo(g.a, dir)), x2 = cross(dir, x1), rr = s.d / 2;
+      for (let h = 0; h <= max; h += 0.8) { const q = madd(s.p, dir, h); if (isScap(cx, q)) { const cover = [[rr, 0], [-rr, 0], [0, rr], [0, -rr]].filter(([i, j]) => isScap(cx, add(q, add(mul(x1, i), mul(x2, j))))).length / 4; hold += 0.8; end = h; gap = 0; score += 0.8 * clamp(sample(cx.seg.grid, cx.seg.hu, q) / 400, 0.3, 2) * cover - (h > 5 ? 1.1 * (1 - cover) : 0); } else if (hold > 0) { gap += 0.8; if (gap > 2.4) break; } else if (h > 10) break; }
       const near = Math.hypot(u, a) / lock; // ties: prefer the straighter screw
       if (hold > 0 && (!best || score - 0.8 * near > best.score)) best = { score: score - 0.8 * near, u, a, end, hold };
     }
@@ -153,7 +153,7 @@ export function placeHumerus(cx, plan) {
   const k = stemless && sys.type === 'resurfacing' ? h.neck.n : neckDir(a, m, cutDeg), e = unit(perpTo(m, k)), w = cross(k, e);
   const at = h.axisPoint, ap = unit(cross(a, m)), base = add(at, add(mul(m, H.ml || 0), mul(ap, H.ap || 0))), onCut = madd(h.neck.c, k, H.cut || 0);
   const t = dot(sub(onCut, base), k) / dot(a, k), o = madd(base, a, t); // stem axis meets the resection plane
-  const s = stem ? { id: stem.id, label: stem.label, len: val(stem.len), distal: val(stem.distal), prox: stem.prox ? val(stem.prox) : Math.min(val(stem.distal) * 1.25, val(stem.distal) + 4), cemented: stem.cemented } : null;
+  const s = stem ? { id: stem.id, label: stem.label, len: val(stem.len), distal: val(stem.distal), prox: Math.min(val(stem.distal) * 1.25, val(stem.distal) + 4), collar: stem.prox ? val(stem.prox) : null, cemented: stem.cemented } : null;
   const med = stemless ? dot(sub(onCut, o), e) : taperOffset(val((stem && stem.medialOffset) || sys.medialOffset || 6), cutDeg, h.head.r);
   const out = { kind: plan.kind, sys, axis: a, m, k, e, w, o, cutDeg, cutPoint: onCut, stem: s, retro: H.retro, stemless };
   const seat = stemless ? add(o, add(mul(e, med), mul(w, dot(sub(onCut, o), w)))) : madd(o, e, med); out.seat = seat;
@@ -165,7 +165,7 @@ export function placeHumerus(cx, plan) {
   const tray = byId(sys.trays, H.tray), ins = byId(sys.inserts, H.insert), fc = byId(sys.faceDeg, H.face), f = neckDir(a, m, val(fc.v)), spacer = H.spacer || 0;
   const ec = val(tray.ecc) || 0, dir = (H.trayDir || 0) * RAD, q = add(seat, add(mul(e, ec * Math.cos(dir)), mul(w, ec * Math.sin(dir)))), onlay = sys.type === 'onlay';
   const R = val(ins.d) / 2, jump = val(ins.jump), trayH = (val(tray.h) || 0) + spacer, rim = add(madd(q, k, trayH), mul(f, val(ins.h)));
-  return { ...out, onlay, face: val(fc.v), f, tray, insert: ins, trayH, q, rim, R, jump, centre: madd(rim, f, R - jump), metaR: (val(sys.meta && sys.meta.d) || 37) / 2, metaDepth: val(sys.meta && sys.meta.depth) || 16 };
+  return { ...out, onlay, face: val(fc.v), f, tray, insert: ins, trayH, q, rim, R, jump, centre: madd(rim, f, R - jump), metaR: ((s && s.collar) || val(sys.meta && sys.meta.d) || 37) / 2, metaDepth: val(sys.meta && sys.meta.depth) || 16 };
 }
 /** Bone volumes removed on the humeral side (cut and preparation). */
 export function humeralEdits(cx, h) {
@@ -177,6 +177,16 @@ export function humeralEdits(cx, h) {
     ed.push({ sdf: (p) => { const d = sub(p, h.seat), z = -dot(d, h.k), r = len(madd(d, h.k, z)); return Math.max(r - h.metaR * (1 - 0.35 * clamp(z / dp, 0, 1)), z - dp); }, box });
   }
   return ed;
+}
+
+/** Where the stem would leave the bone: largest distance (mm) outside the humerus and the share of its surface that is outside. */
+export function stemBreach(cx, h) {
+  if (!h.stem) return null; const P = stemMesh(h).positions, n = cx.an.humerus.axis, end = cx.seg.grid.origin[2] + 4; let out = 0, all = 0, worst = 0, side = null;
+  for (let i = 0; i < P.length; i += 3) {
+    const p = [P[i], P[i + 1], P[i + 2]]; if (dot(sub(p, h.cutPoint), h.k) > -4 || p[2] < end) continue; all++; if (isHum(cx, p)) continue;
+    const c = madd(h.o, n, dot(sub(p, h.o), n)), d = sub(p, c), r = len(d); let q = r; while (q > 0 && !isHum(cx, madd(c, d, q / r))) q -= 0.5; if (r - q < 0.6 || q <= 0) continue; out++; if (r - q > worst) { worst = r - q; side = unit(d); }
+  }
+  const m = side && [dot(side, h.m), dot(side, unit(cross(n, h.m)))]; return { mm: worst, share: all ? out / all : 0, side: m ? (Math.abs(m[0]) > Math.abs(m[1]) ? (m[0] > 0 ? 'medial' : 'lateral') : m[1] > 0 ? 'posterior' : 'anterior') : null };
 }
 
 /** Fit of the stem in the canal: filling ratios at the stem's distal quarter. */
@@ -228,7 +238,7 @@ export function evaluate(cx, plan) {
   const out = {
     h, ge, C, T, translate: T, lateralisation: dot(moveN, F), distalisation: -dot(moveN, Uf), anterior: dot(moveN, A), scanMove: { lateral: dot(move, F), distal: -dot(move, Uf) },
     lsa: ang(sgt, acr, p2(mv(an.humerus.gtLat))), dsa: ang(acr, sgt, p2(mv(an.humerus.gtTop))),
-    stem: stemFit(cx, h), rmove: { gtLat: mv(an.humerus.gtLat), gtTop: mv(an.humerus.gtTop) },
+    stem: stemFit(cx, h), breach: stemBreach(cx, h), rmove: { gtLat: mv(an.humerus.gtLat), gtTop: mv(an.humerus.gtTop) },
     glenLateral: ge ? ge.lateralFace : null, sizeMatch: hemi || Math.abs(2 * ge.g.R - 2 * h.R) < 0.1,
   };
   if (hemi) {
@@ -299,12 +309,20 @@ export function autoPlan(cx, presetId, prefs = {}) {
   return plan;
 }
 
+/** Move the stem up to 2 mm in the canal when a wall would be breached; keep the position if that does not help. */
+function centreStem(cx, plan) {
+  const at = (ml, ap) => { const q = { ...plan, hum: { ...plan.hum, ml, ap } }, h = placeHumerus(cx, q); return stemBreach(cx, h); };
+  const b0 = at(0, 0); if (!b0 || b0.mm <= 1) return; let best = { c: b0.mm + 20 * b0.share, ml: 0, ap: 0 };
+  for (const ap of [-2, -1, 0, 1, 2]) for (const ml of [-2, -1, 0, 1, 2]) { if (Math.hypot(ap, ml) > 2.3) continue; const b = at(ml, ap), c = b.mm + 20 * b.share + 0.25 * Math.hypot(ap, ml); if (c < best.c - 0.2) best = { c, ml, ap }; }
+  plan.hum.ml = best.ml; plan.hum.ap = best.ap;
+}
+
 /** Stem size from the canal, face, and the thinnest construct that restores tension. */
 export function autoHumerus(cx, plan, Hs) {
   const D = val(byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).d), def = Hs.defaults;
   const ins = Hs.inserts.filter((i) => val(i.d) === D && !i.constrained);
   plan.hum = { sys: Hs.key, stem: def.stem, tray: def.tray, insert: (ins[0] || byId(Hs.inserts, def.insert)).id, face: def.face, retro: 20, cut: 0, ml: 0, ap: 0, trayDir: 0, spacer: 0 };
-  plan.hum.stem = bestStem(cx, plan, Hs);
+  plan.hum.stem = bestStem(cx, plan, Hs); centreStem(cx, plan);
   linerSet(plan, Hs, D);
   // thinnest first; thicker only while the arm would be shortened
   const opts = []; for (const t of Hs.trays.filter((x) => Math.abs((val(x.ecc) || 0) - (val(byId(Hs.trays, def.tray).ecc) || 0)) < 0.01)) for (const i of insertsFor(plan, Hs, D)) opts.push({ t: t.id, i: i.id, h: (val(t.h) || 0) + val(i.h) });
@@ -341,7 +359,7 @@ function autoHemi(cx, plan) {
   const resurf = Ps.type === 'resurfacing';
   // closest neck angle to the native one, if the stem comes in several
   if (Ps.stems) { const ang = [...new Set(Ps.stems.map((s) => (s.angle ? val(s.angle) : null)).filter((x) => x != null))]; if (ang.length) { const a = ang.reduce((m, x) => (Math.abs(x - an.nsa) < Math.abs(m - an.nsa) ? x : m)); const s = Ps.stems.filter((q) => val(q.angle) === a && q.variant === byId(Ps.stems, plan.hum.stem).variant); if (s.length) { plan.hum.stem = s[0].id; plan.hum.stem = bestStem(cx, plan, { ...Ps, stems: s, defaults: { stem: s[0].id } }); } } else plan.hum.stem = bestStem(cx, plan, Ps); }
-  let best = null;
+  centreStem(cx, plan); let best = null;
   for (const hd of Ps.heads) for (const ec of hd.ecc && hd.ecc.length ? hd.ecc.map(val) : [0]) for (let dir = 0; dir < 360; dir += ec ? 15 : 360) for (const cut of resurf ? [-1, 0, 1] : [-3, -2, -1, 0, 1, 2]) {
     const p = { ...plan, hum: { ...plan.hum, head: hd.id, ecc: ec, eccDir: dir, cut } }, h = placeHumerus(cx, p), dev = dist(h.centre, nat.c), over = 2 * (h.R - nat.r);
     const cost = dev + 0.9 * Math.max(0, over) + 0.45 * Math.max(0, -over) + 0.35 * Math.abs(cut); // oversizing costs more than undersizing

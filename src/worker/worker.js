@@ -12,6 +12,7 @@
 //   {type:'muscles', plan, seq}                  -> muscles
 //   {type:'drr', view, plan, before, seq}        -> drr
 //   {type:'compare', plan, opts, seq}            -> compared
+//   {type:'demo', demo}                          -> summary   (age, sex, height, weight typed in by the user)
 //   {type:'print', plan, part, format, opts}     -> printed   (STL / 3MF of the planned position)
 // worker -> main also: {type:'progress', fraction, label}, {type:'error', message, during}
 import { StudyLoader } from '../dicom/index.js';
@@ -35,7 +36,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 self.onmessage = async (e) => {
   const m = e.data, f = handlers[m.type];
-  try { if (f) await f(m); } catch (err) { console.error(err); post({ type: 'error', during: m.type, code: err && err.code, message: (err && err.message) || String(err) }); }
+  try { if (f) await f(m); } catch (err) { console.error(err); post({ type: 'error', seq: m.seq, during: m.type, code: err && err.code, message: (err && err.message) || String(err) }); }
 };
 
 const handlers = {
@@ -75,22 +76,23 @@ const handlers = {
     out.tips = K.tipsFor(out.ctx);
     post({ type: 'evaluated', seq, plan, payload: out }, buffers(out.meshes));
   },
-  async rom({ plan, opts, seq }) {
-    const ev = evOf(plan); progress(0.1, 'Moving the arm'); await tick();
+  rom({ plan, opts, seq }) {
+    const ev = evOf(plan);
     const { R, out } = K.runRom(cx, plan, ev, opts || {}); motion = { R };
     post({ type: 'rom', seq, payload: out }, out.maps.map((m) => m.v.buffer));
   },
-  pose({ el, plane, er, seq }) { if (!motion) return; const r = K.romPose(motion.R, { el, plane, er }); post({ type: 'pose', seq, payload: r }); },
-  async muscles({ plan, seq }) { const ev = evOf(plan); progress(0.1, 'Working out the muscles'); await tick(); post({ type: 'muscles', seq, payload: K.muscleFunction(cx, plan, ev, cx.quality) }); },
+  pose({ el, plane, er, swing, seq }) { if (!motion) { post({ type: 'pose', seq, payload: null }); return; } const r = K.romPose(motion.R, { el, plane, er, swing }); post({ type: 'pose', seq, payload: r }); },
+  muscles({ plan, seq }) { const ev = evOf(plan); const f = K.muscleFunction(cx, plan, ev, cx.quality); const M = K.poseAt(cx, plan, { ghAbd: 30 }), c = cx.an.humerus.head.c; f.pose = { M, Hc: ev.h.centre, C: ev.C, contacts: null }; f.nativePose = { M, Hc: c, C: c }; post({ type: 'muscles', seq, payload: f }); },
+  demo({ demo, seq }) { Object.assign(cx.demo, demo); cx.sex = cx.demo.sex || null; post({ type: 'summary', seq, payload: K.summary(cx) }); }, // corrected or completed patient details
   drr({ view, plan, before, seq }) {
     let move = null, removed = null, P = null;
     if (plan && !before) { const ev = evOf(plan), M = K.poseAt(cx, plan, { ghAbd: 14 }), ed = K.humeralEdits(cx, ev.h); move = { M, from: ev.h.centre, to: ev.C }; removed = (p) => ed.some((e) => p.every((v, a) => v > e.box.min[a] && v < e.box.max[a]) && e.sdf(p) < 0); P = move; }
     const r = drr(cx, view, { move, removed }); post({ type: 'drr', seq, payload: { ...r, move: P, before: !!before } }, [r.gray.buffer]);
   },
   compare({ plan, opts, seq }) { const list = K.compareSpheres(cx, plan, opts || {}, (f, l) => progress(f, l)); post({ type: 'compared', seq, payload: list }); },
-  async print({ plan, part, format, opts }) {
+  async print({ plan, part, format, opts, seq }) {
     progress(0.1, 'Preparing the 3D print'); await tick();
-    const r = printModel(cx, plan, evOf(plan), { part, format, ...(opts || {}) }, (f, l) => progress(f, l)); post({ type: 'printed', payload: r }, [r.bytes.buffer]);
+    const r = printModel(cx, plan, evOf(plan), { part, format, ...(opts || {}) }, (f, l) => progress(f, l)); post({ type: 'printed', seq, payload: r }, [r.bytes.buffer]);
   },
 };
 

@@ -110,6 +110,8 @@ export class PlanViewer {
   }
   /** Pose of the humerus: rotation (row-major) about the joint. */
   setPose(p) { this.pose = p ? rigid(p.M, p.Hc, p.C) : null; if (this.mode === 'motion') { this.setArm(this.pose || this.restM, false); this.setContacts(p && p.contacts); } }
+  /** Place the humerus in any mode, without contacts (native joint in the muscle view). */
+  setArmPose(p) { this.setArm(rigid(p.M, p.Hc, p.C)); }
   setArm(M, animate = false) {
     const T = M || new THREE.Matrix4();
     if (animate) { const d = (m) => { const o = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() }; m.decompose(o.p, o.q, o.s); return o; }; this.anim = { a: d(this.arm.matrix), b: d(T), t0: performance.now(), ms: 420, M: T }; } else { this.anim = null; this.arm.matrix.copy(T); this.arm.matrixWorldNeedsUpdate = true; }

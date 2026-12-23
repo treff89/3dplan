@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- No outgoing connections are permitted at all (connect-src 'none'): the browser itself guarantees that scans opened
+     on this page cannot be sent anywhere. Everything is bundled; nothing is fetched at runtime. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="description" content="CT planning for reverse shoulder arthroplasty and pyrocarbon hemiarthroplasty in your browser. Nothing is uploaded.">
+<meta name="theme-color" content="#0f1318">
+<title>3dplan: shoulder arthroplasty planning from CT</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=%CSS_HASH%">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="3dplan home">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M21 5v18M21 8a7 7 0 0 0 0 12M11 10a8 8 0 0 0 0 9M10.500 19.500L8 27"/></g></svg>
+    <span class="brand-name">3dplan</span>
+  </a>
+  <span class="tagline">Reverse shoulder and pyrocarbon hemiarthroplasty, planned from CT</span>
+  <span class="spacer"></span>
+  <span class="privacy-pill" title="The page's security policy blocks every outgoing network request, so scans cannot leave this device.">Works offline, nothing uploaded</span>
+</header>
+
+<main>
+  <section id="intro" class="intro">
+    <h1>Plan a shoulder replacement from a CT</h1>
+    <p class="lede">Open a shoulder CT. The bones are separated, measured and fitted with an implant, and the arm is moved until something touches. You adjust from there.</p>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose CT files">
+      <p class="drop-title">Drop a CT here: DICOM files, a folder or a .zip</p>
+      <p class="drop-hint">Whole scapula, slices of 1 mm or less, bone or soft tissue kernel. The elbow does not need to be in the scan.</p>
+      <div class="drop-actions">
+        <button id="btn-files" type="button" class="btn primary">Choose files</button>
+        <button id="btn-folder" type="button" class="btn">Choose folder</button>
+        <button id="btn-plan" type="button" class="btn ghost">Open a saved plan</button>
+      </div>
+      <input id="in-folder" type="file" webkitdirectory multiple hidden>
+      <input id="in-files" type="file" multiple hidden>
+      <input id="in-plan" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="plan-note" class="alert note" hidden></p>
+    <div id="series" class="series" hidden>
+      <h2>Scans found</h2>
+      <div id="series-list" class="series-list"></div>
+      <div id="series-rejected" class="muted small"></div>
+      <div class="row gap wrap"><label class="fld inline"><span>Implant</span><select id="first-preset"></select></label><span class="spacer"></span><button id="btn-analyze" type="button" class="btn primary">Plan this scan</button></div>
+    </div>
+    <div id="side-pick" hidden></div>
+    <div id="progress" class="progress" hidden>
+      <div class="bar"><div id="bar" class="bar-fill"></div></div>
+      <p id="progress-label" role="status">Working</p>
+    </div>
+    <div id="intro-error" class="alert error" role="alert" hidden></div>
+    <details class="about">
+      <summary>How it works, sources and limits</summary>
+      <ul>
+        <li><b>Private.</b> There is no server. Files are read and analysed in this browser, and the page's security policy forbids every network connection. Plans are files you keep.</li>
+        <li><b>Bones.</b> A small neural network finds the scapula, humerus and clavicle, a watershed at full resolution separates them, and statistical shape models place the landmarks and fill in what the scan missed.</li>
+        <li><b>Native humeral version.</b> Measured at the epicondyles when the elbow is in the scan. Otherwise predicted from the shape of the upper humerus, as recent studies have shown to be possible, and always shown with its likely error.</li>
+        <li><b>Motion.</b> The new joint is moved as a ball joint until bone or implant touches, for the patient's own scapular posture and resting arm position. Soft tissue is not simulated, so real motion is smaller.</li>
+        <li><b>Muscles.</b> Attachments come from two published open shoulder models, scaled to this patient. Leverage is reliable enough to compare plans, not to predict strength.</li>
+        <li><b>Implant sizes.</b> Taken from public technique guides, catalogues, device registrations and patents. Dimensions that no source gives are estimates and are marked <span class="est">est.</span> wherever they are used.</li>
+        <li><b>Personal planning aid.</b> Not a medical device. Check every measurement on the images and against the manufacturer's templates.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="app" class="results" hidden>
+    <div class="stage">
+      <div class="views" role="tablist" aria-label="View">
+        <button type="button" class="vbtn on" data-view="plan" role="tab" aria-selected="true">3D plan</button>
+        <button type="button" class="vbtn" data-view="motion" role="tab" aria-selected="false">Motion</button>
+        <button type="button" class="vbtn" data-view="muscles" role="tab" aria-selected="false">Muscles</button>
+        <button type="button" class="vbtn" data-view="xray" role="tab" aria-selected="false">X-ray</button>
+        <button type="button" class="vbtn" data-view="slices" role="tab" aria-selected="false">Slices</button>
+        <span class="spacer"></span>
+      </div>
+      <div class="viewer" id="viewer">
+        <canvas id="gl"></canvas>
+        <div id="flat" class="flat" hidden><canvas id="xr"></canvas></div>
+        <div id="slices" class="slices" hidden></div>
+        <div id="tools" class="tools"></div>
+        <div id="hud" class="hud" role="status" hidden></div>
+        <div id="pop" class="imp-pop" hidden></div>
+        <p id="mouse-help" class="mouse-help"></p>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="panel-top">
+        <a class="brand mini" href="./" title="Start again"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M21 5v18M21 8a7 7 0 0 0 0 12M11 10a8 8 0 0 0 0 9M10.500 19.500L8 27"/></g></svg></a>
+        <b id="case-title">Shoulder</b><span class="spacer"></span>
+        <button id="btn-undo" type="button" class="btn small ghost" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="btn-redo" type="button" class="btn small ghost" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      </div>
+      <div id="tabs" class="tabs" role="tablist" aria-label="Panel"></div>
+      <div id="panel" class="panel"></div>
+    </aside>
+  </section>
+</main>
+<script src="app.js?v=%APP_HASH%"></script>
+</body>
+</html>
