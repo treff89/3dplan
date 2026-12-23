@@ -323,13 +323,15 @@ export function autoPlan(cx, presetId, prefs = {}) {
   if (pre.tag === 'hemi') return autoHemi(cx, { ...base, hum: { sys: pre.humerus } });
   const Gs = sysG(pre.glenoid), Hs = sysH(pre.humerus), g = an.glenoid, small = (prefs.sex || cx.sex) === 'F' || (!(prefs.sex || cx.sex) && g.height < 34);
   // glenosphere: anatomy first (glenoid height), then sex; must exist as a liner too
-  const liners = new Set(Hs.inserts.map((i) => val(i.d)).filter((d) => trayTakes(byId(Hs.trays, Hs.defaults.tray), d))), wantD = g.height < 31 ? 34 : small ? 36 : g.height > 38 ? 42 : 39;
-  const pick = (plate) => { const fit = Gs.spheres.filter((s) => liners.has(val(s.d)) && !s.poly && fits(plate, s)), pool = fit.length ? fit : Gs.spheres; return [...pool].sort((a, b) => Math.abs(val(a.d) - wantD) - Math.abs(val(b.d) - wantD) || Math.abs(val(a.cor) - 3.5) - Math.abs(val(b.cor) - 3.5) || val(a.ecc) - val(b.ecc)); }, S0 = pick(byId(Gs.baseplates, Gs.defaults.baseplate))[0];
+  const size = g.height < 31 ? 34 : small ? 36 : g.height > 38 ? 42 : 39, poly = size > 36 && Gs.spheres.some((s) => s.poly), wantD = poly ? (size > 40 ? 44 : 40) : size; // SMR and PRIMA: larger balls are the polyethylene ones, 40 and 44, on a metal liner
+  const liners = new Set(Hs.inserts.filter((i) => Boolean(i.metal) === poly).map((i) => val(i.d)).filter((d) => poly || trayTakes(byId(Hs.trays, Hs.defaults.tray), d)));
+  const own = (plate) => Gs.spheres.filter((s) => liners.has(val(s.d)) && Boolean(s.poly) === poly && fits(plate, s)), pick = (plate) => { const fit = own(plate), pool = fit.length ? fit : Gs.spheres; return [...pool].sort((a, b) => Math.abs(val(a.d) - wantD) - Math.abs(val(b.d) - wantD) || Math.abs(val(a.cor) - 3.5) - Math.abs(val(b.cor) - 3.5) || val(a.ecc) - val(b.ecc)); }, S0 = pick(byId(Gs.baseplates, Gs.defaults.baseplate))[0];
   const plan = { ...base, glen: { sys: Gs.key, plate: Gs.defaults.baseplate, sphere: S0.id, version: 0, tilt: 0, roll: 0, ap: 0, si: 0, depth: 0, augDir: 0, post: null, central: null, screws: {}, eccRoll: 0 }, hum: {} };
   // every plate in its best place; the one that needs least reaming and correction, on the most bone
   const V = clamp(g.inferiorVersion, -10, 2), I = clamp(g.inferiorIncl, -10, 0);
   let best = null;
-  const plates = Gs.baseplates.filter((b) => (val(b.d) || val(b.w)) / 2 <= g.width / 2 + 2.5 && (val(b.d) || val(b.h)) <= g.height + 2 && !(b.lat && val(b.lat) > 3.5) && !b.special), list = plates.length ? plates : [Gs.baseplates[0]];
+  const plates = Gs.baseplates.filter((b) => (val(b.d) || val(b.w)) / 2 <= g.width / 2 + 2.5 && (val(b.d) || val(b.h)) <= g.height + 2 && !(b.lat && val(b.lat) > 3.5) && !b.special), some = plates.length ? plates : [Gs.baseplates[0]];
+  const miss = (b) => (own(b).length ? Math.abs(val(pick(b)[0].d) - wantD) : 99), least = Math.min(...some.map(miss)), list = some.filter((b) => miss(b) <= least + 3); // a plate that only takes balls of another size is no choice
   const maxD = Math.max(...list.map((b) => val(b.d) || val(b.h)));
   for (const pl of list) {
     const r = (val(pl.d) || val(pl.h)) / 2, aug = pl.wedge ? val(pl.wedge.deg) : 0; if (aug && Math.hypot(I - g.inferiorIncl, V - g.inferiorVersion) < aug * 0.55) continue; // little to correct: no augment
@@ -358,7 +360,7 @@ function finishGlenoid(cx, plan) {
 export function refitPlate(cx, plan, plateId = plan.glen.plate) {
   const Gs = sysG(plan.glen.sys), Hs = sysH(plan.hum.sys), pl = byId(Gs.baseplates, plateId), old = byId(Gs.spheres, plan.glen.sphere), liners = new Set(Hs.inserts.map((i) => val(i.d))); plan.glen = placePlate(cx, plan, plateId).glen;
   if (!fits(pl, old)) { // this plate takes other glenospheres: the one nearest to the old
-    const s = Gs.spheres.filter((x) => fits(pl, x) && liners.has(val(x.d))).sort((a, b) => Math.abs(val(a.d) - val(old.d)) - Math.abs(val(b.d) - val(old.d)) || Math.abs(val(a.cor) - val(old.cor)) - Math.abs(val(b.cor) - val(old.cor)))[0]; if (s) { plan.glen.sphere = s.id; linerSet(plan, Hs, val(s.d)); }
+    const s = Gs.spheres.filter((x) => fits(pl, x) && liners.has(val(x.d))).sort((a, b) => Math.abs(val(a.d) - val(old.d)) - Math.abs(val(b.d) - val(old.d)) || (Boolean(a.poly) !== Boolean(old.poly)) - (Boolean(b.poly) !== Boolean(old.poly)) || Math.abs(val(a.cor) - val(old.cor)) - Math.abs(val(b.cor) - val(old.cor)))[0]; if (s) { plan.glen.sphere = s.id; linerSet(plan, Hs, val(s.d)); }
   }
   finishGlenoid(cx, plan); return plan;
 }

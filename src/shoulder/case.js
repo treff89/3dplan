@@ -3,7 +3,7 @@ import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpo
 import { analyzeAnatomy, median } from './anatomy.js';
 import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
-import { fits, trayFor } from '../implants/catalogue.js';
+import { fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
 import { romContext, romTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
@@ -135,11 +135,13 @@ function planWarnings(cx, plan, ev) {
   const w = [], g = ev.ge;
   if (g) {
     if (!ev.sizeMatch) w.push('The polyethylene does not match the glenosphere diameter.');
+    else if (!pairs(g.g.sphere, ev.h.insert)) w.push(g.g.sphere.poly ? 'A polyethylene glenosphere needs a metal liner.' : 'A metal liner needs a polyethylene glenosphere.');
+    if (!fits(g.g.plate, g.g.sphere)) w.push('The maker does not combine this glenosphere with this baseplate.');
     if (g.seat.pct < 50) w.push('Less than half of the baseplate rests on bone.');
     if (g.post && g.post.inside < 0.85) w.push('The central post or peg leaves the glenoid vault.');
     if (g.central && g.central.inside < 0.7) w.push('Much of the central screw lies outside bone.');
     if (g.screws.filter((s) => s.on && s.inside > 14).length < 2) w.push('Fewer than two peripheral screws hold more than 14 mm of bone.');
-    for (const s of g.screws) if (s.on && s.exit) w.push(`The ${{ S: 'superior', I: 'inferior', A: 'anterior', P: 'posterior' }[s.id]} screw projects more than 3 mm beyond the far cortex.`);
+    for (const s of g.screws) if (s.on && s.exit) w.push(`The ${holeName(g.g.screws.find((q) => q.id === s.id)).toLowerCase()} screw projects more than 3 mm beyond the far cortex.`);
     if (g.seat.reamMax > 7) w.push(`Reaming reaches ${r1(g.seat.reamMax)} mm deep: consider an augment, a graft or less correction.`);
   }
   if (ev.stem) { if (ev.stem.tight > 1.12) w.push('The stem is wider than the narrowest part of the canal: choose a smaller stem or ream.'); if (ev.breach && ev.breach.shaft.mm > 2) w.push(`The stem leaves the bone by ${r1(ev.breach.shaft.mm)} mm on the ${ev.breach.shaft.side} side: choose another size or move it.`); if (ev.breach && ev.breach.top.mm > 2.5) w.push(`Just below the cut, the ${plan.kind === 'reverse' && !ev.h.onlay ? 'cup' : 'top'} of the stem is ${r1(ev.breach.top.mm)} mm wider than the bone on the ${ev.breach.top.side} side: check the rim there, or move the stem.`); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }

@@ -277,7 +277,7 @@ const smrHoles = (r) => [{ id: 'S', x: r, y: 0 }, { id: 'I', x: -r, y: 0 }];
 const gSmr = {
   key: 'smr', name: 'SMR Reverse glenoid', maker: 'LimaCorporate',
   baseplates: [['sr', 'Small-R', 22, 28, true], ['s', 'Small', 22, 28, false], ['std', 'Standard', 25, 32, false]].map(([id, label, w, h, sr]) => ({ ...plate(id, `Metal-back ${label}`, { w: P(w, 'smrTT'), h: P(h, 'smrTT'), t: M(4, 'smrTT', `${MF}; the back is domed behind the centre`), post: smrPeg(sr) }), shape: 'truncated', sup: h, holes: smrHoles(h > 30 ? 9.6 : 9) }))
-    .concat([{ ...plate('l', 'Metal-back Large', { w: E(28, 'Graded from Small and Standard; the Large size was not found'), h: E(36, 'Graded from Small and Standard; the Large size was not found'), t: M(4, 'smrTT', MF), post: smrPeg(false) }), shape: 'truncated', sup: 36, holes: smrHoles(10.6) }]).map((x) => (x.id === 'sr' ? { ...x, family: 'sr' } : x))
+    .concat([{ ...plate('l', 'Metal-back Large', { w: E(28, 'Graded from Small and Standard; the Large size was not found'), h: E(36, 'Graded from Small and Standard; the Large size was not found'), t: M(4, 'smrTT', MF), post: smrPeg(false) }), shape: 'truncated', sup: 36, holes: smrHoles(10.6) }]).map((x) => (x.id === 'sr' || x.id === 'l' ? { ...x, family: x.id } : x))
     .concat([[7, 7.95, [17.1, 24.1, 29.1]], [10, 9.1, [16.1, 23.1, 28.1]], [15, 11, [14.1, 21.1, 26.1]], [19, 12.6, [12.5, 19.5, 24.5]]].flatMap(([deg, A, pegs]) => [false, true].map((x) => ({ ...plate(`w${deg}${x ? 'x' : ''}`, `Augmented 360 Ø27, ${deg}°${x ? ' X' : ''}`, {
       d: P(27, 'gudid'), t: P(2.7, 'smr360', 'Thin edge'), back: 'convex', backR: M(27.1, 'smr360', `The domed back reaches ${A} mm`), wedge: { ...wedge('full', P(deg, 'smr360')), at: x ? 45 : 0 }, post: post('peg', P(12, 'smr360'), pegs.map((l) => (deg === 10 ? E(l, 'Between the 7° and 15° plates') : P(l, 'smr360')))),
     }), backSag: 3.6, family: 'sr360', raise: M(-1.3, 'smr360', 'Its face lies lower than on the 4 mm standard plate'), special: x, holes: cross4(8), dome: true }))))
@@ -291,12 +291,13 @@ const gSmr = {
       [0, 1, 2, 3, 4, 5].map((p) => ({ ...sphere(`36${suf}${p ? '-l' + p : ''}`, `Ø36 ${lbl}${p ? ` +${p}` : ''}`, P(36, 'gudid'),
         P(round(smrLat[key][0] + p), 'smr', 'Centre of rotation from the glenoid surface, connector table'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null), fits: suf ? 'std' : p ? 'sr' : ['sr', 'sr360'] }))),
     ...[40].flatMap((d) => [['', 5.4, ['std']], ['r', 5.1, ['sr', 'sr360']]].map(([suf, c, f]) => ({ ...sphere(`${d}${suf}`, `Ø${d} metal${suf ? ', Small-R connector' : ''}`, P(d, 'gudid'), E(c, 'As the 36 mm sphere on the same connector'), noEcc('gudid'), cover0()), fits: f }))),
-    sphere('36e', 'Ø36 eccentric', P(36, 'gudid'), P(5.4, 'smr', 'Small/Std connector'), E(4, 'Secondary source: 4 mm offset from the metal-back axis'), cover0()),
-    ...[[0, 5.9], [2, 7.9], [4, 9.9]].map(([p, c]) => ({ poly: true, ...sphere(`40hp${p ? '-l' + p : ''}`, `Ø40 Reverse HP${p ? ` +${p}` : ''}`, P(40, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
-    ...[[0, 5.4], [2, 7.4]].map(([p, c]) => ({ poly: true, ...sphere(`44hp${p ? '-l' + p : ''}`, `Ø44 Reverse HP${p ? ` +${p}` : ''}`, P(44, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
+    { ...sphere('36e', 'Ø36 eccentric', P(36, 'gudid'), P(5.4, 'smr', 'Small/Std connector'), E(4, 'Secondary source: 4 mm offset from the metal-back axis'), cover0()), fits: ['std', 'sr'] },
+    // Reverse HP: the Large metal back takes the 44 only; 4 mm connectors not with the 44; the Augmented 360 plates take the neutral connector only
+    ...[[0, 5.9], [2, 7.9], [4, 9.9]].map(([p, c]) => ({ poly: true, fits: p ? ['std', 'sr'] : ['std', 'sr', 'sr360'], ...sphere(`40hp${p ? '-l' + p : ''}`, `Ø40 Reverse HP${p ? ` +${p}` : ''}`, P(40, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
+    ...[[0, 5.4], [2, 7.4]].map(([p, c]) => ({ poly: true, fits: p ? ['std', 'sr', 'l'] : ['std', 'sr', 'l', 'sr360'], ...sphere(`44hp${p ? '-l' + p : ''}`, `Ø44 Reverse HP${p ? ` +${p}` : ''}`, P(44, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
   ],
   defaults: { baseplate: 'std', sphere: '36s' },
-  note: 'Reverse HP uses a polyethylene glenosphere on a metal liner. The round Augmented 360 plates take the Small-R peg and the neutral Small-R connector only; put the thick side where the bone is worn most.',
+  note: 'Automatic plans use the metal 36 for small shoulders and the polyethylene Reverse HP 40 or 44, with its metal liner, for larger ones. The Large metal back takes the 44 only. The round Augmented 360 plates take the Small-R peg and the neutral Small-R connector only; put the thick side where the bone is worn most.',
 };
 
 // Zimmer Biomet Comprehensive: flat porous plate, central boss around the 6.5 mm screw
@@ -453,7 +454,7 @@ const gPrima = {
   spheres: [...[36, 40, 42].flatMap((d) => [5, 7, 9].flatMap((c) => [0, 4].map((e) => ({ ...sphere(`${d}-${c}${e ? 'e' : ''}`, `Ø${d}, ${c} mm connector${e ? ', 4 eccentric' : ''}`, P(d, 'gudid'), P(c, 'primaTT', 'Centre of rotation from the glenoid face on a flat plate'), e ? P(4, 'gudid') : noEcc('gudid'), cover0()), fits: primaFits(c) })))),
     ...[[40, 0], [44, 0], [44, 4]].flatMap(([d, e]) => [5, 7, 9].map((c) => ({ ...sphere(`v${d}-${c}${e ? 'e' : ''}`, `Ø${d} polyethylene, ${c} mm${e ? ', 4 eccentric' : ''}`, P(d, 'primaTT'), P(c, 'primaTT', 'Centre of rotation from the glenoid face on a flat plate'), e ? P(4, 'primaTT') : noEcc('primaTT'), cover0()), fits: primaFits(c), poly: true })))],
   defaults: { baseplate: '25m', sphere: '36-5' },
-  note: 'Superior and inferior screws: at least 20 mm on a flat plate, 26 mm on a wedge; without a central screw also one of 18 mm or more in front or behind. Connectors: 9 mm on flat plates only, 7 mm up to a 10° wedge. Polyethylene spheres need metal inserts.',
+  note: 'Superior and inferior screws: at least 20 mm on a flat plate, 26 mm on a wedge; without a central screw also one of 18 mm or more in front or behind. Connectors: 9 mm on flat plates only, 7 mm up to a 10° wedge. Automatic plans use the metal 36 for small shoulders and the polyethylene 40 or 44, with metal inserts, for larger ones.',
 };
 export const GLENOIDS = [gIsa, gFx, gAetos, gPerform, gAeq, gXtend, gSmr, gPrima, gComp, gEq, gTm, gRsp, gAff, gUr, gMed];
 for (const g of GLENOIDS) {

@@ -28,7 +28,7 @@ The same shapes are used in the 3D view, on the X-ray and slices, in the motion 
 | Aequalis Reversed II | Thick flat Ø29 or Ø25 disc, integral ribbed peg (15 or 25 mm) or central screw, four holes in a cross. | (used with Ascend Flex) |
 | Delta Xtend | Flat round metaglene with a slightly convex coated back, ribbed hollow peg; upper and lower locking screws with expanding heads. | 155° bowl sunk flush into the metaphysis. Monobloc cemented with a fin, or modular: epiphysis on a coated, fluted stem. |
 | Global Unite | (Delta Xtend metaglene) | Fracture epiphysis with a collar of twelve suture holes and side windows, on a stem with a trapezoidal top. |
-| SMR | Metal back with two straight sides and one large porous peg; or the round Augmented 360 plate with a 7, 10, 15 or 19° full wedge or 2 or 4 mm of extra thickness, holes in line with the wedge or turned by 45°. Connectors of 0 to 5 mm. | Modular: finned, cemented or long conical stem, separate flared reverse body in the metaphysis, liner in the body. |
+| SMR | Metal back with two straight sides and one large porous peg; or the round Augmented 360 plate with a 7, 10, 15 or 19° full wedge or 2 or 4 mm of extra thickness, holes in line with the wedge or turned by 45°. Connectors of 0 to 5 mm. | Modular: finned, cemented or long conical stem, separate flared reverse body in the metaphysis, liner in the body. Reverse HP: polyethylene sphere of 40 or 44 mm on a metal liner. The Large metal back takes the 44 only. |
 | Lima PRIMA | After the measurement chart and pictures in the technique guide B-1974-23-012-1: a drum with four lugs standing between the screw holes, porous dome, one-piece peg or modular peg of 12, 17, 25 or 30 mm; flat or with a 10, 15 or 20° wedge, cross or X screws. Connectors of 7 and 9 mm fit only the plates the maker allows. Metal or polyethylene spheres. | Short curved stem with an integral ring for a metal tray and polyethylene liner, or a metal insert for polyethylene spheres; drawn after the patent figures. |
 | Comprehensive | Thin flat disc, porous rim and back, large central hole with boss and 6.5 mm screw, four equal threaded holes. Augmented plates: 10, 20 or 30° full wedge. | Onlay: Micro (55 mm, the default), Mini, standard, long and fracture stems. The Micro and Mini outlines were checked against radiographs. 40 mm mini tray (default) or 44 mm tray entirely above the bone; the offset trays move the joint up and lateral, with the peg towards the medial tab. |
 | ZB Identity | (Comprehensive baseplates) | Convertible stem with its face a few millimetres below the cut. Inlay trays sink into the reamed metaphysis, onlay trays stand on the bone; 145° in total. |
@@ -44,9 +44,13 @@ The same shapes are used in the 3D view, on the X-ray and slices, in the motion 
 
 Choosing another baseplate, or pressing *Best position*, searches version (-10 to 3°), tilt (-10 to 0°), front/back, depth and the direction of the augment, and takes the position with the best mix of bone contact, little reaming, neutral alignment and a post that stays in bone. Plates whose wedge has one fixed direction (Equinoxe) keep it. On 16 shoulders the median contact of half wedges was 94%, against 43% when the plate was only swapped in place; full wedges reached 95% and flat plates 90%.
 
+## Which sphere SMR and PRIMA start with
+
+Small shoulders (women, a glenoid under 31 mm high, or under 34 mm when the sex is not given) start with the metal 36 mm sphere. Larger ones start with a polyethylene sphere and a metal liner: 40 mm, or 44 mm when the glenoid is higher than 38 mm. All other sizes can be chosen by hand.
+
 ## How low the humerus is cut
 
-The automatic plan starts at the anatomic neck with the thinnest tray and liner. If the arm would become more than 24 mm longer, the cut goes lower in steps of 0.5 mm: up to 5 mm, and up to 8 mm as long as the middle of the lesser tuberosity stays below the cut. It goes back up if the stem would leave the bone. These limits are a choice, not a published rule. On 16 shoulders and 20 systems, plans that lengthened the arm by more than 25 mm fell from 188 to 90 of 320, and median abduction fell by 0 to 5°.
+The automatic plan starts at the anatomic neck with the thinnest tray and liner. If the arm would become more than 24 mm longer, the cut goes lower in steps of 0.5 mm: up to 5 mm, and up to 8 mm as long as the middle of the lesser tuberosity stays below the cut. It goes back up if the stem would leave the bone. These limits are a choice, not a published rule. On 16 shoulders and 20 systems, plans that lengthened the arm by more than 25 mm fell from 188 to 94 of 320, and median abduction fell by 0 to 5°.
 
 ## Dimension counts
 

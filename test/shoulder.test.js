@@ -239,7 +239,7 @@ test('PRIMA: centre of rotation, pegs, connectors and liners as in the technique
   for (const b of G.baseplates) { const deg = b.wedge ? v(b.wedge.deg) : 0, q = structuredClone(p); q.glen.plate = b.id; q.glen.sphere = '40-5'; const g = placeGlenoid(cx, q), depth = g.centre.reduce((s, x, i) => s + (x - g.b[i]) * g.n[i], 0) + (deg ? (v(b.d) / 2) * Math.tan((deg * Math.PI) / 180) : 0); near(depth, want[deg], 0.06, `${b.id} centre of rotation`); }
   const by = (id) => G.baseplates.find((b) => b.id === id), sph = (id) => G.spheres.find((s) => s.id === id); assert.ok(fits(by('25m15'), sph('40-5')) && !fits(by('25m15'), sph('40-7')) && fits(by('28m10'), sph('v44-7')) && !fits(by('28m10'), sph('v44-9')) && fits(by('28m'), sph('v44-9')));
   const q = structuredClone(p); q.glen.plate = '28m'; q.glen.central = 30; q.glen.post = 17; assert.ok(placeGlenoid(cx, q).central); q.glen.post = 25; assert.equal(placeGlenoid(cx, q).central, null, 'long pegs have no hole for a central screw');
-  q.glen.sphere = 'v44-5'; K.autoHumerus(cx, q, H); const ins = H.inserts.find((i) => i.id === q.hum.insert); assert.ok(ins.metal && v(ins.d) === 44, `metal insert for a polyethylene ball: ${ins.id}`); assert.equal(q.hum.tray, 'n'); assert.ok(!sph(p.glen.sphere).poly && p.hum.tray !== 'n');
+  q.glen.sphere = 'v44-5'; K.autoHumerus(cx, q, H); const ins = H.inserts.find((i) => i.id === q.hum.insert); assert.ok(ins.metal && v(ins.d) === 44, `metal insert for a polyethylene ball: ${ins.id}`); assert.equal(q.hum.tray, 'n');
 });
 
 test('Perform fracture stems: printed length from the collar to the tip, and liners of the right size', () => {
@@ -250,4 +250,18 @@ test('Perform fracture stems: printed length from the collar to the tip, and lin
 
 test('a plan saved with the one-piece 15 degree PRIMA plate of version 1.4 opens with the modular one', async () => {
   const { cleanPlan } = await import('../src/app/planfile.js'), p = autoPlan(cx, 'prima'); p.glen.plate = '25s15'; assert.equal(cleanPlan(JSON.parse(JSON.stringify(p))).glen.plate, '25m15');
+});
+
+test('SMR and PRIMA: metal 36 for a small shoulder, polyethylene 40 or 44 on a metal liner for a larger one', () => {
+  const as = (height, sex) => { const c = { ...cx, sex, an: { ...cx.an, glenoid: { ...cx.an.glenoid, height, width: height * 0.76 } } }; return (id) => { const p = autoPlan(c, id, { sex }), G = sysG(p.glen.sys), H = K.sysH(p.hum.sys); return { p, ball: G.spheres.find((s) => s.id === p.glen.sphere), plate: G.baseplates.find((b) => b.id === p.glen.plate), liner: H.inserts.find((i) => i.id === p.hum.insert) }; }; };
+  for (const [height, sex, d, poly] of [[33, 'F', 36, false], [36, 'M', 40, true], [40, 'M', 44, true]]) for (const id of ['smr', 'prima']) {
+    const { ball, plate, liner } = as(height, sex)(id), what = `${id}, glenoid ${height} mm: ${ball.id} on ${plate.id} with ${liner.id}`;
+    assert.equal(K.val(ball.d), d, what); assert.equal(Boolean(ball.poly), poly, what); assert.equal(Boolean(liner.metal), poly, what); assert.equal(K.val(liner.d), d, what); assert.ok(fits(plate, ball), what); if (plate.id === 'l') assert.equal(d, 44, what);
+  }
+  for (const id of ['equinoxe', 'medacta', 'univers', 'comprehensive', 'perform']) { const { ball, plate } = as(40, 'M')(id); assert.ok(!ball.poly && fits(plate, ball), `${id}: ${ball.id} on ${plate.id}`); }
+});
+
+test('combinations that the maker excludes give a warning', () => {
+  const p = autoPlan(cx, 'smr'), text = (q) => K.evaluatePlan(cx, q).out.warnings.join(' '); assert.doesNotMatch(text(p), /maker does not combine|needs a/);
+  const q = structuredClone(p); q.glen.plate = 'l'; q.glen.sphere = '40'; q.hum.insert = '40-0'; assert.match(text(q), /maker does not combine/); q.glen.sphere = '44hp'; q.hum.insert = 'hp44s'; assert.doesNotMatch(text(q), /maker does not combine|needs a/); q.glen.sphere = '40hp'; q.hum.insert = '40-0'; assert.match(text(q), /polyethylene glenosphere needs a metal liner/);
 });

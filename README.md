@@ -39,6 +39,8 @@ Reverse: MoveUp isa Inlay and Onlay, FX Humelock II, FX V135, Smith+Nephew AETOS
 Delta Xtend, Global Unite, SMR, PRIMA, Comprehensive, ZB Identity, Equinoxe, Trabecular Metal Reverse, RSP with AltiVate, Affinis Inverse, Univers Revers, Medacta Shoulder System.
 Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
 
+For SMR and PRIMA, automatic plans use the metal 36 mm sphere in small shoulders and the polyethylene 40 or 44 mm sphere, with a metal liner, in larger ones.
+
 Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
 [`src/implants/catalogue.js`](src/implants/catalogue.js) is marked **published**, **measured** or **estimated**. Estimated ones show an
 `est.` tag in the app and are listed in the PDF. The reasoning and sources are in [`research/implant-dimensions.md`](research/implant-dimensions.md).
@@ -103,7 +105,7 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
 - The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about one in five of 168 test pairs (21 systems, 8 people). Check the filling on the slices, or template it.
-- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. About a quarter of the test plans still lengthened the arm by more than 25 mm, most of all with Ascend Flex (median 31 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
+- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. Nearly a third of the test plans still lengthened the arm by more than 25 mm, most of all with Ascend Flex (median 31 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
 - Stem depth from front to back is rarely published. The warning that a stem or cup is wider than the bone depends on it, so look at the slices as well.
 
 ## Development
