@@ -3,7 +3,7 @@
 CT-based planning for **reverse shoulder arthroplasty** and **pyrocarbon hemiarthroplasty**, entirely in the browser.
 For personal use. It is a planning aid, not a medical device: the surgeon checks and decides everything.
 
-Open the page, drop in a shoulder CT (a DICOM folder or a zip), and a first plan is ready after about half a minute.
+Open the page, drop in a shoulder CT (a DICOM folder or a zip), and a first plan is ready in less than a minute.
 
 ![Planned reverse shoulder](docs/plan.jpg)
 
@@ -29,7 +29,9 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 | **Alignment** | Live measurements against evidence-based targets: version, tilt, overhang, seating, lateralisation, lengthening, LSA, DSA, stem filling and more, each with its source. |
 | **Motion** | Abduction, adduction, flexion, extension and rotations until bone or implant touches, with the contact points in 3D. Elevation is also tested with the arm turned from 60° internal to 60° external rotation, with the bone that stops it: acromion, glenoid or coracoid. |
 | **Resting position** | The arm rests at an adjustable abduction angle (HARA) on a scapula in the patient's posture type. One click normalises both, so that plans and patients can be compared. |
-| **Muscles** | Fat and size of the cuff and deltoid in the scan; length, leverage and capacity of each muscle before and with the plan. |
+| **Balance** | One card weighs motion (the scapula taking its share, with seven daily tasks), muscle tension, load on the acromion and scapular spine, stability and clearance against the patient's own shoulder. After every change it says in words what that change did. |
+| **Advice** | *Suggest changes* tries about 15 nearby changes one at a time and lists what each gives and takes, with a button to use it, and what happens if theatre ends up a little off the plan. *Fine-tune for this patient* searches further. Warnings and tips name their source. |
+| **Muscles** | Fat and size of the cuff and deltoid in the scan; length, leverage and capacity of each muscle before and with the plan. The deltoid is divided into 32 strands: their tension is shown along the origin and in 3D, and the load they put on the bone from the base of the scapular spine to the tip of the acromion. |
 | **X-ray and slices** | Radiographs computed from the CT with the implants on them, and CT slices along the implants. |
 | **Files** | PDF summary, all plans for the scan as JSON (settings only: no images, no name), and 3MF or STL of the final position for 3D printing, as two models: scapula with baseplate and sphere, humerus with stem, tray and liner. |
 
@@ -47,6 +49,9 @@ These are the preferences of the surgeon this was made for, not published rules.
 - **Clearance** of at least 3 mm below the glenoid against notching, from the position of the baseplate, an eccentric sphere, or both.
 - **Sphere**: small (36 mm, or the nearest size of the system), with at least 4 mm of lateralisation and no more than needed. In a skeletally large patient (glenoid over 40 mm high, or 183 cm tall) larger spheres are tested too. One is taken if it frees at least 20° more motion in all (elevation, external rotation, extension and adduction) without a longer arm or less contact. For SMR and PRIMA the larger ones are the polyethylene 40 and 44 with a metal liner.
 - **Stem**: the shortest uncemented one that fits, never stemless. Global Unite, a fracture system, keeps its standard length.
+- **Then a search for this shoulder.** About 15 variations of tray offset, neck angle, sphere offset, plate height, cut and stem rotation are tried, and the ones that improve the balance are taken. The size of the sphere stays small outside a large skeleton; if a larger one would help much more, the page says so and leaves the choice to you. No step may cost motion that can be felt unless the gain is large. The page lists what was changed and why.
+
+What the search is built on, 160 full searches over 20 systems, is in [`research/optimal-configurations.md`](research/optimal-configurations.md); how the muscle and bone model works, and how it compares with published measurements, in [`research/muscle-model.md`](research/muscle-model.md).
 
 Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
 [`src/implants/catalogue.js`](src/implants/catalogue.js) is marked **published**, **measured** or **estimated**. Estimated ones show an
@@ -58,7 +63,7 @@ Always check with the maker's templates.
 
 ![Baseplates, some of the augmented and modular plates, and humeral components of all systems](docs/implants.jpg)
 
-Known gaps: liner heights and medial offsets are mostly unpublished; isa Onlay, Medacta, Identity and some AETOS stem lengths, the RSP centre of rotation, the RSP modular plate, the PRIMA metal inserts and the Large SMR baseplate are inferred. Some components are left out because no dimensions were found, such as Ascend Flex retentive liners; the full list is in [`research/implant-dimensions.md`](research/implant-dimensions.md).
+Known gaps: liner heights and medial offsets are mostly unpublished; Identity and some AETOS stem lengths, the depth of retentive and high mobility liners in several systems, the RSP modular plate, the PRIMA metal inserts and the Large SMR baseplate are inferred. Some components are left out because no dimensions were found, such as the SMR lateralising liners; the full list is in [`research/implant-dimensions.md`](research/implant-dimensions.md).
 
 ## Privacy
 
@@ -110,11 +115,11 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 
 - Motion stops at contact of bone or implant. Muscles, capsule and scars are not simulated, so real motion is smaller.
 - A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
-- Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
+- Muscle and bone load results are estimates from a generic model fitted to the patient: useful to compare plans, not to predict strength or a fracture. The trapezius, capsule and scars are not in it. Published studies disagree on whether glenoid lateralisation loads the acromion; this model says it does, by about 1% per mm.
 - CT density is not calibrated and differs between scanners.
 - The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about one in five of 168 test pairs (21 systems, 8 people). Check the filling on the slices, or template it.
-- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. In 152 test plans 13 still lengthened the arm by more than 25 mm, 7 of them with Ascend Flex (median 30 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
-- Small spheres with modest clearance give less simulated motion than larger or lower ones: in the same plans external rotation was 47° instead of 60°, extension 32° instead of 46°. *Compare spheres* shows what another size would change.
+- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. In 160 test plans 25 still lengthened the arm by more than 25 mm, 9 of them with Ascend Flex (median 26 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
+- The best configurations come from simulations on eight people without shoulder surgery. No patient outcome stands behind them, and planning software in general predicts the motion of a patient poorly.
 - Stem depth from front to back is rarely published. The warning that a stem or cup is wider than the bone depends on it, so look at the slices as well.
 
 ## Development

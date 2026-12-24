@@ -1,6 +1,6 @@
 // Adjustment controls for each implant component, used in the side panel and in the pop-over next to a clicked implant.
 // Every control changes a copy of the plan through app.change(fn); the worker then measures the new plan.
-import { fits, pairs, centralLengths, trayTakes, turnedHoles, holeName, glenoid, screwKind, humerus, hemi, val } from '../implants/catalogue.js';
+import { faceFits, fits, pairs, centralLengths, trayTakes, turnedHoles, holeName, glenoid, screwKind, humerus, hemi, val } from '../implants/catalogue.js';
 import { el, stepper, pickRow, check, words, fmt } from './dom.js';
 
 export const COMPONENTS = { baseplate: 'Baseplate', screws: 'Screws', sphere: 'Glenosphere', stem: 'Stem', liner: 'Tray and liner', head: 'Pyrocarbon head' };
@@ -74,12 +74,13 @@ export function controlsFor(app, comp) {
     ];
   }
   if (comp === 'liner') {
-    const hs = humerus(H.sys), ball = by(glenoid(G.sys).spheres, G.sphere), D = val(ball.d), stm = hs.stems && by(hs.stems, H.stem), right = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i)), own = right.filter((i) => !i.meta || !stm || !stm.meta || i.meta === stm.meta), ins = own.length ? own : right, i = by(hs.inserts, H.insert), tr = by(hs.trays, H.tray), fit = ins.length ? ins : hs.inserts, plain = fit.filter((x) => !x.constrained), con = fit.filter((x) => x.constrained);
+    const hs = humerus(H.sys), ball = by(glenoid(G.sys).spheres, G.sphere), D = val(ball.d), stm = hs.stems && by(hs.stems, H.stem), right = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i)), own = right.filter((i) => !i.meta || !stm || !stm.meta || i.meta === stm.meta), ins = own.length ? own : right, i = by(hs.inserts, H.insert), tr = by(hs.trays, H.tray), fit0 = ins.length ? ins : hs.inserts, may = fit0.filter((x) => !tr.only || tr.only(x)), fit = may.length ? may : fit0, plain = fit.filter((x) => !x.constrained && !x.special), low = fit.filter((x) => x.special), con = fit.filter((x) => x.constrained);
     return [
       hs.trays.length > 1 && pickRow('Tray', opt(hs.trays.filter((x) => trayTakes(x, D, ball.poly))), tr.id, (v) => set((p) => { p.hum.tray = v; }), estTag(tr)),
       val(tr.ecc) > 0 && tr.dir == null && stepper('Tray offset towards', H.trayDir, { step: 15, min: -360, max: 360, show: dirWord(around) }, (v) => set((p) => { p.hum.trayDir = v; })),
-      pickRow('Liner', con.length ? [{ group: 'Standard', items: opt(plain) }, { group: 'Constrained', items: opt(con) }] : opt(plain), i.id, (v) => set((p) => { p.hum.insert = v; }), estTag(i)),
-      hs.faceDeg.length > 1 && i.angle == null && pickRow('Neck angle', opt(hs.faceDeg), H.face, (v) => set((p) => { p.hum.face = v; }), estTag(by(hs.faceDeg, H.face))),
+      pickRow('Liner', con.length || low.length ? [{ group: 'Standard', items: opt(plain) }, ...(low.length ? [{ group: 'Shallow, for more motion', items: opt(low) }] : []), ...(con.length ? [{ group: 'Constrained', items: opt(con) }] : [])] : opt(plain), i.id, (v) => set((p) => { p.hum.insert = v; }), estTag(i)),
+      hs.faceDeg.length > 1 && i.angle == null && pickRow('Neck angle', opt(hs.faceDeg.filter((f) => f.id === H.face || faceFits(f, D, stm))), H.face, (v) => set((p) => { p.hum.face = v; }), estTag(by(hs.faceDeg, H.face))),
+      i.special && el('p', { class: 'small muted' }, 'A shallower liner gives more motion and resists dislocation less.'),
       i.constrained && el('p', { class: 'small muted' }, 'A constrained liner resists dislocation and gives less motion.'),
     ];
   }

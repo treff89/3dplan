@@ -79,7 +79,8 @@ export function movingPoints(cx, plan, ev, { cell = 1.8, reach = 80 } = {}) {
 
 export function romContext(cx, plan, ev, opts = {}) {
   const o = { ...ROM_DEFAULTS, ...(plan.rom || {}), ...opts };
-  return { cx, plan, ev, o, f: obstacleField(cx, plan, ev, o.coarse ? { vox: 2 } : {}), body: movingPoints(cx, plan, ev, o.coarse ? { cell: 2.6 } : {}), N: transpose(humeralBasis(cx.an, plan.nativeRetro ?? 26)), C: ev.C };
+  const key = `${o.coarse ? 2 : 1}|${ev.C.map((v) => v.toFixed(2))}|${JSON.stringify(plan.glen || null)}`; if (!cx.obst || cx.obst.key !== key) cx.obst = { key, f: obstacleField(cx, plan, ev, o.coarse ? { vox: 2 } : {}) }; // unchanged while only the humeral side moves
+  return { cx, plan, ev, o, f: cx.obst.f, body: movingPoints(cx, plan, ev, o.coarse ? { cell: 2.6 } : {}), N: transpose(humeralBasis(cx.an, plan.nativeRetro ?? 26)), C: ev.C };
 }
 
 /** World rotation of the humerus (about the joint centre) for an arm position; scapular rhythm optionally shares the elevation. */

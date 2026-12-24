@@ -3,7 +3,7 @@
 //   version  + anteversion, - retroversion (relative to the scapular axis: trigonum to glenoid centre)
 //   tilt     + superior, - inferior (relative to the supraspinatus fossa line)
 import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mvec, mmul, colsOf, transpose, RAD, DEG } from './vec.js';
-import { glenoid as sysG, fits, pairs, centralLengths, trayFor, trayTakes, turnedHoles, holesOf, screwKind, humerus as sysH, hemi as sysP, PRESETS, val } from '../implants/catalogue.js';
+import { glenoid as sysG, faceFits, fits, pairs, centralLengths, trayFor, trayTakes, turnedHoles, holesOf, screwKind, humerus as sysH, hemi as sysP, PRESETS, val } from '../implants/catalogue.js';
 import { backSurface, cupMouth, glenPoint, plateEdge, stemPoints, wedgeReach } from '../implants/geometry.js';
 import { SCAP, HUM } from './segment.js';
 import { nearest, sample } from './grid.js';
@@ -180,7 +180,7 @@ export function placeHumerus(cx, plan) {
   const sys = hemi ? sysP(H.sys) : sysH(H.sys);
   const stemless = sys.type === 'stemless' || sys.type === 'resurfacing';
   const stem = !stemless && sys.stems ? byId(sys.stems, H.stem) : null;
-  const cutDeg = val(stem && stem.angle != null ? stem.angle : sys.cutDeg) || h.nsa;
+  const own = !hemi && sys.faceDeg ? byId(sys.faceDeg, H.face) : null, cutDeg = val(stem && stem.angle != null ? stem.angle : own && own.cut ? own.cut : sys.cutDeg) || h.nsa;
   const k = stemless && sys.type === 'resurfacing' ? h.neck.n : neckDir(a, m, cutDeg), e = unit(perpTo(m, k)), w = cross(k, e);
   // the stem turns about the shaft axis at the level of the cut, so that tilting it moves the tip and not the joint
   const at = madd(h.axisPoint, a0, dot(sub(h.neck.c, h.axisPoint), a0)), base = add(at, add(mul(m0, H.ml || 0), mul(unit(cross(a0, m0)), H.ap || 0))), onCut = madd(h.neck.c, k, H.cut || 0);
@@ -424,14 +424,14 @@ export function placePlate(cx, plan, plateId, rise = 0, seed = null) {
 /** Stem size from the canal, face, and the thinnest construct that restores tension. */
 export function autoHumerus(cx, plan, Hs) {
   const ball = byId(sysG(plan.glen.sys).spheres, plan.glen.sphere), D = val(ball.d), def = Hs.defaults;
-  const ins = Hs.inserts.filter((i) => val(i.d) === D && !i.constrained && pairs(ball, i));
+  const ins = Hs.inserts.filter((i) => val(i.d) === D && !i.constrained && !i.special && pairs(ball, i));
   plan.hum = { sys: Hs.key, stem: def.stem, tray: def.tray, insert: (ins[0] || byId(Hs.inserts, def.insert)).id, face: def.face, retro: 20, varus: 0, flex: 0, cut: 0, ml: 0, ap: 0, trayDir: 0, spacer: 0 };
   plan.hum.tray = trayFor(Hs, def.tray, D, ball.poly);
   if (Hs.stems) fitStem(cx, plan, Hs);
   linerSet(plan, Hs, D);
   centreTray(cx, plan, Hs);
   // thinnest first; thicker only while the arm would be shortened
-  const opts = []; for (const t of Hs.trays.filter((x) => trayTakes(x, D, ball.poly) && val(x.d) === val(byId(Hs.trays, plan.hum.tray).d) && !x.inlay === !byId(Hs.trays, plan.hum.tray).inlay && (x.dir ?? 0) === (byId(Hs.trays, plan.hum.tray).dir ?? 0) && Math.abs((val(x.ecc) || 0) - (val(byId(Hs.trays, plan.hum.tray).ecc) || 0)) < 0.01)) for (const i of insertsFor(plan, Hs, D)) opts.push({ t: t.id, i: i.id, h: (val(t.h) || 0) + val(i.h) });
+  const opts = []; for (const t of Hs.trays.filter((x) => trayTakes(x, D, ball.poly) && !x.special && !x.only && val(x.d) === val(byId(Hs.trays, plan.hum.tray).d) && !x.inlay === !byId(Hs.trays, plan.hum.tray).inlay && (x.dir ?? 0) === (byId(Hs.trays, plan.hum.tray).dir ?? 0) && Math.abs((val(x.ecc) || 0) - (val(byId(Hs.trays, plan.hum.tray).ecc) || 0)) < 0.01)) for (const i of insertsFor(plan, Hs, D)) opts.push({ t: t.id, i: i.id, h: (val(t.h) || 0) + val(i.h) });
   opts.sort((a, b) => a.h - b.h);
   for (const o of opts) { plan.hum.tray = o.t; plan.hum.insert = o.i; if (evaluate(cx, plan).distalisation >= 8) break; if (o === opts[opts.length - 1]) { plan.hum.tray = opts[0].t; plan.hum.insert = opts[0].i; } }
   // still too long with the thinnest construct: cut lower, but only as far as needed
@@ -443,6 +443,17 @@ export function autoHumerus(cx, plan, Hs) {
   const ok = Math.max(1.5, settle(-LOW_CUT) + 1); while (settle(cut) > ok && cut < -LOW_CUT) cut = Math.min(-LOW_CUT, cut + 1); // not so deep that the wide part of the stem leaves the bone
   return plan;
 }
+/** Distance of the tray's middle from the middle of the cut bone (mm). */
+export function trayOff(cx, h) { const m = cutMiddle(cx, h), d = sub(h.q, h.cutPoint); return Math.hypot(dot(d, h.e) - m[0], dot(d, h.w) - m[1]); }
+/** Another cut height (mm above the anatomic neck; negative: lower) with the stem, liner and tray fitted to it again. */
+export function recut(cx, plan, cut) {
+  const Hs = sysH(plan.hum.sys), was = plan.hum, D = val(byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).d); plan.hum = { ...was, cut }; if (!Hs.stems) return plan;
+  fitStem(cx, plan, Hs, byId(Hs.stems, was.stem)); const l = insertsFor(plan, Hs, D), now = byId(Hs.inserts, was.insert); if (l.length && !l.includes(now)) plan.hum.insert = l.reduce((m, i) => (Math.abs(val(i.h) - val(now.h)) < Math.abs(val(m.h) - val(now.h)) ? i : m)).id; centreTray(cx, plan, Hs); return plan;
+}
+/** The plate `rise` mm above the lower rim, in its best place there. */
+export function raisePlate(cx, plan, rise) { const f = placePlate(cx, plan, plan.glen.plate, rise, plan.glen); plan.glen = { ...plan.glen, ...f.glen, post: plan.glen.post, central: plan.glen.central, screws: plan.glen.screws }; return plan; }
+export function plateRise(cx, plan) { const g = cx.an.glenoid, pl = byId(sysG(plan.glen.sys).baseplates, plan.glen.plate), r = (val(pl.d) || val(pl.h)) / 2; return plan.glen.si - Math.round((g.infEdge + r - 0.5 - g.circle.c[1]) * 2) / 2; }
+export { finishGlenoid, linerSet };
 /** Automatic cuts below the anatomic neck (mm): up to 5, and to 8 as far as the middle of the lesser tuberosity, so that the lower half of the subscapularis keeps its bone.
  *  5 is always allowed because the landmark is not exact: the two sides of a person gave limits up to 5 mm apart. */
 const LONG_ARM = 24, LOW_CUT = 3;
@@ -451,18 +462,20 @@ export function lowestCut(cx, plan) { const h = placeHumerus(cx, withHum(plan, {
 function cutMiddle(cx, h) { let n = 0, x = 0, y = 0; const c = madd(h.cutPoint, h.k, -1.5); for (let i = -34; i <= 34; i += 2) for (let j = -34; j <= 34; j += 2) if (isHum(cx, add(c, add(mul(h.e, i), mul(h.w, j))))) { n++; x += i; y += j; } return n > 40 ? [x / n, y / n] : [0, 0]; }
 /** Eccentric trays that can be turned freely: the offset and direction that bring the tray over the middle of the cut bone. */
 export function centreTray(cx, plan, Hs) {
-  const now = byId(Hs.trays, plan.hum.tray), list = Hs.trays.filter((t) => t.dir == null && !t.inlay === !now.inlay && Math.abs(val(t.h) - val(now.h)) < 0.1 && val(t.d) === val(now.d)); if (now.dir != null || !list.some((t) => val(t.ecc) > 0)) return;
+  const now = byId(Hs.trays, plan.hum.tray), list = Hs.trays.filter((t) => t.dir == null && (t === now || (!t.special && !t.only)) && !t.inlay === !now.inlay && Math.abs(val(t.h) - val(now.h)) < 0.1 && val(t.d) === val(now.d)); if (now.dir != null || !list.some((t) => val(t.ecc) > 0)) return;
   const h0 = placeHumerus(cx, withHum(plan, { tray: list.find((t) => !val(t.ecc)) ? list.find((t) => !val(t.ecc)).id : now.id, trayDir: 0 })), m = cutMiddle(cx, h0), d = sub(h0.seat, h0.cutPoint), s = [dot(d, h0.e), dot(d, h0.w)]; let best = null;
   for (const t of list) { const ec = val(t.ecc) || 0; for (let a = 0; a < 360; a += ec ? 15 : 360) { const c = Math.hypot(s[0] + ec * Math.cos(a * RAD) - m[0], s[1] + ec * Math.sin(a * RAD) - m[1]) + 0.2 * ec; if (!best || c < best.c) best = { c, id: t.id, a }; } }
   plan.hum.tray = best.id; plan.hum.trayDir = best.a;
 }
 /** Liners of a sphere size that fit the chosen stem (size groups such as "1/2", "S"/"L" and the face angle). */
 export function insertsFor(plan, Hs, D, constrained = false) {
-  const st = Hs.stems ? byId(Hs.stems, plan.hum.stem) : null, ball = plan.glen && byId(sysG(plan.glen.sys).spheres, plan.glen.sphere), all = Hs.inserts.filter((i) => val(i.d) === D && Boolean(i.constrained) === constrained && pairs(ball, i));
+  const st = Hs.stems ? byId(Hs.stems, plan.hum.stem) : null, ball = plan.glen && byId(sysG(plan.glen.sys).spheres, plan.glen.sphere), tray = byId(Hs.trays, plan.hum.tray), all = Hs.inserts.filter((i) => val(i.d) === D && Boolean(i.constrained) === constrained && !i.special && pairs(ball, i) && (!tray || !tray.only || tray.only(i)));
   const same = all.filter((i) => !i.meta || !st || !st.meta || i.meta === st.meta), off = (i) => (i.angle == null ? 0 : Math.abs((st && st.angle ? val(st.angle) : val(Hs.cutDeg)) + val(i.angle) - 145)), least = Math.min(...(same.length ? same : all).map(off)), good = (same.length ? same : all).filter((i) => off(i) <= least + 0.1); // angled inserts: 145 degrees in all
   return good.sort((a, b) => val(a.h) - val(b.h));
 }
-function linerSet(plan, Hs, D) { plan.hum.tray = trayFor(Hs, plan.hum.tray, D, byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).poly); const l = insertsFor(plan, Hs, D); if (l.length && !l.some((i) => i.id === plan.hum.insert)) plan.hum.insert = l[0].id; }
+/** Keeps the neck angle only if it exists for this sphere and stem. */
+export function faceSet(plan, Hs) { const f = byId(Hs.faceDeg, plan.hum.face), D = val(byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).d), st = Hs.stems && byId(Hs.stems, plan.hum.stem); if (!faceFits(f, D, st)) plan.hum.face = (Hs.faceDeg.find((x) => faceFits(x, D, st)) || f).id; }
+function linerSet(plan, Hs, D) { faceSet(plan, Hs); plan.hum.tray = trayFor(Hs, plan.hum.tray, D, byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).poly); const l = insertsFor(plan, Hs, D); if (l.length && !l.some((i) => i.id === plan.hum.insert)) plan.hum.insert = l[0].id; }
 
 /** Sizes to choose from. Asked for a better size of `like`: its own family. Automatic: the families of uncemented stems for the canal, shortest first, never stemless; systems for fractures keep their usual length. */
 function stemChoice(sys, like = null) {

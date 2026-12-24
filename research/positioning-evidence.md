@@ -89,6 +89,39 @@ Conventions: anteversion positive; superior inclination positive; inclination 0 
 
 Population matters: these sources are small or from single populations. A cadaver CT series gave inclination 13 ± 7° (10.1186/s12891-016-1373-4).
 
+## Muscle tension and load on the bone (search of 24 December 2026)
+
+106 papers on muscles and stress fractures, 157 on positioning and motion and 133 on single implant systems were recorded, most of them from the abstract only. The ones used in the app are in `refs.json` with a checked quote.
+
+- **Deltoid force and joint load.** Glenoid lateralisation of 10 mm raised deltoid force from 61 to 70% and joint load from 53 to 70% of body weight; a 6 mm thicker cup raised them from 65 to 68% and from 60 to 64%; humeral lateralisation lowered deltoid force (7 cadavers; 10.1007/s11999-015-4526-0). A lower centre of rotation gives the deltoid more leverage, a more lateral one less (10.1016/j.jse.2018.12.018).
+- **Fibre length.** Front and middle deltoid at rest: 1.24 to 1.29 of their best length with a medial glenoid, 1.14 with a lateral glenoid and medial humerus, which is close to the native shoulder (model; 10.1016/j.jse.2023.05.035). Beyond the best length the muscle pulls less and resists more.
+- **Moving only the humerus down** raised deltoid force by up to 24% and cuff force by up to 37% per 5 mm (8 cadavers; 10.1016/j.jse.2024.07.055). That is not the same as lowering the centre of rotation, which adds leverage.
+- **Acromion and spine, glenoid lateralisation: mostly up.** Stress rose by 17% (10.1016/j.jse.2016.04.011) and by 16 to 21% over 10 mm (10.1177/1758573220910093), and by 37% from 3 to 9 mm (10.1177/24715492241291311); strain rose only beyond 5 mm (10.1177/1758573220935567). **Against:** no effect in two cadaver studies (10.1016/j.jbiomech.2025.113112, 10.1016/j.jseint.2022.08.010) and none up to 8 mm in a clinical series (10.1016/j.jse.2023.11.018).
+- **Lengthening** beyond 25 mm: +79 microstrain in the acromion per mm (10.1016/j.jse.2020.04.004). Lowering the centre of rotation itself lowered stress by 3 to 5% per 5 mm.
+- **Humeral lateralisation: conflicting.** Strain fell by up to 34% (10.1016/j.jse.2020.06.011), but onlay trays, which lengthen as well, raised it. Onlay stems had more spine fractures than inlay ones (11.9 against 4.7%; 10.1016/j.jse.2020.03.036).
+- **Coracoacromial ligament.** Cutting it raised strain in the spine by 20% (10.2106/JBJS.19.01118) or in the acromion (10.1016/j.jseint.2022.08.010).
+- **Who fractures.** Female sex, osteoporosis, inflammatory arthritis and cuff tear arthropathy, each about 1.5 to 2.5 times (10.2106/JBJS.23.01203, 10.1016/j.jsea.2026.100086); more screws (10.2106/JBJS.19.00724). Low CT density in the acromion: one series found a strong link (10.1016/j.jse.2025.02.013), another none.
+- **Cuff.** Infraspinatus and subscapularis supply up to 80% of the torque near full elevation (10.1016/j.jse.2025.11.018) and most of the compression (10.1016/j.jse.2025.08.023). Lateralising from 2 to 10 mm raised the torque needed to turn the arm out by 35 to 62% with a repaired subscapularis (10.1016/j.jse.2021.04.039).
+- **Nerves.** Of 22 arms lengthened by 25 mm or more, 11 had signs of nerve injury; none of the 9 others did (10.1016/j.jor.2025.11.031).
+
+No measured target for tension in theatre was found, and no threshold for an over-tight cuff repair.
+
+## Neck angle, sphere and clearance: newer work
+
+- 135 against 155°: +28° adduction, +24° extension, +15° external rotation, −9° abduction (model; 10.1007/s00264-015-2984-3). Pooled clinical series: dislocation 1.4 against 4.6%, notching 17 against 40%, a little less abduction (10.1016/j.xrrt.2021.02.002).
+- Lateralisation for the best rotation in simulations: 4 mm with a critical shoulder angle of 30° or more, 6 mm at 25° or less (10.1016/j.jse.2025.05.008); 6 mm with a short scapular neck (10.1016/j.jse.2025.06.024); 12 mm was no better than 4 (10.1016/j.jse.2020.07.026).
+- Clearance: no notching above 3.5 mm in a randomised trial (10.2106/JBJS.M.00941); in small glenoids 3 mm or more with a 32 mm sphere moved furthest (10.1302/2633-1462.76.BJO-2025-0355.R1).
+- Sphere size: larger is better in simulations of bone contact (10.1016/j.jsea.2026.100049), but in cadavers with soft tissue 42 instead of 38 mm took 6 to 12° of internal rotation (10.1016/j.jse.2014.10.018).
+- Stability depends on compression first, then on the depth of the socket, and little on size (10.1007/s11999-007-0096-0). A sphere with inferior offset was 17% more stable (10.1016/j.jse.2012.05.032). More constraint costs motion: 25° internal and 23° external rotation from 45 to 65% (10.1016/j.jsea.2026.100070).
+- Humeral version: about 0.7° of external rotation gained and 0.7° of internal rotation lost per degree of retroversion (10.1016/j.jse.2010.08.020). For daily tasks 0° (10.1016/j.jse.2016.11.052) or 0 to 20° (10.1016/j.jse.2014.08.019) touched least.
+
+## From plan to theatre, and from simulation to patient
+
+- Baseplates end up about 5° and 3 to 4 mm from the plan, with patient-specific guides (10.1016/j.jse.2025.11.014) or without (10.1007/s00590-023-03546-6).
+- Simulated motion does not predict the motion of a patient (10.1016/j.jse.2022.12.009). With the scapula free, patients lifted the arm about 50° further than the software said (10.3390/jpm13050765).
+- After a reverse the scapula does more: joint to scapula 1.6 to 1 on average, 0.8 to 2.7 between studies (10.1016/j.jse.2025.08.010).
+- Reaching behind the back needs about 40° of extension (10.1016/j.jse.2021.11.006).
+
 ## Gaps (no usable source found)
 
 - A humeral osteotomy level referenced below the tuberosity.

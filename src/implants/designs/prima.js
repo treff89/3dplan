@@ -29,6 +29,7 @@ export default {
     return [{ mat: 'porous', solid: ring(R - 2.2, R - 0.5, -7 * p, -1, R) }, { mat: 'satin', solid: union(ring(R - 2.2, R + 0.1, -1, 0.5), ring(R - 3, R - 0.9, -8 * p, -7 * p)) }, { mat: 'grit', solid: above(body, split) }, { mat: 'polished', solid: below(body, split).cut(groove) }];
   },
   tray(c) { // flange 41.8 mm; dome nests in the cup; ribs of different height on the flange key the insert
+    if (c.tray && c.tray.metal) return []; // a metal insert goes straight into the stem
     const H = c.trayH, f = Math.max(41, 2 * (c.metaD / 2 + 3.4)) / 2, lift = H - 2.5, ri = 13.4, q = c.metaD / 32; return [{ mat: 'satin', solid: lathe([[0, -9.8 * q], [5, -9.8 * q], [9.4 * q, -8.4 * q], [12.4 * q, -5.8 * q], [13.6 * q, -4.4 * q], [13.9 * q, 0.55], [f, 0.55], [f, 0.55 + lift + 1.95], [f - 1, H], [ri + 2, H], [ri, H - 2.6], [ri, Math.min(-1, H - 7)], [5.5, Math.min(-1, H - 7)], [5.5, -6.6 * q], [0, -6.6 * q]], 80).at(c.q[0], c.q[1], 0) }, { mat: 'ti', solid: union(cyl(1.6, 5.2).at(0, 0, -6.6 * q), cyl(9, 2.9).at(0, 0, -15 * q)) }];
   },
   liner: (c) => c.insert.metal ? [{ mat: 'polished', solid: cup(c, { d: Math.max(39, c.metaD + 5), chamfer: 1.2, rimRound: 1.2, least: 1.2, plug: { d: 0.86 * c.metaD, h: 4 } }) }] : [{ mat: 'poly', solid: cup(c, { d: Math.max(41, 2 * (c.metaD / 2 + 3.4)) - 0.2, chamfer: 0.4, rimRound: 1.6, least: -99, plug: { d: 26.4, h: 2.4 } }).add(cyl(Math.min(7, c.trayH + 4) , 11.6).at(c.q[0], c.q[1], Math.min(-0.9, c.trayH - 6.9)).cut(ball(c.R, 72).at(...c.centre))) }],

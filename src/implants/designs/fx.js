@@ -1,6 +1,6 @@
 // FX Solutions / FX Shoulder: dished 24 mm baseplate with a ringed post; V135 (tulip-shaped 120 mm stem with suture fin, wide cup taper) and Humelock II
 // (onlay fracture platform with a small socket, distal locking holes). The one-piece cup always sits on top of the stem face.
-import { above, augment, augmentSkin, below, bladeHoleSet, crossHoles, cup, cyl, disc, dome, goblet, hollow, lathe, onFace, peg, prism, screw, screwHoles, shaft, slot, spacerDisc, underCut, union, ball } from './more.js';
+import { above, augment, augmentSkin, below, bladeHoleSet, crossHoles, cup, cyl, disc, dome, goblet, hollow, hull, lathe, onFace, peg, prism, screw, screwHoles, shaft, slot, spacerDisc, underCut, union, ball } from './more.js';
 
 export const fxGlenoid = {
   plate(c) { // rim 6.6 mm high, face dished to 3 mm; the holes are scalloped locking seats
@@ -12,15 +12,18 @@ export const fxGlenoid = {
   sphere: (c) => [{ mat: 'polished', solid: dome(c, { recess: c.plateD + 0.8, edge: 0.8 }).add(cyl(c.R - 6 - (c.top - c.centre[2] - 1), 2.4).at(-c.centre[0], -c.centre[1], c.top - c.centre[2] - 1)) }],
   screw: (l, d, kind) => screw(l, d, { head: kind === 'central' ? 'flat' : 'lock', hd: kind === 'central' ? 6 : 5.6, core: 0.6, pitch: 2 }),
 };
+/** Square with round corners. */
+const rounded = (a, b, r) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sy], q) => Array.from({ length: 5 }, (_, i) => { const t = ((q * 90 + i * 22.5) * Math.PI) / 180; return [sx * (a / 2 - r) + r * Math.cos(t), sy * (b / 2 - r) + r * Math.sin(t)]; }));
 const index = (c, d) => union([-1.2, 1.2].map((q) => prism([[0, 0], [0.5, 0], [0.5, 0.6], [0, 0.6]], 8).at(d / 2 - 0.35, q, c.trayH + 1)));
 export const fxV135 = {
   ...fxGlenoid,
   stem(c) {
-    const D = c.metaD, r = c.d / 2, rev = /^h/.test(c.stem.id), coat = -48, neckW = Math.max(11.5, 2 * r + 1.6), cem = c.stem.cemented;
+    const D = c.metaD, r = c.d / 2, rev = /^h/.test(c.stem.id), mini = /^n/.test(c.stem.id), coat = mini ? c.tip + 21.5 : -48, neckW = Math.max(11.5, 2 * r + 1.6), cem = c.stem.cemented;
     let top = goblet(c, { rim: D, wall: 3.6, join: coat, w: neckW, d: neckW * 0.96, mid: rev ? 0.36 : 0.42, pinch: rev ? 0.5 : 0.56 });
     if (!rev) { const z = c.seat[2] + D * 0.5 * c.k[0], x = c.seat[0] - D * 0.5 * c.k[2]; // straight lateral shoulder with suture holes
       top = union(top, bladeHoleSet([[-neckW * 0.42, z - 32], [-neckW * 0.5 - 1.6, z - 22], [Math.min(x, -neckW * 0.5) - 1.8, z - 5], [x - 0.6, z - 0.9], [x + 9, z - 10]], 6)).cut(crossHoles([[z - 5, 2.8, Math.min(x, -neckW * 0.5) + 1], [z - 10, 2.8, Math.min(x, -neckW * 0.5) + 0.8], [z - 15, 2.8, -neckW * 0.5 + 0.9], [z - 10.5, 2.4, x + 5.4]]), onFace(c, prism(slot(9, 3), 60).at(0, 0, -30).turn(90, 0, 0).at(D * 0.36, 0, -7))); }
     top = top.cut(hollow(c, 24.4, 9, { floor: 22.5, bore: 8, boreH: 6 }));
+    if (mini) { const w = r * 1.94, end = prism(rounded(w, w, 0.34 * w), 0.01), tail = hull(prism(rounded(neckW - 0.6, neckW - 0.6, 0.36 * neckW), 0.01).at(0, 0, coat + 0.3), end.at(0, 0, c.tip + 4), prism(rounded(w * 0.86, w * 0.86, 0.34 * w), 0.01).at(0, 0, c.tip + 1.2), prism(rounded(w * 0.6, w * 0.6, 0.28 * w), 0.01).at(0, 0, c.tip)); return [{ mat: 'ha', solid: underCut(c, top, 0.9) }, { mat: 'satin', solid: onFace(c, lathe([[12.2, -0.9], [D / 2, -0.9], [D / 2, 0], [12.2, 0]])) }, { mat: 'grit', solid: tail }]; }
     const holes = Math.abs(c.tip) > 150 ? [[c.tip + 18, 4.8], [c.tip + 34, 4.8], [c.tip + 52, 4.8]] : [[-77, 4.8], [-97, 4.8]], tail = shaft(coat + 0.3, c.tip, Math.min(neckW / 2 - 0.4, r + 0.6), r * 0.97).cut(crossHoles(holes)), ring = onFace(c, lathe([[12.2, -0.9], [D / 2, -0.9], [D / 2, 0], [12.2, 0]]));
     return [{ mat: cem ? 'grit' : 'ha', solid: underCut(c, top, 0.9) }, { mat: 'satin', solid: ring }, { mat: cem ? 'satin' : 'grit', solid: tail }];
   },

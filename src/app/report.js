@@ -193,7 +193,7 @@ export function buildReport(d) {
   const v = d.version, nat = v ? `${way(v.deg, 'retroversion', 'anteversion')}${num(v.sd) ? ` (± ${fix(v.sd)}°)` : ''}` : `${deg(plan.nativeRetro ?? 26)} assumed`;
   const natFrom = v ? v.label || v.method || 'measured on the scan' : 'Population average; the elbow was not measured';
   const cut = way(H.cut, 'higher than the anatomic neck', 'lower than the anatomic neck', mm, 'at the anatomic neck');
-  const cutDeg = val(p.stem?.angle ?? p.hs.cutDeg) || s.humerus?.nsa;
+  const cutDeg = val(p.stem?.angle ?? (p.hs.faceDeg?.find((f) => f.id === H.face) || {}).cut ?? p.hs.cutDeg) || s.humerus?.nsa;
   const humRows = [
     ['Cut height', cut], ['Cut angle (neck-shaft)', num(cutDeg) ? `${size(cutDeg)}°` : NONE],
     ['Retroversion', `${way(H.retro, 'retroversion', 'anteversion')} relative to forearm`], ...(H.varus || H.flex ? [['Stem tilt', [H.varus ? way(H.varus, 'varus', 'valgus') : null, H.flex ? `tip ${way(H.flex, 'back', 'forward')}` : null].filter(Boolean).join(', ')]] : []),
@@ -330,6 +330,19 @@ export function buildReport(d) {
       .filter(([k]) => c[k]?.native > 0.05).map(([k, name]) => `${name} ${fix((100 * c[k].rev) / c[k].native)}%`);
     if (caps.length) doc.para(`Estimated strength compared with the scanned shoulder: ${list(caps)}. Use these to compare plans; they do not predict strength after surgery.`, { size: 8.5 });
     doc.para(`These are model estimates from typical muscle attachments fitted to this patient, assuming the tendons are intact.${mus.estimated ? ' Part of the bone was outside the scan, so they are less certain here.' : ''}`, { size: 7.5, color: GREY });
+  }
+  const bal = d.balance;
+  if (bal && !hemi) {
+    const m = bal.motion, D = bal.deltoid, B = bal.bone, J = bal.joint, zone = { III: 'spine and its base (Levy III)', II: 'middle of the acromion (Levy II)', I: 'front of the acromion (Levy I)' }, pc = (v) => `${Math.round(100 * v)} of 100`, G = bal.groups, mus3 = [['subscapularis', 'subscapularis'], ['infraspinatus', 'infraspinatus'], ['teres_minor', 'teres minor']].filter(([k]) => G[k]).map(([k, t]) => `${t} ${way(G[k].longer, 'longer', 'shorter', mm, 'unchanged')}`);
+    doc.heading('Balance of motion, muscle tension and bone load', 11, 130);
+    doc.table([{ w: 118, label: 'Part' }, { w: 60, label: 'Rating' }, { label: 'Finding' }], [
+      ['Motion with the scapula', pc(bal.parts.motion), `Arm to ${fix(m.elevation)}°, external rotation ${fix(m.er)}°, ${m.tasks.done} of ${m.tasks.n} daily tasks${m.tasks.done < m.tasks.n ? ` (not free: ${m.tasks.rows.filter((r) => r.extra === null || r.extra > 10).map((r) => r.label.toLowerCase()).join(', ')})` : ''}`],
+      ['Muscle tension', pc(bal.parts.tension), `Deltoid fibres at ${fix(D.front, 2)} of their best length at rest (before ${fix(D.before, 2)}); ${fix(100 * D.effort)}% of its strength holds the arm up. At rest: ${mus3.join(', ')}`],
+      ['Acromion and spine', pc(bal.parts.bone), `Load ${fix(B.ratio, 1)} times that of the patient's own shoulder, highest at the ${zone[B.zone]}`],
+      ['Stability', pc(bal.parts.stability), num(J.angle) ? `Joint force up to ${fix(J.angle)}° off the middle of the cup, whose edge is at ${fix(J.edge)}°` : NONE],
+      ['Clearance', pc(bal.parts.clearance), `${mm(bal.over)} below the glenoid, ${mm(bal.lat)} lateral`],
+    ], { size: 8.3, gap: 3 });
+    doc.para('From a model of 32 strands of the deltoid, the cuff, and the bone cross-sections in this scan. Made to compare plans in this patient; it does not predict strength or a fracture.', { size: 7.5, color: GREY });
   }
   if (tips.length) {
     doc.heading('Points to consider', 11, 40);

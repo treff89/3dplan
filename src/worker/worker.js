@@ -12,6 +12,9 @@
 //   {type:'muscles', plan, seq}                  -> muscles
 //   {type:'drr', view, plan, before, seq}        -> drr
 //   {type:'compare', plan, opts, seq}            -> compared
+//   {type:'balance', plan, seq}                 -> balanced  (motion with the scapula, muscle tension, bone load, stability)
+//   {type:'advice', plan, seq}                  -> advised   (nearby single changes and what each does)
+//   {type:'tune', plan, seq}                    -> tuned     (search for a better configuration from here)
 //   {type:'demo', demo}                          -> summary   (age, sex, height, weight typed in by the user)
 //   {type:'print', plan, part, format, opts}     -> printed   (STL / 3MF of the planned position)
 // worker -> main also: {type:'progress', fraction, label}, {type:'error', message, during}
@@ -27,6 +30,8 @@ import { volumeBox, resample } from '../shoulder/grid.js';
 import { drr } from '../shoulder/drr.js';
 import * as K from '../shoulder/case.js';
 import { printModel } from '../shoulder/print.js';
+import { assess } from '../shoulder/balance.js';
+import { slim, effects, suggestions, fineTune, autoBest } from '../shoulder/advice.js';
 
 const shapesReady = cadReady(manifoldWasm); // detailed implant shapes
 setWasmBinaries({ charls: charlsWasm, openjpeg: openjpegWasm });
@@ -64,7 +69,7 @@ const handlers = {
     await build(side, preset, demo);
   },
   async other({ preset, demo }) { if (!held) throw new Error('Open the scan again to plan the other shoulder.'); await build(cx.seg.side === 'R' ? 'L' : 'R', preset, demo); },
-  auto({ preset, prefs, seq }) { post({ type: 'auto', seq, plan: K.autoPlan(cx, preset, prefs || {}) }); },
+  auto({ preset, prefs, seq }) { const { plan, tuned, prompt } = autoBest(cx, preset, prefs || {}, (f) => progress(f, 'Trying configurations')); post({ type: 'auto', seq, plan, tuned, prompt }); },
   redo({ what, plan, seq }) {
     const p = structuredClone(plan);
     if (what === 'plate') K.refitPlate(cx, p);
@@ -95,6 +100,13 @@ const handlers = {
     if (plan && !before) { const ev = evOf(plan), M = K.poseAt(cx, plan, { ghAbd: 14 }), ed = K.humeralEdits(cx, ev.h); move = { M, from: ev.h.centre, to: ev.C }; removed = (p) => ed.some((e) => p.every((v, a) => v > e.box.min[a] && v < e.box.max[a]) && e.sdf(p) < 0); P = move; }
     const r = drr(cx, view, { move, removed }); post({ type: 'drr', seq, payload: { ...r, move: P, before: !!before } }, [r.gray.buffer]);
   },
+  /** What the plan does to motion, muscles and bone. from: the numbers of the plan before the last change, to say what it did. */
+  balance({ plan, seq }) {
+    const a = assess(cx, plan, evOf(plan)), p = slim(a, { lines: true }), T = K.poseOfRest(cx, plan); p.pose = { M: T, Hc: evOf(plan).h.centre, C: evOf(plan).C, contacts: null }; p.tips = K.tipsFor(K.withBalance(K.context(cx, plan, evOf(plan)), p)); post({ type: 'balanced', seq, payload: p });
+  },
+  difference({ from, to, seq }) { post({ type: 'differs', seq, payload: effects(from, to) }); },
+  advice({ plan, seq }) { post({ type: 'advised', seq, payload: suggestions(cx, plan, { large: K.largeFrame(cx) }, (f) => progress(f, 'Trying nearby changes')) }); },
+  tune({ plan, seq }) { post({ type: 'tuned', seq, payload: fineTune(cx, plan, { large: K.largeFrame(cx) }, (f) => progress(f, `Trying configurations, ${Math.round(100 * f)}%`)) }); },
   compare({ plan, opts, seq }) { const list = K.compareSpheres(cx, plan, opts || {}, (f, l) => progress(f, l)); post({ type: 'compared', seq, payload: list }); },
   async print({ plan, part, format, opts, seq }) {
     progress(0.1, 'Preparing the 3D print'); await tick();
@@ -113,10 +125,10 @@ async function build(side, preset, demo) {
   await shapesReady; cx = K.buildCase(seg, d, (f, l) => progress(0.7 + 0.2 * f, l), vol);
   if (vol.data.byteLength > KEEP_BYTES) held = null;
   progress(0.92, 'Placing the implant'); await tick();
-  const plan = K.autoPlan(cx, preset || 'isa-inlay', {}); plan.rom = K.posturePlan(cx);
+  const { plan, tuned, prompt } = autoBest(cx, preset || 'isa-inlay', {}, (f) => progress(0.92 + 0.08 * f, 'Trying configurations for this shoulder')); plan.rom = K.posturePlan(cx);
   const meshes = K.boneMeshes(cx), hu = seg.hu.slice(), labels = seg.labels.slice();
   post({
-    type: 'analyzed', payload: { summary: K.summary(cx), plan, meshes, grid: seg.grid, hu, labels, bothSides: !!seg.bothSides, canSwitch: !!held, series: { label: info.label, patientPosition: info.patientPosition } },
+    type: 'analyzed', payload: { summary: K.summary(cx), plan, tuned, prompt, meshes, grid: seg.grid, hu, labels, bothSides: !!seg.bothSides, canSwitch: !!held, series: { label: info.label, patientPosition: info.patientPosition } },
   }, [...buffers(meshes), hu.buffer, labels.buffer]);
 }
 

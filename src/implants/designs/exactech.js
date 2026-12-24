@@ -26,6 +26,10 @@ export default {
     const tip = [[c.tip + 9.4 * d9, -r, r, 2 * r], [c.tip + 5.7 * d9, -r * 0.94, r * 0.94, 1.88 * r], [c.tip + 2 * d9, -r * 0.8, r * 0.8, 1.6 * r], [c.tip + 0.6 * d9, -r * 0.6, r * 0.6, 1.2 * r], [c.tip, -r * 0.33, r * 0.33, 0.66 * r]], all = underCut(c, silhouette([...rows, ...tip])), cem = c.stem.cemented, holes = v === 'fracture' ? [[-1, -26], [-1, -33]].map(([x, z]) => cyl(60, 1.3).turn(90, 0, 0).at(X(x), 30, Z(z))) : [];
     return [{ mat: 'grit', solid: above(all, half).cut(bore, holes) }, { mat: 'polished', solid: ring }, { mat: cem ? 'satin' : 'polished', solid: below(all, half).cut(flutes(6, r, 1.2 + r * 0.07, 0.6 + r * 0.05, c.tip + 11 * d9, half - 3)) }];
   },
-  tray(c) { const d = c.trayD, H = c.trayH; return [{ mat: 'polished', solid: dish(d, 0.8, H, { round: 1.6, recess: d - 3.6, deep: H - 3, floor: 2 }).cut(box(4, 4, 6).at(d / 2, 0, H - 2.4)).at(...c.q) }, { mat: 'polished', solid: ball(7.4).trim([0, 0, -1], -1).at(0, 0, 0).trim([0, 0, 1], -6.6) }]; },
+  tray(c) {
+    const d = c.trayD, H = c.trayH, x = c.tray && c.tray.aug, out = x && x.out.v, cy = (r, a, b, X, z) => cyl(b - a, r, r, 40).turn(90, 0, 0).at(X, b, z); // hood in place of the greater tuberosity, flat below, as printed: lateral edge, top and back measured from the middle of the tray
+    const hood = x ? hull(cy(7, -6, x.back.v, -out + 7, 8), cy(3, -6, x.back.v, -11, x.top.v - 3), box(out - 9, x.back.v + 4, 1).at(-(out + 7) / 2, (x.back.v - 6) / 2, 0)).cut(hull(cy(4, -9, x.back.v - 3, -out + 8, 4), cy(3, -9, x.back.v - 3, -12, 5), box(out - 15, x.back.v, 1).at(-(out + 8) / 2, (x.back.v - 12) / 2, -1))).turn(0, -c.tDeg, 0).at(c.q[0], c.q[1], H - 2) : null;
+    return [...(hood ? [{ mat: 'polished', solid: hood.cut(cyl(40, d / 2 - 1.8).at(c.q[0], c.q[1], 1.6)) }] : []), { mat: 'polished', solid: dish(d, 0.8, H, { round: 1.6, recess: d - 3.6, deep: H - 3, floor: 2 }).cut(box(4, 4, 6).at(d / 2, 0, H - 2.4)).at(...c.q) }, { mat: 'polished', solid: ball(7.4).trim([0, 0, -1], -1).at(0, 0, 0).trim([0, 0, 1], -6.6) }];
+  },
   liner(c) { const d = Math.max(c.trayD + 4.4, 2 * Math.sqrt(Math.max(1, c.R ** 2 - (c.R - c.jump) ** 2)) + 4); return [{ mat: 'poly', solid: cup(c, { d, foot: { d: c.trayD - 0.4, h: 2.4 }, plug: { d: c.trayD - 4.2, h: Math.max(1, c.trayH - 3.2) } }) }]; },
 };

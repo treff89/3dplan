@@ -61,7 +61,7 @@ test('required fields are present', () => {
     assert.ok(['inlay', 'onlay', 'semi-inlay', 'either', 'stemless'].includes(h.type), h.key);
     for (const k of ['cutDeg', 'medialOffset', 'retroversion']) assert.ok(isDim(h[k]), `${h.key}.${k}`);
     assert.ok(isDim(h.meta.d) && isDim(h.meta.depth));
-    for (const s of h.stems) assert.ok(isDim(s.len) && isDim(s.distal) && ['short', 'standard', 'long', 'cemented', 'fracture', 'stemless', 'micro', 'preserve', 'small', 'small-short', 'mono'].includes(s.variant) && typeof s.cemented === 'boolean', `${h.key}/${s.id}`);
+    for (const s of h.stems) assert.ok(isDim(s.len) && isDim(s.distal) && ['short', 'standard', 'long', 'cemented', 'fracture', 'stemless', 'micro', 'preserve', 'small', 'small-short', 'mono', 'modular'].includes(s.variant) && typeof s.cemented === 'boolean', `${h.key}/${s.id}`);
     for (const t of h.trays) assert.ok(isDim(t.h) && isDim(t.ecc), `${h.key}/${t.id}`);
     for (const i of h.inserts) assert.ok(isDim(i.d) && isDim(i.h) && isDim(i.jump) && typeof i.constrained === 'boolean', `${h.key}/${i.id}`);
     assert.ok(Array.isArray(h.spacers) && h.spacers.every(isDim));

@@ -40,6 +40,23 @@ export function dumbbell(rows, { unit = ' mm', digits = 0, zero = 'lowers the ar
   return el('figure', { class: 'map' }, g, el('figcaption', { class: 'keys' }, el('span', { class: 'key' }, el('i', { class: 'dot', style: { background: PAIR.native } }), 'Before surgery'), el('span', { class: 'key' }, el('i', { class: 'dot', style: { background: PAIR.plan } }), 'Planned')));
 }
 
+/** Colours of fibre length: slack, near the best length, stretched, over-stretched. */
+export const STRETCH = [[1.0, '#4c93e6', 'slack'], [1.12, '#6fb58c', 'near best length'], [1.24, '#d9b44a', 'stretched'], [1.36, '#e0803a', 'well stretched'], [9, '#d0453a', 'over-stretched']];
+export const stretchColour = (v) => STRETCH.find(([x]) => v < x)[1];
+/** Two lines over a position, before and planned. rows: [{ x, a, b, name }], parts: [[from, to, label]], band: [lo, hi]. */
+export function profileChart(rows, { parts = [], band = null, y = [0, 1], step = 0.1, digits = 2, unit = '', label = '', mark = null } = {}) {
+  const W = 420, H = 196, L = 36, R = 8, T = 10, B = 34, x0 = rows[0].x, x1 = rows[rows.length - 1].x, X = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R), Y = (v) => T + (1 - (Math.max(y[0], Math.min(y[1], v)) - y[0]) / (y[1] - y[0])) * (H - T - B), g = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'dumb', role: 'img', 'aria-label': label });
+  if (band) g.append(svg('rect', { x: L, width: W - L - R, y: Y(band[1]), height: Y(band[0]) - Y(band[1]), class: 'band-z' }));
+  for (let v = y[0]; v <= y[1] + 1e-9; v += step) g.append(svg('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'ax' }), svg('text', { x: L - 5, y: Y(v) + 4, 'text-anchor': 'end', class: 'axt' }, `${v.toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}`));
+  parts.forEach(([a, b, t], i) => { if (i) g.append(svg('line', { x1: X(a), x2: X(a), y1: T, y2: H - B + 6, class: 'ax0' })); g.append(svg('text', { x: (X(a) + X(b)) / 2, y: H - B + 18, 'text-anchor': 'middle', class: 'axt' }, t)); });
+  for (const [k, c] of [['a', PAIR.native], ['b', PAIR.plan]]) g.append(svg('polyline', { points: rows.map((r) => `${X(r.x).toFixed(1)},${Y(r[k]).toFixed(1)}`).join(' '), fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  if (mark != null) { const r = rows[mark]; g.append(svg('circle', { cx: X(r.x), cy: Y(r.b), r: 5, fill: PAIR.plan, class: 'ring' })); }
+  const line = svg('line', { y1: T, y2: H - B, class: 'ax0', visibility: 'hidden' }), hit = svg('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent' }); g.append(line, hit);
+  hit.addEventListener('pointermove', (e) => { const q = hit.getBoundingClientRect(), v = x0 + ((e.clientX - q.left) / q.width) * (x1 - x0), r = rows.reduce((m, p) => (Math.abs(p.x - v) < Math.abs(m.x - v) ? p : m)); line.setAttribute('x1', X(r.x)); line.setAttribute('x2', X(r.x)); line.setAttribute('visibility', 'visible'); showTip(e, r.name, [[`${r.a.toFixed(digits)}${unit}`, 'before surgery', PAIR.native], [`${r.b.toFixed(digits)}${unit}`, 'planned', PAIR.plan]]); });
+  hit.addEventListener('pointerleave', () => { hideTip(); line.setAttribute('visibility', 'hidden'); });
+  return el('figure', { class: 'map' }, g, el('figcaption', { class: 'keys' }, el('span', { class: 'key' }, el('i', { class: 'dot', style: { background: PAIR.native } }), 'Before surgery'), el('span', { class: 'key' }, el('i', { class: 'dot', style: { background: PAIR.plan } }), 'Planned')));
+}
+
 /** A value on its target band: good zone, tolerated zone and a marker. */
 export function bandBar(value, good, warn) {
   const g = good.map((x) => Math.max(-60, Math.min(160, x))), w = warn.map((x) => Math.max(-60, Math.min(160, x))), pad = Math.max(1e-6, (w[1] - w[0]) * 0.25), lo = Math.min(w[0] - pad, value), hi = Math.max(w[1] + pad, value), X = (v) => ((v - lo) / (hi - lo)) * 100;

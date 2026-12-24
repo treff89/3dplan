@@ -9,7 +9,7 @@ const pick = (list, id, d) => ((list || []).some((x) => x.id === id) ? id : d);
 const bool = (v) => v === true;
 
 /** Parts that were listed under another name in older versions: the 15 degree PRIMA plate exists only with a modular peg. */
-const RENAMED = { 'prima/25s15': '25m15' };
+const RENAMED = { 'prima/25s15': '25m15', ...Object.fromEntries(['32-14', '32-16', '36-16', '40-18', '40-20'].map((x) => [`fx-v135/${x}`, `n${x}`])) }; // the wide V135 stems exist as the 70 mm Mini only
 
 export const fingerprint = (s) => ({ side: s.side, glenoidHeight: s.glenoid.height, headDiameter: s.humerus.headD, voxel: s.voxel });
 /** How well a saved plan matches the open scan: null when it fits, else a sentence. */
@@ -48,7 +48,7 @@ export function cleanPlan(p) {
     };
     for (const k of HOLE_IDS) { const s = (G.screws || {})[k]; if (s) out.glen.screws[k] = { on: bool(s.on), up: n(s.up, -40, 40, 0), ant: n(s.ant, -40, 40, 0), l: n(s.l, 8, 70, 24), ...(typeof s.kind === 'string' && /^[a-z0-9-]{1,12}$/.test(s.kind) ? { kind: s.kind } : {}) }; }
     out.hum = {
-      sys: hs.key, stem: hs.stems ? pick(hs.stems, H.stem, hs.stems[0].id) : null, tray: pick(hs.trays, H.tray, hs.trays[0] && hs.trays[0].id), insert: pick(hs.inserts, H.insert, hs.inserts[0].id), face: pick(hs.faceDeg, H.face, hs.faceDeg[0].id),
+      sys: hs.key, stem: hs.stems ? pick(hs.stems, RENAMED[`${hs.key}/${H.stem}`] || H.stem, hs.stems[0].id) : null, tray: pick(hs.trays, H.tray, hs.trays[0] && hs.trays[0].id), insert: pick(hs.inserts, H.insert, hs.inserts[0].id), face: pick(hs.faceDeg, H.face, hs.faceDeg[0].id),
       retro: n(H.retro, -60, 110, 20), varus: n(H.varus, -15, 15, 0), flex: n(H.flex, -15, 15, 0), cut: n(H.cut, -20, 20, 0), ml: n(H.ml, -15, 15, 0), ap: n(H.ap, -15, 15, 0), trayDir: n(H.trayDir, -360, 360, 0), spacer: n(H.spacer, 0, 20, 0),
     };
   }

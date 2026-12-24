@@ -41,7 +41,7 @@ export function attachments(cx, nativeRetro = 26) {
   return { lines: out, scale: scap.s, headScale: k, est: Object.values(an.est).some(Boolean) || an.humerus.shaftLen < 75 };
 }
 /** Anterior edge of the lateral clavicle at a distance from its outer end; from the scan if it was segmented. */
-function clavicleEdge(cx) {
+export function clavicleEdge(cx) {
   const an = cx.an, S = an.surfaces.clavicle, ac = add(mul(an.lm.AT, 0.55), mul(an.acromion.centre, 0.45)), med = unit(add(mul(an.frame.L, -0.8), mul(an.frame.A, 0.6)));
   const pts = []; if (S) for (let i = 0; i < S.positions.length; i += 9) pts.push([S.positions[i], S.positions[i + 1], S.positions[i + 2]]);
   if (pts.length > 150) {
@@ -63,7 +63,7 @@ function humerusField(cx, ev, vox = 1.6) {
   for (let q = 0; q < N; q++) D[q] = m[q] ? -(Math.sqrt(Math.min(E[q], 144)) - 0.5) * vox : (Math.sqrt(D[q]) - 0.5) * vox;
   return { grid: { dims, voxel: vox, origin: o }, D };
 }
-function boneOnlyField(cx, vox = 1.6) { // intact scapula and clavicle
+export function boneOnlyField(cx, vox = 1.6) { // intact scapula and clavicle
   const { seg, an } = cx, c = an.glenoid.faceCentre, n = 2 * Math.ceil(80 / vox) + 1, dims = [n, n, n], o = c.map((v) => v - (vox * (n - 1)) / 2), N = n ** 3, m = new Uint8Array(N);
   for (let k = 0, q = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++, q++) { const l = nearest(seg.grid, seg.labels, [o[0] + i * vox, o[1] + j * vox, o[2] + k * vox]); if (l === SCAP || l === CLAV) m[q] = 1; }
   const D = new Float32Array(N), lut = new Uint8Array(256); lut[1] = 1; edtSquared(m, lut, dims, D);
@@ -73,9 +73,9 @@ function boneOnlyField(cx, vox = 1.6) { // intact scapula and clavicle
 }
 
 /** One joint state (native or reconstructed): obstacle distance for a humeral pose. */
-export function jointState(cx, ev = null, scapField = null) {
+export function jointState(cx, ev = null, scapField = null, vox = undefined) {
   const an = cx.an;
-  return { cx, ev, hf: humerusField(cx, ev), sf: scapField || boneOnlyField(cx), Hc: ev ? ev.h.centre : an.humerus.head.c, C: ev ? ev.C : an.humerus.head.c, ball: ev ? { r: ev.h.R + (ev.h.kind === 'reverse' ? 1 : 0) } : { r: an.humerus.head.r } };
+  return { cx, ev, hf: humerusField(cx, ev, vox), sf: scapField || boneOnlyField(cx), Hc: ev ? ev.h.centre : an.humerus.head.c, C: ev ? ev.C : an.humerus.head.c, ball: ev ? { r: ev.h.R + (ev.h.kind === 'reverse' ? 1 : 0) } : { r: an.humerus.head.r } };
 }
 
 /** String from o to i around the obstacles. M: humeral rotation about the joint centre. Returns { P, L, hum, sca } with contact flags. */

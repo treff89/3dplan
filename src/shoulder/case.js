@@ -3,9 +3,11 @@ import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpo
 import { analyzeAnatomy, median } from './anatomy.js';
 import { autoPlan as basePlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
-import { fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
+import { faceFits, fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
 import { romContext, romTable, elevationTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
+import { armPose, loadSetup } from './load.js';
+import { AUTO, tune } from './optimise.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
 import { SCAP, HUM, CLAV } from './segment.js';
 import { nearest, sample } from './grid.js';
@@ -137,6 +139,11 @@ function planWarnings(cx, plan, ev) {
     if (!ev.sizeMatch) w.push('The polyethylene does not match the glenosphere diameter.');
     else if (!pairs(g.g.sphere, ev.h.insert)) w.push(g.g.sphere.poly ? 'A polyethylene glenosphere needs a metal liner.' : 'A metal liner needs a polyethylene glenosphere.');
     if (!fits(g.g.plate, g.g.sphere)) w.push('The maker does not combine this glenosphere with this baseplate.');
+    if (ev.h.tray && ev.h.tray.only && !ev.h.tray.only(ev.h.insert)) w.push('This offset is made with the medium and long 0° metal inserts only.');
+    { const f = ev.h.sys.faceDeg.find((x) => x.id === plan.hum.face), st = (ev.h.sys.stems || []).find((x) => x.id === plan.hum.stem); if (f && ev.h.insert.angle == null && !faceFits(f, 2 * g.g.R, st)) w.push(`The ${f.label} is not made for this ${f.takes && !f.takes.includes(2 * g.g.R) ? 'sphere size' : 'stem'}.`); }
+    if (ev.h.sys.matched && Math.abs(ev.h.face - ev.h.sys.matched) > 0.6) w.push(`The maker pairs the angles of stem and insert so that they give ${ev.h.sys.matched}°; this pair gives ${r1(ev.h.face)}°.`);
+    if (ev.h.insert.noSpacer && plan.hum.spacer) w.push(ev.h.insert.noSpacer);
+    if (ev.h.sys.spacerPlus != null && plan.hum.spacer && val(ev.h.insert.plus) !== ev.h.sys.spacerPlus) w.push(`The maker allows the spacer with a +${ev.h.sys.spacerPlus} liner only.`);
     if (g.seat.pct < 50) w.push('Less than half of the baseplate rests on bone.');
     if (g.post && g.post.inside < 0.85) w.push('The central post or peg leaves the glenoid vault.');
     if (g.central && g.central.inside < 0.7) w.push('Much of the central screw lies outside bone.');
@@ -159,13 +166,14 @@ export function context(cx, plan, ev, rom = null, elev = null) {
     huHead: d.head, huGT: d.gt, huMeta: d.meta, huGlenoid: d.vault, deltoidFat: f('deltoid'), ssFat: f('supraspinatus'), isFat: f('infraspinatus'), tmFat: f('teres_minor'), scFat: f('subscapularis'), deltoidVolIndex: q.deltoid ? q.deltoid.volumeMl : NaN,
     cut: plan.hum.cut, canalFill: ev.stem ? ev.stem.fill : NaN, distalisation: g ? ev.distalisation : NaN, lateralisation: g ? g.lateralFace : NaN, lsa: g ? ev.lsa : NaN, dsa: g ? ev.dsa : NaN, retroversion: plan.hum.retro, nativeRetro: plan.nativeRetro, versionMethod: plan.nativeManual ? 'manual' : cx.version && cx.version.method, versionSd: cx.version ? cx.version.sd : NaN,
   };
-  if (g) Object.assign(c, { planVersion: plan.glen.version, planTilt: plan.glen.tilt, seating: g.seat.pct, overhang: g.overhang, sphereD: 2 * g.g.R, augmentDeg: aug, correctionDeg: Math.hypot(g.correctionV, g.correctionT) });
+  Object.assign(c, { csa: an.csa, glenHeight: an.glenoid.height, cuff: cx.demo.cuff || 'supra', humSys: plan.hum.sys, glenSys: plan.glen && plan.glen.sys, faceDeg: ev.h.face, constrained: ev.h.insert ? Boolean(ev.h.insert.constrained) : undefined });
+  if (g) Object.assign(c, { screwsOn: g.screws.filter((s) => s.on).length + (g.central ? 1 : 0), planVersion: plan.glen.version, planTilt: plan.glen.tilt, seating: g.seat.pct, overhang: g.overhang, sphereD: 2 * g.g.R, augmentDeg: aug, correctionDeg: Math.hypot(g.correctionV, g.correctionT) });
   else Object.assign(c, { headDiff: ev.hemi.headDiff, corDev: ev.hemi.corDev });
   if (rom) Object.assign(c, { romER0: rom.er0.angle, romIR0: rom.ir0.angle, romAdd: rom.add.angle, romAbd: rom.abd.angle, romFlex: rom.flex.angle, romExt: rom.ext.angle });
   if (elev) Object.assign(c, { elevMean: elev.mean.all, elevEarly: elev.early });
   return c;
 }
-export function tipsFor(c) { const o = { warn: 0, tip: 1, info: 2 }; return TIPS.filter((t) => { try { return t.test(c); } catch { return false; } }).map(({ id, level, text, refs, when }) => ({ id, level, text, refs, when })).sort((a, b) => o[a.level] - o[b.level]); }
+export function tipsFor(c) { const o = { warn: 0, tip: 1, info: 2 }; return TIPS.filter((t) => { try { return t.test(c); } catch { return false; } }).map(({ id, level, text, refs, when }) => ({ id, level, text: typeof text === 'function' ? text(c) : text, refs, when })).sort((a, b) => o[a.level] - o[b.level]); }
 
 // ═══ meshes ═══
 export function boneMeshes(cx) {
@@ -187,6 +195,10 @@ export function posturePlan(cx, prefs = {}) { // default simulation posture from
 }
 /** Rotation of the humerus with the arm at rest: the posture's scapula and the resting abduction. */
 export function restPose(cx, plan, o) { return mmul(thoraxFrame(cx.an, o), mmul(armRotation(o.hara || 0, 0, 0), transpose(humeralBasis(cx.an, plan.nativeRetro ?? NATIVE_RETRO)))); }
+/** Position of the arm in the muscle and load model at rest. */
+export function poseOfRest(cx, plan) { const { o } = loadSetup(cx, { ...plan, rom: { ...posturePlan(cx), ...(plan.rom || {}) } }); return armPose(cx, plan, o, Math.max(5, o.hara || 0), 30).M; }
+/** Adds the muscle and bone numbers to the facts for the tips. */
+export function withBalance(c, b) { return Object.assign(c, { stretch: b.deltoid.front, stretchBefore: b.deltoid.before, longer: b.deltoid.longer, effort: b.deltoid.effort, boneRatio: b.bone.ratio, boneZone: b.bone.zone, jointAngle: b.joint.angle, jointEdge: b.joint.edge, jointRest: b.joint.rest, tasksLost: b.motion.tasks.n - b.motion.tasks.done, taskRows: b.motion.tasks.rows, scStretch: b.groups.subscapularis.stretch - b.groups.subscapularis.before, isStretch: b.groups.infraspinatus.stretch - b.groups.infraspinatus.before, armElevation: b.motion.elevation, acrHU: b.bone.hu, balance: b.parts }); }
 export function runRom(cx, plan, ev, opts = {}, { maps = true } = {}) {
   const R = romContext(cx, plan, ev, opts), t = romTable(R), elev = elevationTable(R), m = {};
   for (const [id, k] of [['romAbd', 'abd'], ['romAdd', 'add'], ['romFlex', 'flex'], ['romExt', 'ext'], ['romER0', 'er0'], ['romIR0', 'ir0']]) m[id] = { value: t[k].angle };
@@ -209,6 +221,11 @@ export function autoPlan(cx, presetId, prefs = {}) {
     now ||= look(plan); const x = look(p); if (x.free - now.free >= BALL_GAIN && x.up >= now.up - 3 && x.long <= Math.max(25, now.long + 1) && x.seat >= now.seat - 4) { plan = p; now = x; }
   }
   return plan;
+}
+/** Automatic plan, then the changes that improve the balance of motion, muscle tension and bone load for this patient (see optimise.js). Returns { plan, steps }. */
+export function bestPlan(cx, presetId, prefs = {}, onStep = () => {}) {
+  const plan = autoPlan(cx, presetId, prefs); plan.rom = plan.rom || posturePlan(cx); if (plan.kind !== 'reverse') return { plan, steps: [] };
+  const T = tune(cx, plan, { ...AUTO, large: largeFrame(cx), onStep }); return { plan: T.plan, steps: T.log, from: T.first, to: T.a, tried: T.n };
 }
 /** Compare glenospheres (size, offset, eccentricity) by simulated motion: a quick table to choose from. */
 export function compareSpheres(cx, plan, opts, onProgress = () => {}) {

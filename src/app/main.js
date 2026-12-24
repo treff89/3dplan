@@ -7,13 +7,13 @@ import { buildReport } from './report.js';
 import { toFile, fromFile, mismatch } from './planfile.js';
 import { panelFor, plansBar, presetSelect, TABS } from './panels.js';
 import { MAX_PLANS, planNames, sameImplant, shareSteps, stable, withPatient } from './plans.js';
-import { contactChart, drawContact } from './charts.js';
+import { contactChart, drawContact, stretchColour } from './charts.js';
 import { controlsFor, gizmoFor, HANDLE, COMPONENTS, compsOf } from './controls.js';
-import { PRESETS, glenoid, humerus, pairs, trayFor, val } from '../implants/catalogue.js';
+import { PRESETS, faceFits, glenoid, humerus, pairs, trayFor, val } from '../implants/catalogue.js';
 import { POSTURE_PRESETS } from '../shoulder/posture.js';
 import { $, el, clear, chips, download, filesFromDrop, nextFrame, hideTip } from './dom.js';
 
-const VERSION = '1.8';
+const VERSION = '2.0';
 const COLOURS = { deltoid_anterior: '#e4572e', deltoid_middle: '#f0a03c', deltoid_posterior: '#c03a55', supraspinatus: '#4c93e6', infraspinatus: '#2fae9b', teres_minor: '#9cc26a', subscapularis: '#a77be8' };
 const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
 const fresh = () => ({ a: null, plan: null, out: null, rom: null, mus: null, cmp: null, cmpStale: false, view: 'plan', tab: { plan: 'plan', motion: 'motion', muscles: 'muscles' }, sel: null, undo: [], redo: [], plans: [], cur: 0, adding: null, removed: null, open: {}, openM: {}, notes: '', pose: null, poseKey: null, mapSel: 0, musAng: 30, musAxis: 'abd', musShow: 'rev', print: { format: '3mf', solid: true, note: '' }, show3d: 'joined', see: 1, xr: { view: 'ap', before: false }, sl: 'glenoid', lastOf: {} });
@@ -73,7 +73,7 @@ window.addEventListener('drop', async (e) => { const f = await filesFromDrop(e.d
 
 // ───────── the case ─────────
 function onAnalyzed(a) {
-  const keep = { print: st.print, open: st.open }; st = Object.assign(fresh(), keep); a.plan.rom.count ??= 'trunk'; st.a = a; st.plan = a.plan; st.plans = [slot(a.plan)]; st.lastOf[a.plan.kind] = a.plan.preset;
+  const keep = { print: st.print, open: st.open }; st = Object.assign(fresh(), keep); a.plan.rom.count ??= 'trunk'; st.a = a; st.plan = a.plan; st.tuned = a.tuned; st.prompt = a.prompt; st.tunedPlan = a.plan; st.plans = [slot(a.plan)]; st.lastOf[a.plan.kind] = a.plan.preset;
   $('#intro').hidden = true; $('#app').hidden = false; document.body.classList.add('app'); $('#progress').hidden = true; hud('');
   if (!viewer) {
     viewer = new PlanViewer($('#gl')); xray = new XrayView($('#xr')); slices = new SliceView($('#slices'));
@@ -93,7 +93,7 @@ async function measure() {
   try {
     do {
       again = false; const plan = st.plan, a = st.a, m = await ask('evaluate', { plan }); if (st.a !== a) { again = !!st.a; continue; } if (again) continue;
-      st.out = m.payload; st.outPlan = plan; st.mus = null; st.rom = null; st.cmpStale = true;
+      if (st.bal && st.balPlan && st.balPlan.preset === plan.preset) { st.balWas = st.bal; } else st.balWas = null; st.out = m.payload; st.outPlan = plan; st.bal = null; st.diff = null; st.advStale = true; if (st.tunedPlan !== plan) { st.tuned = null; st.prompt = null; } st.mus = null; st.rom = null; st.cmpStale = true;
       viewer.setPlan(st.out, plan); slices.setPlan(st.out, slicesTab()); if (st.sel) viewer.setGizmo(gizmoFor(st.sel, st.out)); if (/^(Baseplate|Reaming|Humeral cut|Stem)/.test($('#hud').textContent)) hud('');
       paint(); afterMeasure();
     } while (again);
@@ -101,12 +101,16 @@ async function measure() {
 }
 let later = 0;
 function afterMeasure() {
-  clearTimeout(later); if (st.view === 'xray') run(shootXray()); if (st.view === 'muscles') run(needMuscles());
+  clearTimeout(later); if (st.plan.kind === 'reverse') run(needBalance()); if (st.view === 'xray') run(shootXray()); if (st.view === 'muscles') run(needMuscles());
   later = setTimeout(() => run(needMotion().then(scoreOthers)), st.view === 'motion' ? 0 : 700); // the arm test takes about a second: let quick clicks go first
 }
 async function needMotion() {
   if (st.rom || !st.out || busy) return st.rom; const plan = st.plan, m = await ask('rom', { plan, opts: {} }); if (plan !== st.plan || !st.out) return null;
   st.rom = m.payload; if (st.view === 'motion') await app.pose(st.pose, { key: st.poseKey }); paint(); return st.rom;
+}
+async function needBalance() {
+  if (st.bal || !st.out) return st.bal; const plan = st.plan, was = st.balWas, m = await ask('balance', { plan }); if (plan !== st.plan) { if (!st.bal && was) st.balWas = was; return null; }
+  st.bal = m.payload; st.balPlan = plan; if (was) { const d = await ask('difference', { from: was, to: m.payload }); if (plan === st.plan) st.diff = d.payload; } if (st.view === 'muscles' && st.musShow === 'tension') app.paintMuscles(); paint(); return st.bal;
 }
 async function needMuscles() {
   if (st.mus || !st.out) return st.mus; const plan = st.plan, m = await ask('muscles', { plan }); if (plan !== st.plan) return null; st.mus = m.payload; if (st.view === 'muscles') { app.paintMuscles(); paint(); } return st.mus;
@@ -121,7 +125,7 @@ const app = {
     const p = structuredClone(st.plan); f(p); if (key(p) === key(st.plan)) return; remember(); st.plan = p; paint();
     if (after) run(ask('redo', { what: after, plan: p }).then((m) => { if (st.plan === p) { st.plan = m.plan; measure(); } })); else measure();
   },
-  auto(preset) { hud('Placing the implant'); const o = st.plan, own = st.plans[st.cur], prefs = o.nativeManual ? { nativeRetro: o.nativeRetro } : {}; run(ask('auto', { preset, prefs }).then((m) => { if (st.plans[st.cur] !== own) return; remember(); st.plan = withPatient(m.plan, st.plan); st.lastOf[m.plan.kind] = preset; hud(''); selectComp(null); measure(); })); },
+  auto(preset) { hud('Placing the implant and trying configurations'); const o = st.plan, own = st.plans[st.cur], prefs = o.nativeManual ? { nativeRetro: o.nativeRetro } : {}; run(ask('auto', { preset, prefs }).then((m) => { if (st.plans[st.cur] !== own) return; remember(); st.plan = withPatient(m.plan, st.plan); st.tuned = m.tuned; st.prompt = m.prompt; st.tunedPlan = st.plan; st.lastOf[m.plan.kind] = preset; hud(''); selectComp(null); measure(); })); },
   redo_(what) { const p = st.plan; run(ask('redo', { what, plan: p }).then((m) => { if (st.plan !== p) return; if (key(m.plan) === key(p)) { toast('Already the best fit.'); return; } remember(); st.plan = m.plan; measure(); })); },
   setStem(id) { app.change((p) => { p.hum.stem = id; fixLiner(p); }); },
   setSphere(id, insert) { app.change((p) => { p.glen.sphere = id; if (insert) p.hum.insert = insert; fixLiner(p); }); },
@@ -132,13 +136,17 @@ const app = {
     viewer.setPose(m.payload); const c = m.payload.contacts.length; hud(st.playing || !p ? '' : c ? 'Contact at the red points' : ''); if (!quiet) paint();
   },
   goto(k) { const t = st.rom.table[k], h = st.plan.rom.hara, a = t.raw + (t.limit ? 0 : 1) * (k === 'add' ? -1 : 1); run(app.pose(LIMIT[k](a, h), { key: k })); },
+  /** Nearby changes and what each does. */
+  async advise() { const plan = st.plan, own = st.plans[st.cur]; st.advBusy = true; paint(); try { const m = await ask('advice', { plan }); if (st.plans[st.cur] === own) { st.adv = m.payload; st.advStale = st.plan !== plan; } } catch (e) { fail(e.message); } st.advBusy = false; hud(''); paint(); },
+  async tune() { const plan = st.plan, own = st.plans[st.cur]; st.tuneBusy = true; paint(); try { const m = await ask('tune', { plan }); if (st.plans[st.cur] === own && st.plan === plan) { const { plan: next, ...t } = m.payload; st.tuned = t; st.prompt = null; st.adv = null; if (t.steps.length) { remember(); st.plan = next; st.tunedPlan = next; measure(); } else st.tunedPlan = plan; } } catch (e) { fail(e.message); } st.tuneBusy = false; hud(''); paint(); },
+  applyPlan(p) { remember(); st.plan = structuredClone(p); measure(); },
   play() { if (st.playing) { cancelAnimationFrame(st.playing); st.playing = 0; paint(); return; } play(); },
   async compare() { setView('motion', 'compare'); st.cmpBusy = true; paint(); const plan = st.plan, own = st.plans[st.cur]; try { const m = await ask('compare', { plan }); if (st.plans[st.cur] === own) { st.cmp = m.payload; st.cmpStale = st.plan !== plan; } } catch (e) { fail(e.message); } st.cmpBusy = false; hud(''); paint(); },
-  paintMuscles() { if (!st.mus || st.view !== 'muscles') return; const nat = st.musShow === 'native'; viewer.setMode(nat ? 'before' : 'motion'); if (!nat) viewer.setPose(st.mus.pose); viewer.muscles.visible = true; viewer.setMuscles(nat ? st.mus.paths.native : st.mus.paths.rev, COLOURS); if (nat && st.mus.nativePose) viewer.setArmPose(st.mus.nativePose); viewer.setBoneOpacity({ scapula: 0.92, humerus: 0.92 }); },
+  paintMuscles() { if (!st.mus || st.view !== 'muscles') return; if (st.musShow === 'tension' && st.bal) { viewer.setMode('motion'); viewer.setPose(st.bal.pose); viewer.muscles.visible = true; viewer.setMuscles(st.bal.paths.map((P, i) => ({ g: `t${i}`, P })), Object.fromEntries(st.bal.lines.map((l, i) => [`t${i}`, stretchColour(l.stretch)])), 1); viewer.setBoneOpacity({ scapula: 0.92, humerus: 0.92 }); return; } const nat = st.musShow === 'native'; viewer.setMode(nat ? 'before' : 'motion'); if (!nat) viewer.setPose(st.mus.pose); viewer.muscles.visible = true; viewer.setMuscles(nat ? st.mus.paths.native : st.mus.paths.rev, COLOURS); if (nat && st.mus.nativePose) viewer.setArmPose(st.mus.nativePose); viewer.setBoneOpacity({ scapula: 0.92, humerus: 0.92 }); },
   /** Plan the open scan with another implant; the plans made so far stay as they are. */
   add(preset) {
     if (st.addBusy || st.plans.length >= MAX_PLANS) return; const a = st.a, o = st.plan; st.addBusy = true; hud('Placing the implant'); paint();
-    run(ask('auto', { preset, prefs: { nativeRetro: o.nativeRetro } }).then((m) => { if (st.a !== a) return; hud(''); st.adding = null; st.plans.push(slot(withPatient(m.plan, st.plan))); openSlot(st.plans.length - 1); }).finally(() => { st.addBusy = false; paint(); }));
+    run(ask('auto', { preset, prefs: { nativeRetro: o.nativeRetro } }).then((m) => { if (st.a !== a) return; hud(''); st.adding = null; st.plans.push(slot(withPatient(m.plan, st.plan))); openSlot(st.plans.length - 1); st.tuned = m.tuned; st.prompt = m.prompt; st.tunedPlan = st.plan; }).finally(() => { st.addBusy = false; paint(); }));
   },
   open(i) { if (i !== st.cur && st.plans[i]) openSlot(i); },
   remove(i) {
@@ -157,8 +165,9 @@ const LIMIT = { abd: (a) => ({ el: a, plane: 0, er: 0 }), add: (a) => ({ el: a, 
 /** Keep a liner that fits the sphere and the stem, as close as possible in thickness to the last one. */
 function fixLiner(p) {
   if (p.kind !== 'reverse') return; const hs = humerus(p.hum.sys), ball = glenoid(p.glen.sys).spheres.find((s) => s.id === p.glen.sphere), D = val(ball.d); p.hum.tray = trayFor(hs, p.hum.tray, D, ball.poly); const cur = hs.inserts.find((i) => i.id === p.hum.insert), stem = (hs.stems || []).find((s) => s.id === p.hum.stem), meta = (i) => !i.meta || !stem || !stem.meta || i.meta === stem.meta || String(i.meta).split('/').includes(String(stem.meta));
-  let ok = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i) && meta(i)); if (!ok.length) ok = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i)); if (!ok.length || ok.includes(cur)) return;
-  const same = ok.filter((i) => !!i.constrained === !!(cur && cur.constrained) && (!cur || !cur.angle || val(i.angle) === val(cur.angle))), pool = same.length ? same : ok, h = cur ? val(cur.h) : 0; p.hum.insert = pool.reduce((m, i) => (Math.abs(val(i.h) - h) < Math.abs(val(m.h) - h) ? i : m)).id;
+  const stemNow = (hs.stems || []).find((s) => s.id === p.hum.stem), fc = hs.faceDeg.find((f) => f.id === p.hum.face); if (fc && !faceFits(fc, D, stemNow)) p.hum.face = (hs.faceDeg.find((f) => faceFits(f, D, stemNow)) || fc).id;
+  const tray = hs.trays.find((t) => t.id === p.hum.tray), goes = (i) => !tray || !tray.only || tray.only(i); let ok = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i) && meta(i) && goes(i)); if (!ok.length) ok = hs.inserts.filter((i) => val(i.d) === D && pairs(ball, i)); if (!ok.length || ok.includes(cur)) return;
+  const same = ok.filter((i) => !!i.constrained === !!(cur && cur.constrained) && !!i.special === !!(cur && cur.special) && (!cur || !cur.angle || val(i.angle) === val(cur.angle))), pool = same.length ? same : ok, h = cur ? val(cur.h) : 0; p.hum.insert = pool.reduce((m, i) => (Math.abs(val(i.h) - h) < Math.abs(val(m.h) - h) ? i : m)).id;
 }
 // ───────── several plans for one scan ─────────
 const slot = (plan) => ({ plan, undo: [], redo: [], out: null, score: null, cmp: null });
@@ -167,7 +176,7 @@ const liveScore = () => (st.out && st.outPlan === st.plan ? { m: st.out.m, rom: 
 function park() { const s = st.plans[st.cur]; if (!s) return; const score = liveScore(); Object.assign(s, { plan: st.plan, undo: st.undo, redo: st.redo, out: score ? st.out : null, score: score && score.rom ? score : null, cmp: st.cmp }); }
 function openSlot(i) {
   park(); stopPlay(); st.cur = i; const s = st.plans[i]; if (st.sel) { if (compsOf(s.plan).includes(st.sel)) { viewer.setGizmo(null); st.reveal = st.sel; } else selectComp(null); } // the same component stays in view
-  Object.assign(st, { plan: s.plan, undo: s.undo, redo: s.redo, out: s.out, outPlan: s.out ? s.plan : null, cmp: s.cmp, rom: null, mus: null, pose: null, poseKey: null }); st.lastOf[s.plan.kind] = s.plan.preset; paint(); measure();
+  Object.assign(st, { plan: s.plan, undo: s.undo, redo: s.redo, out: s.out, outPlan: s.out ? s.plan : null, cmp: s.cmp, rom: null, mus: null, bal: null, balWas: null, diff: null, adv: null, tuned: null, prompt: null, pose: null, poseKey: null }); st.lastOf[s.plan.kind] = s.plan.preset; paint(); measure();
 }
 /** Posture, resting arm and native version hold for the patient: pass a change on to the other plans. */
 function share() {
@@ -273,7 +282,7 @@ function usePlans(j) {
 async function makePdf() {
   if (st.pdfBusy) return; st.pdfBusy = true; const view = st.view; paint(); hud('Making the report');
   try {
-    while (busy) await nextFrame(); const rom = st.rom || (await needMotion()), muscles = st.mus || (await needMuscles()), plan = st.plan, s = st.a.summary, left = s.side === 'L', images = {};
+    while (busy) await nextFrame(); const rom = st.rom || (await needMotion()), muscles = st.mus || (await needMuscles()), balance = st.plan.kind === 'reverse' ? st.bal || (await needBalance()) : null, plan = st.plan, s = st.a.summary, left = s.side === 'L', images = {};
     const shot = async (o) => { viewer.applyMode(false); await nextFrame(); return viewer.snapshot({ w: 1100, h: 900, ...o }); };
     selectComp(null); viewer.setMuscles(null); viewer.setMode('plan'); viewer.setApart(0, false); viewer.setBoneOpacity({ scapula: 1, humerus: 0.55 });
     images.front = await shot({ view: 'front', dist: 430 }); images.side = await shot({ view: 'side', dist: 430 }); viewer.setBoneOpacity({ scapula: 1, humerus: 1 });
@@ -282,7 +291,7 @@ async function makePdf() {
     if (rom) { const m = await ask('pose', { el: rom.table.abd.raw, plane: 0, er: 0 }); if (m.payload) { viewer.setMode('motion'); viewer.setPose({ ...m.payload, contacts: null }); images.motion = await shot({ view: 'front', dist: 560 }); } }
     for (const before of [true, false]) { const m = await ask('drr', { plan, view: 'ap', before }), x = Object.assign(Object.create(XrayView.prototype), { implants: true, angles: plan.kind === 'reverse', dim: 0.62 }), cv = document.createElement('canvas'); cv.width = cv.height = 1000; x.canvas = cv; x.draw = () => {}; x.set(m.payload, st.out, left); x.paint(cv, 2, 1, [0, 0], 15); images[before ? 'xrayBefore' : 'xray'] = cv.toDataURL('image/jpeg', 0.88); }
     const v = s.version, version = plan.nativeManual ? { deg: plan.nativeRetro, sd: null, label: 'Entered by hand' } : { deg: v.deg, sd: v.sd, label: `${v.label.charAt(0).toUpperCase()}${v.label.slice(1)}` };
-    const out = { ...st.out, tips: (rom && rom.tips) || st.out.tips }, blob = buildReport({ summary: s, plan, out, rom, muscles, version, images, notes: st.notes, date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), app: VERSION }).build();
+    const seen = new Set(), rank = { warn: 0, tip: 1, info: 2 }, out = { ...st.out, tips: [...((balance && balance.tips) || []), ...((rom && rom.tips) || st.out.tips)].filter((t) => !seen.has(t.id) && seen.add(t.id)).sort((a, b) => rank[a.level] - rank[b.level]) }, blob = buildReport({ summary: s, plan, out, rom, muscles, balance, version, images, notes: st.notes, date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), app: VERSION }).build();
     download(blob, `3dplan-${s.side}-${plan.preset}.pdf`); st.lastPdf = blob; toast('The report is in your downloads.');
   } catch (e) { fail(e.message); } finally { st.pdfBusy = false; viewer.setBoneOpacity({ scapula: 1, humerus: 1 }); setView(view); }
 }
