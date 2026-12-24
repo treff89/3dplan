@@ -39,9 +39,14 @@ Reverse: MoveUp isa Inlay and Onlay, FX Humelock II, FX V135, Smith+Nephew AETOS
 Delta Xtend, Global Unite, SMR, PRIMA, Comprehensive, ZB Identity, Equinoxe, Trabecular Metal Reverse, RSP with AltiVate, Affinis Inverse, Univers Revers, Medacta Shoulder System.
 Pyrocarbon: Ascend Flex with pyrocarbon head, PyroTITAN.
 
-For SMR and PRIMA, automatic plans use the metal 36 mm sphere in small shoulders and the polyethylene 40 or 44 mm sphere, with a metal liner, in larger ones.
+### How the automatic plan chooses
 
-If the plan would lateralise the glenoid side by less than 4 mm, it takes a more lateral sphere of the same size where the system has one.
+These are the preferences of the surgeon this was made for, not published rules. Everything can be changed by hand.
+
+- **Baseplate** where the bone is best: contact, little reaming, density, and a post that stays in bone. It sits between flush with the lower rim and 4 mm above it.
+- **Clearance** of at least 3 mm below the glenoid against notching, from the position of the baseplate, an eccentric sphere, or both.
+- **Sphere**: small (36 mm, or the nearest size of the system), with at least 4 mm of lateralisation and no more than needed. In a skeletally large patient (glenoid over 40 mm high, or 183 cm tall) larger spheres are tested too. One is taken if it frees at least 20° more motion in all (elevation, external rotation, extension and adduction) without a longer arm or less contact. For SMR and PRIMA the larger ones are the polyethylene 40 and 44 with a metal liner.
+- **Stem**: the shortest uncemented one that fits, never stemless. Global Unite, a fracture system, keeps its standard length.
 
 Sizes come from surgical techniques, catalogues, patents, device registries and papers. Every dimension in
 [`src/implants/catalogue.js`](src/implants/catalogue.js) is marked **published**, **measured** or **estimated**. Estimated ones show an
@@ -108,7 +113,8 @@ a wrong result, so check the bone outlines under *Slices* before using a plan.
 - Muscle results are estimates from a generic model scaled to the patient: useful to compare plans, not to predict strength.
 - CT density is not calibrated and differs between scanners.
 - The automatic stem size follows the canal measured on the CT. Between the left and right side of the same person the canal itself measured about 1 mm different (up to 4 mm), and stem diameters differed by 2 mm or more in about one in five of 168 test pairs (21 systems, 8 people). Check the filling on the slices, or template it.
-- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. Nearly a third of the test plans still lengthened the arm by more than 25 mm, most of all with Ascend Flex (median 31 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
+- If the arm would become too long, the automatic plan cuts the humerus lower: up to 5 mm below the anatomic neck, or 8 mm if the lesser tuberosity allows it. That costs some abduction, and the limits are a choice, not a published rule. In 152 test plans 13 still lengthened the arm by more than 25 mm, 7 of them with Ascend Flex (median 30 mm, against a mean of 22 mm in [one series of patients](https://doi.org/10.1016/j.jse.2017.05.021)).
+- Small spheres with modest clearance give less simulated motion than larger or lower ones: in the same plans external rotation was 47° instead of 60°, extension 32° instead of 46°. *Compare spheres* shows what another size would change.
 - Stem depth from front to back is rarely published. The warning that a stem or cup is wider than the bone depends on it, so look at the slices as well.
 
 ## Development

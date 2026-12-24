@@ -321,29 +321,24 @@ export function poseAt(cx, plan, { ghAbd }) {
 export function autoPlan(cx, presetId, prefs = {}) {
   const pre = PRESETS.find((p) => p.id === presetId) || PRESETS[0], an = cx.an, base = { v: 1, preset: pre.id, kind: pre.tag, nativeRetro: prefs.nativeRetro ?? (cx.version ? clamp(cx.version.deg, -5, 65) : NATIVE_RETRO) };
   if (pre.tag === 'hemi') return autoHemi(cx, { ...base, hum: { sys: pre.humerus } });
-  const Gs = sysG(pre.glenoid), Hs = sysH(pre.humerus), g = an.glenoid, small = (prefs.sex || cx.sex) === 'F' || (!(prefs.sex || cx.sex) && g.height < 34);
-  // glenosphere: anatomy first (glenoid height), then sex; must exist as a liner too
-  const size = g.height < 31 ? 34 : small ? 36 : g.height > 38 ? 42 : 39, poly = size > 36 && Gs.spheres.some((s) => s.poly), wantD = poly ? (size > 40 ? 44 : 40) : size; // SMR and PRIMA: larger balls are the polyethylene ones, 40 and 44, on a metal liner
+  const Gs = sysG(pre.glenoid), Hs = sysH(pre.humerus), g = an.glenoid;
+  // the smaller ball unless a larger one is asked for (prefs.ball; see sizeBall in case.js); SMR and PRIMA: larger balls are the polyethylene ones, 40 and 44, on a metal liner
+  const size = prefs.ball || (g.height < 31 ? 34 : 36), poly = size > 38 && Gs.spheres.some((s) => s.poly), wantD = poly ? (size > 41 ? 44 : 40) : size;
   const liners = new Set(Hs.inserts.filter((i) => Boolean(i.metal) === poly).map((i) => val(i.d)).filter((d) => poly || trayTakes(byId(Hs.trays, Hs.defaults.tray), d)));
-  const own = (plate) => Gs.spheres.filter((s) => liners.has(val(s.d)) && Boolean(s.poly) === poly && fits(plate, s)), pick = (plate) => { const fit = own(plate), pool = fit.length ? fit : Gs.spheres; return [...pool].sort((a, b) => Math.abs(val(a.d) - wantD) - Math.abs(val(b.d) - wantD) || Math.abs(val(a.cor) - 3.5) - Math.abs(val(b.cor) - 3.5) || val(a.ecc) - val(b.ecc)); }, S0 = pick(byId(Gs.baseplates, Gs.defaults.baseplate))[0];
+  const own = (plate) => Gs.spheres.filter((s) => liners.has(val(s.d)) && Boolean(s.poly) === poly && fits(plate, s)), pick = (plate) => { const fit = own(plate), pool = fit.length ? fit : Gs.spheres; return [...pool].sort((a, b) => Math.abs(val(a.d) - wantD) - Math.abs(val(b.d) - wantD) || val(a.cor) - val(b.cor) || val(a.ecc) - val(b.ecc)); }, S0 = pick(byId(Gs.baseplates, Gs.defaults.baseplate))[0];
   const plan = { ...base, glen: { sys: Gs.key, plate: Gs.defaults.baseplate, sphere: S0.id, version: 0, tilt: 0, roll: 0, ap: 0, si: 0, depth: 0, augDir: 0, post: null, central: null, screws: {}, eccRoll: 0 }, hum: {} };
   // every plate in its best place; the one that needs least reaming and correction, on the most bone
   const V = clamp(g.inferiorVersion, -10, 2), I = clamp(g.inferiorIncl, -10, 0);
   let best = null;
-  const plates = Gs.baseplates.filter((b) => (val(b.d) || val(b.w)) / 2 <= g.width / 2 + 2.5 && (val(b.d) || val(b.h)) <= g.height + 2 && !(b.lat && val(b.lat) > 3.5) && !b.special), some = plates.length ? plates : [Gs.baseplates[0]];
+  const plates = Gs.baseplates.filter((b) => (!prefs.plate || b.id === prefs.plate) && (val(b.d) || val(b.w)) / 2 <= g.width / 2 + 2.5 && (val(b.d) || val(b.h)) <= g.height + 2 && !(b.lat && val(b.lat) > 3.5) && !b.special), some = plates.length ? plates : [prefs.plate ? byId(Gs.baseplates, prefs.plate) : Gs.baseplates[0]];
   const miss = (b) => (own(b).length ? Math.abs(val(pick(b)[0].d) - wantD) : 99), least = Math.min(...some.map(miss)), list = some.filter((b) => miss(b) <= least + 3); // a plate that only takes balls of another size is no choice
   const maxD = Math.max(...list.map((b) => val(b.d) || val(b.h)));
   for (const pl of list) {
-    const r = (val(pl.d) || val(pl.h)) / 2, aug = pl.wedge ? val(pl.wedge.deg) : 0; if (aug && Math.hypot(I - g.inferiorIncl, V - g.inferiorVersion) < aug * 0.55) continue; // little to correct: no augment
-    const f = placePlate(cx, plan, pl.id), cost = f.cost + (aug ? 4 : 0) + 1.5 * (maxD - 2 * r) + (r > g.width / 2 + 1 ? 6 : 0) + (pl.lat ? 0.5 * val(pl.lat) : 0);
+    const r = (val(pl.d) || val(pl.h)) / 2, aug = pl.wedge ? val(pl.wedge.deg) : 0; if (aug && !prefs.plate && Math.hypot(I - g.inferiorIncl, V - g.inferiorVersion) < aug * 0.55) continue; // little to correct: no augment
+    const f = placeBoth(cx, plan, pl.id, sameBalls(pick(pl))), cost = f.cost + (aug ? 4 : 0) + 1.5 * (maxD - 2 * r) + (r > g.width / 2 + 1 ? 6 : 0) + (pl.lat ? 0.5 * val(pl.lat) : 0);
     if (!best || cost < best.cost) best = { cost, glen: f.glen };
   }
-  plan.glen = best.glen; const pool = pick(byId(Gs.baseplates, plan.glen.plate)), lateral = (s) => { plan.glen.sphere = s.id; return evalGlenoid(cx, plan).lateralFace; }; let S1 = pool[0];
-  // lateralisation of at least 4 mm, the lower end of its target: the least lateral ball of this size that gives it
-  if (lateral(S1) < 3.95) S1 = pool.filter((s) => val(s.d) === val(S1.d) && val(s.ecc) === val(S1.ecc) && val(s.cor) > val(S1.cor)).sort((a, b) => val(a.cor) - val(b.cor)).find((s) => { const l = lateral(s); return l >= 3.95 && l <= 10; }) || S1;
-  plan.glen.sphere = S1.id;
-  // overhang of at least 3.5 mm: eccentric sphere of the same size, else a lower plate
-  if (evalGlenoid(cx, plan).overhang < 3.5) { const e = pool.filter((s) => val(s.d) === val(S1.d) && val(s.ecc) > 0 && Math.abs(val(s.cor) - val(S1.cor)) < 2).sort((a, b) => val(a.ecc) - val(b.ecc))[0]; if (e) plan.glen.sphere = e.id; }
+  plan.glen = best.glen;
   finishGlenoid(cx, plan);
   autoHumerus(cx, plan, Hs);
   return plan;
@@ -352,7 +347,7 @@ export function autoPlan(cx, presetId, prefs = {}) {
 /** The rest of the glenoid side once the plate is in place: overhang, post, central and peripheral screws. */
 function finishGlenoid(cx, plan) {
   const Gs = sysG(plan.glen.sys), over = () => evalGlenoid(cx, plan).overhang;
-  for (let k = 0; k < 5 && over() < 3.5; k++) plan.glen.si -= 0.5;
+  for (let k = 0; k < 8 && over() < CLEAR; k++) plan.glen.si -= 0.5;
   // central fixation: longest post that stays inside bone
   const plate = byId(Gs.baseplates, plan.glen.plate), opts = (plate.post.lOptions || [plate.post.l]).map(val).filter((l) => !plate.post.screwMax || l <= plate.post.screwMax);
   plan.glen.post = opts[0]; for (const l of opts) { plan.glen.post = l; const p = evalGlenoid(cx, plan).post; if (!p || p.inside < 0.97) { plan.glen.post = opts[Math.max(0, opts.indexOf(l) - 1)]; break; } }
@@ -361,19 +356,41 @@ function finishGlenoid(cx, plan) {
 }
 /** Change to another baseplate, put where it fits best. Sphere and humeral side stay. */
 export function refitPlate(cx, plan, plateId = plan.glen.plate) {
-  const Gs = sysG(plan.glen.sys), Hs = sysH(plan.hum.sys), pl = byId(Gs.baseplates, plateId), old = byId(Gs.spheres, plan.glen.sphere), liners = new Set(Hs.inserts.map((i) => val(i.d))); plan.glen = placePlate(cx, plan, plateId).glen;
+  const Gs = sysG(plan.glen.sys), Hs = sysH(plan.hum.sys), pl = byId(Gs.baseplates, plateId), old = byId(Gs.spheres, plan.glen.sphere), liners = new Set(Hs.inserts.map((i) => val(i.d)));
   if (!fits(pl, old)) { // this plate takes other glenospheres: the one nearest to the old
     const s = Gs.spheres.filter((x) => fits(pl, x) && liners.has(val(x.d))).sort((a, b) => Math.abs(val(a.d) - val(old.d)) - Math.abs(val(b.d) - val(old.d)) || (Boolean(a.poly) !== Boolean(old.poly)) - (Boolean(b.poly) !== Boolean(old.poly)) || Math.abs(val(a.cor) - val(old.cor)) - Math.abs(val(b.cor) - val(old.cor)))[0]; if (s) { plan.glen.sphere = s.id; linerSet(plan, Hs, val(s.d)); }
   }
+  plan.glen = placeBoth(cx, plan, plateId, [byId(Gs.spheres, plan.glen.sphere)]).glen;
   finishGlenoid(cx, plan); return plan;
 }
 
+/** Least distance (mm) by which the ball must reach below the lower rim of the glenoid, against notching. */
+export const CLEAR = 3;
+/** Lateralisation on the glenoid side (mm) that automatic plans aim for: at least this, and no more than needed. */
+export const LATERAL = 4;
+/** Balls of the same size and material as the first of the list. */
+const sameBalls = (list) => list.filter((s) => val(s.d) === val(list[0].d) && Boolean(s.poly) === Boolean(list[0].poly));
+/** Plate and ball together. The plate goes where the bone is best, from flush with the lower rim to 4 mm above it; the clearance below comes from that position, from an eccentric ball, or from both.
+ *  Of balls of one size, the least lateral one that gives LATERAL mm. */
+export function placeBoth(cx, plan, plateId, balls) {
+  const an = cx.an, rim = madd(an.glenoid.faceCentre, an.glenoid.up, an.glenoid.infEdge); let best = null;
+  let low = null; for (const rise of [0, 1.5, 3, 4]) {
+    if (rise && low.cost < 1.2 + 0.3 * rise) break; // hardly anything to gain from a higher place
+    const f = placePlate(cx, plan, plateId, rise, low && low.glen); low ||= f; if (best && f.cost > best.cost + 3) continue; const hu = seating(cx, placeGlenoid(cx, { ...plan, glen: f.glen })).hu, bone = f.cost - 0.01 * clamp(Number.isFinite(hu) ? hu : 0, -100, 600); // 100 HU denser bone counts as much as 0.25 ml less reaming
+    for (const s of balls) { // a small shortfall of clearance costs little here: finishGlenoid makes it up with a slightly lower plate
+      const glen = { ...f.glen, sphere: s.id }, q = placeGlenoid(cx, { ...plan, glen }), over = dot(sub(rim, madd(q.centre, q.u, -q.R)), an.frame.U);
+      const l = q.cor + q.lat, side = 1.2 * Math.max(0, LATERAL - 0.05 - l) + 0.4 * Math.max(0, l - LATERAL);
+      const cost = bone + 0.3 * rise + (val(s.ecc) > 0 ? 0.5 : 0) + side + 1.5 * Math.max(0, CLEAR - over) + 5 * Math.max(0, CLEAR - 1.5 - over) + 0.2 * Math.max(0, over - 6); if (!best || cost < best.cost) best = { cost, glen, over, rise };
+    }
+  }
+  return best;
+}
 const PLACE = { pts: discPts(1, 5).map(([x, y, a]) => [x, y, (a * 2 * Math.PI) / 5]), top: 16, low: -14 };
 /** Best place of one baseplate on this glenoid: version, tilt, direction of the augment, front/back and depth. The lower edge lies flush with the lower rim.
  *  Costs, in points: bone reamed (4 per ml, 2.2 per mm beyond 3 mm), back without bone (0.6 per % below 88, 0.1 above), distance from neutral, post outside bone. */
-export function placePlate(cx, plan, plateId) {
+export function placePlate(cx, plan, plateId, rise = 0, seed = null) {
   const Gs = sysG(plan.glen.sys), pl = byId(Gs.baseplates, plateId), g = cx.an.glenoid, w = pl.wedge, r = (val(pl.d) || val(pl.h)) / 2, half = (x) => Math.round(x * 2) / 2;
-  const si = half(g.infEdge + r - 0.5 - g.circle.c[1]), dirs = !w ? [0] : w.dir != null ? [w.dir] : Array.from({ length: 24 }, (_, i) => (i > 12 ? i - 24 : i) * 15), backs = dirs.map((d) => backSurface(pl, d));
+  const si = half(g.infEdge + r - 0.5 - g.circle.c[1]) + rise, dirs = !w ? [0] : w.dir != null ? [w.dir] : Array.from({ length: 24 }, (_, i) => (i > 12 ? i - 24 : i) * 15), backs = dirs.map((d) => backSurface(pl, d));
   const opts = (pl.post.lOptions || [pl.post.l]).map(val), base = { ...plan.glen, plate: pl.id, si, roll: 0, depth: 0, augDir: 0, post: opts[0] }, tried = new Map(), found = [];
   const beds = (cx.beds = cx.beds || new Map()), size = `${val(pl.d) || `${val(pl.w)}x${val(pl.h)}`}|${pl.shape || ''}|${si}`; if (beds.size > 4000) beds.clear(); // plates of one size share the measurement
   const bed = (V, I, ap) => {
@@ -398,7 +415,7 @@ export function placePlate(cx, plan, plateId) {
     }
   };
   const top = (n) => found.sort((a, b) => a.c - b.c).slice(0, n);
-  for (const V of [-9, -5, -1, 3]) for (const I of [-9, -5, -1]) turn(V, I, 0);
+  if (seed) { near = seed.augDir; turn(seed.version, seed.tilt, seed.ap); } else for (const V of [-9, -5, -1, 3]) for (const I of [-9, -5, -1]) turn(V, I, 0); // a raised plate starts from the best position of the low one
   for (const h of [2, 1]) for (const b of top(1)) if ((near = b.dir) != null) for (const v of [-h, 0, h]) for (const i of [-h, 0, h]) for (const p of [-h, 0, h]) turn(b.V + v, b.I + i, clamp(b.ap + p, -3, 3));
   let best = null; for (const b of top(8)) { const glen = { ...base, version: b.V, tilt: b.I, ap: b.ap, depth: b.D, augDir: b.dir }, q = placeGlenoid(cx, { ...plan, glen }), held = q.post.l ? Math.min(...q.postAt.map(([x, y]) => bonePath(cx, glenPoint(q, x, y, q.back(x, y) - 1), mul(q.n, -1), q.post.l - 1).inside)) / Math.max(1, q.post.l - 1) : 1, c = b.c + 12 * Math.max(0, 0.98 - held); if (!best || c < best.cost) best = { cost: c, glen }; }
   return best;
@@ -447,10 +464,13 @@ export function insertsFor(plan, Hs, D, constrained = false) {
 }
 function linerSet(plan, Hs, D) { plan.hum.tray = trayFor(Hs, plan.hum.tray, D, byId(sysG(plan.glen.sys).spheres, plan.glen.sphere).poly); const l = insertsFor(plan, Hs, D); if (l.length && !l.some((i) => i.id === plan.hum.insert)) plan.hum.insert = l[0].id; }
 
-/** Sizes to choose from: uncemented, of the usual length, with the neck angle of `like` (default: of the system's usual stem). */
+/** Sizes to choose from. Asked for a better size of `like`: its own family. Automatic: the families of uncemented stems for the canal, shortest first, never stemless; systems for fractures keep their usual length. */
 function stemChoice(sys, like = null) {
-  const st = sys.stems.filter((s) => !s.cemented && s.variant !== 'fracture' && s.variant !== 'long' && s.variant !== 'revision'), list = st.length ? st : sys.stems, def = byId(sys.stems, (sys.defaults || {}).stem), ang = (like && like.angle) || def.angle, same = list.filter((s) => s.variant === def.variant && (s.angle == null || ang == null || val(s.angle) === val(ang)));
-  return { def, list: same.length ? same : list };
+  const def = byId(sys.stems, (sys.defaults || {}).stem), a0 = (like && like.angle) || def.angle, angle = (s) => s.angle == null || a0 == null || val(s.angle) === val(a0);
+  if (like) { const own = sys.stems.filter((s) => s.variant === like.variant && s.cemented === like.cemented && angle(s) && (s.variant !== 'long' && s.variant !== 'fracture' || val(s.len) === val(like.len))); return { def, families: [own.length ? own : [like]] }; }
+  const st = sys.stems.filter((s) => !s.cemented && !['fracture', 'long', 'revision', 'stemless', 'mono', 'small', 'small-short'].includes(s.variant) && angle(s)), by = {}; for (const s of st) (by[s.variant] ||= []).push(s);
+  const mid = (l) => l.map((s) => val(s.len)).sort((a, b) => a - b)[l.length >> 1], fam = Object.values(by).sort((a, b) => mid(a) - mid(b));
+  return { def, families: sys.forFracture ? [st.filter((s) => s.variant === def.variant)] : fam.length ? fam : [sys.stems] };
 }
 const withHum = (plan, x) => ({ ...plan, hum: { ...plan.hum, ...x } });
 // What makes a stem a good one. The weights were set on 16 CT shoulders, by the agreement between the left and right side of a person.
@@ -463,7 +483,7 @@ const outCost = (cx, h) => { const b = stemBreach(cx, h); return b && b.mm > 1 ?
 
 /** Best size for a stem that stays where it is. */
 export function bestStem(cx, plan, sys) {
-  const { def, list } = stemChoice(sys, sys.stems.find((s) => s.id === plan.hum.stem)); let best = null;
+  const { def, families: [list] } = stemChoice(sys, sys.stems.find((s) => s.id === plan.hum.stem)); let best = null;
   for (const s of list) { const h = placeHumerus(cx, withHum(plan, { stem: s.id })), f = stemFit(cx, h); if (!f || !Number.isFinite(f.fill)) continue; const c = sizeCost(f) + pressCost(f) + outCost(cx, h); if (!best || c < best.c) best = { c, id: s.id }; }
   return best ? best.id : def.id;
 }
@@ -471,17 +491,22 @@ export function bestStem(cx, plan, sys) {
 /** Size and place together. The canal need not be centred on the shaft axis, so the stem may move up to SHIFT_MAX; the upper part of a stem
  *  grows with its size, so every size is tried in every place, apart from those that cannot be better than the best one so far. */
 function fitStem(cx, plan, sys) {
-  const { def, list } = stemChoice(sys), moves = []; for (let ap = -SHIFT_MAX; ap <= SHIFT_MAX; ap++) for (let ml = -SHIFT_MAX; ml <= SHIFT_MAX; ml++) if (Math.hypot(ap, ml) <= SHIFT_MAX + 0.2) moves.push({ ml, ap, d: Math.hypot(ml, ap) });
-  moves.sort((p, q) => p.d - q.d); Object.assign(plan.hum, { ml: 0, ap: 0 });
-  let sizes = list.map((s) => { const f = stemFit(cx, placeHumerus(cx, withHum(plan, { stem: s.id }))); return { id: s.id, c: f && Number.isFinite(f.fill) ? sizeCost(f) : NaN }; }).filter((x) => x.c >= 0).sort((p, q) => p.c - q.c); if (!sizes.length) sizes = [{ id: def.id, c: 0 }]; // too little shaft in the scan: only the place is chosen
-  let best = null;
-  for (const z of sizes) for (const p of moves) {
-    const c0 = z.c + 0.02 * p.d; if (best && c0 >= best.c) break; const h = placeHumerus(cx, withHum(plan, { stem: z.id, ml: p.ml, ap: p.ap })); if (!h.stem) return;
-    const c1 = c0 + pressCost(stemFit(cx, h)); if (best && c1 >= best.c) continue; const c = c1 + outCost(cx, h);
-    if (!best || c < best.c) best = { c, id: z.id, ml: p.ml, ap: p.ap };
+  const { def, families } = stemChoice(sys), moves = []; for (let ap = -SHIFT_MAX; ap <= SHIFT_MAX; ap++) for (let ml = -SHIFT_MAX; ml <= SHIFT_MAX; ml++) if (Math.hypot(ap, ml) <= SHIFT_MAX + 0.2) moves.push({ ml, ap, d: Math.hypot(ml, ap) });
+  moves.sort((p, q) => p.d - q.d); Object.assign(plan.hum, { ml: 0, ap: 0 }); let chosen = null;
+  for (const list of families) {
+    let sizes = list.map((s) => { const f = stemFit(cx, placeHumerus(cx, withHum(plan, { stem: s.id }))); return { id: s.id, c: f && Number.isFinite(f.fill) ? sizeCost(f) : NaN }; }).filter((x) => x.c >= 0).sort((p, q) => p.c - q.c); if (!sizes.length) sizes = [{ id: list.includes(def) ? def.id : list[list.length >> 1].id, c: 0 }]; // too little shaft in the scan: only the place is chosen
+    let best = null;
+    for (const z of sizes) for (const p of moves) {
+      const c0 = z.c + 0.02 * p.d; if (best && c0 >= best.c) break; const h = placeHumerus(cx, withHum(plan, { stem: z.id, ml: p.ml, ap: p.ap })); if (!h.stem) return;
+      const c1 = c0 + pressCost(stemFit(cx, h)); if (best && c1 >= best.c) continue; const c = c1 + outCost(cx, h);
+      if (!best || c < best.c) best = { c, id: z.id, ml: p.ml, ap: p.ap };
+    }
+    if (best && (!chosen || best.c < chosen.c - LONGER)) chosen = best; if (chosen && chosen.c < LONGER) break; // the shortest family that fits
   }
-  Object.assign(plan.hum, { stem: best.id, ml: best.ml, ap: best.ap });
+  Object.assign(plan.hum, { stem: chosen.id, ml: chosen.ml, ap: chosen.ap });
 }
+/** How much better (points of the stem costs) a longer family must fit to be taken instead of a shorter one. */
+const LONGER = 0.6;
 
 function autoHemi(cx, plan) {
   const Ps = sysP(plan.hum.sys), an = cx.an.humerus, nat = an.headPre && an.headPre.rms < 1.5 ? an.headPre : an.head;

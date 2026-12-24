@@ -1,7 +1,7 @@
 // The planning case: everything between a segmented scan and the page. Runs inside the worker (and in tests).
 import { add, sub, mul, dot, cross, unit, len, madd, perpTo, mvec, mmul, transpose, RAD, DEG } from './vec.js';
 import { analyzeAnatomy, median } from './anatomy.js';
-import { autoPlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
+import { autoPlan as basePlan, contactMap, evaluate, evalGlenoid, placeHumerus, poseAt, glenoidEdits, humeralEdits, humeralDensity, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO } from './plan.js';
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
@@ -196,6 +196,20 @@ export function runRom(cx, plan, ev, opts = {}, { maps = true } = {}) {
 /** swing: flexion (+) or extension (-) from the resting arm instead of an elevation in a plane. */
 export function romPose(R, { el = 0, plane = 0, er = 0, swing = null }) { const M = swing != null ? poseSwing(R, swing, R.o.hara, er) : el < 0 ? poseMatrix(R, -el, plane + 180, er) : poseMatrix(R, el, plane, er); return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre }; }
 
+/** A larger ball must free this much more useful motion (degrees in all: mean elevation, external rotation, extension and adduction) to be taken. */
+const BALL_GAIN = 20;
+/** Skeletally large: a glenoid higher than 40 mm (the average man has 39.5) in a patient not known to be under 168 cm, or a patient of 183 cm or more. */
+export const largeFrame = (cx) => { const tall = cx.demo && num(cx.demo.heightCm) ? cx.demo.heightCm : null; return tall >= 183 || (cx.an.glenoid.height > 40 && !(tall && tall < 168)); };
+/** Automatic plan. It starts with the smaller ball. In a skeletally large patient the larger ones are tried too, and one is taken if the motion test shows clearly less impingement without a longer arm or a worse seat. */
+export function autoPlan(cx, presetId, prefs = {}) {
+  let plan = basePlan(cx, presetId, prefs); if (plan.kind !== 'reverse' || prefs.ball || !largeFrame(cx)) return plan;
+  const look = (p) => { const ev = evaluate(cx, p), R = romContext(cx, p, ev, { ...posturePlan(cx), coarse: true }), t = romTable(R), up = elevationTable(R).mean.all; return { d: 2 * ev.ge.g.R, up, free: up + Math.min(t.er0.angle, 60) + Math.min(t.ext.angle, 50) + Math.min(t.add.angle, 30), long: ev.distalisation, seat: ev.ge.seat.pct }; };
+  let now = null; for (const ball of [39, 42]) {
+    const G = sysG(plan.glen.sys), p = basePlan(cx, presetId, { ...prefs, ball, plate: plan.glen.plate }), d = (q) => val(G.spheres.find((s) => s.id === q.glen.sphere).d); if (d(p) <= d(plan) || !fits(G.baseplates.find((b) => b.id === p.glen.plate), G.spheres.find((s) => s.id === p.glen.sphere))) continue;
+    now ||= look(plan); const x = look(p); if (x.free - now.free >= BALL_GAIN && x.up >= now.up - 3 && x.long <= Math.max(25, now.long + 1) && x.seat >= now.seat - 4) { plan = p; now = x; }
+  }
+  return plan;
+}
 /** Compare glenospheres (size, offset, eccentricity) by simulated motion: a quick table to choose from. */
 export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
   const sys = sysG(plan.glen.sys), hs = sysH(plan.hum.sys), liners = new Set(hs.inserts.map((i) => val(i.d))), pl = sys.baseplates.find((b) => b.id === plan.glen.plate), list = sys.spheres.filter((s) => liners.has(val(s.d)) && fits(pl, s)), out = [];
@@ -205,10 +219,10 @@ export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
     const ev = evaluate(cx, p), Rc = romContext(cx, p, ev, opts), t = romTable(Rc), elev = elevationTable(Rc), g = (k2) => (k2 === 'elev' ? elev.mean.all : t[k2].angle);
     // reward the arcs patients use, with diminishing returns beyond the target; half of the credit for elevation goes to its mean over all arm rotations and planes
     const sc = [['abd', 90, 0.5], ['elev', 80, 0.9], ['add', 15, 2.2], ['flex', 120, 0.4], ['ext', 40, 1.2], ['er0', 40, 1.5], ['ir0', 60, 1.2]].reduce((a, [q, tgt, w]) => a + w * Math.min(1.15, Math.max(-0.4, g(q) / tgt)), 0);
-    out.push({ id: s.id, label: s.label, insert: p.hum.insert, abd: g('abd'), elev: g('elev'), add: g('add'), flex: g('flex'), ext: g('ext'), er: g('er0'), ir: g('ir0'), overhang: r1(ev.ge.overhang), distal: r1(ev.distalisation), lateral: r1(ev.ge.lateralFace), score: sc - 0.12 * Math.max(0, ev.distalisation - 22) - 0.12 * Math.max(0, 2 - ev.distalisation) - 0.15 * Math.max(0, 3.5 - ev.ge.overhang) });
+    out.push({ id: s.id, label: s.label, insert: p.hum.insert, abd: g('abd'), elev: g('elev'), add: g('add'), flex: g('flex'), ext: g('ext'), er: g('er0'), ir: g('ir0'), overhang: r1(ev.ge.overhang), distal: r1(ev.distalisation), lateral: r1(ev.ge.lateralFace), score: sc - 0.12 * Math.max(0, ev.distalisation - 22) - 0.12 * Math.max(0, 2 - ev.distalisation) - 0.15 * Math.max(0, 3 - ev.ge.overhang) - 0.03 * Math.max(0, val(s.d) - 36) - 0.05 * Math.max(0, ev.ge.lateralFace - 6) });
   });
   return out.sort((a, b) => b.score - a.score);
 }
 
-export { autoPlan, evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
+export { evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
 export { sub, cross, unit, len, perpTo, mvec, mmul, transpose, RAD, DEG, dot };

@@ -253,13 +253,26 @@ test('a plan saved with the one-piece 15 degree PRIMA plate of version 1.4 opens
   const { cleanPlan } = await import('../src/app/planfile.js'), p = autoPlan(cx, 'prima'); p.glen.plate = '25s15'; assert.equal(cleanPlan(JSON.parse(JSON.stringify(p))).glen.plate, '25m15');
 });
 
-test('SMR and PRIMA: metal 36 for a small shoulder, polyethylene 40 or 44 on a metal liner for a larger one', () => {
-  const as = (height, sex) => { const c = { ...cx, sex, an: { ...cx.an, glenoid: { ...cx.an.glenoid, height, width: height * 0.76 } } }; return (id) => { const p = autoPlan(c, id, { sex }), G = sysG(p.glen.sys), H = K.sysH(p.hum.sys); return { p, ball: G.spheres.find((s) => s.id === p.glen.sphere), plate: G.baseplates.find((b) => b.id === p.glen.plate), liner: H.inserts.find((i) => i.id === p.hum.insert) }; }; };
-  for (const [height, sex, d, poly] of [[33, 'F', 36, false], [36, 'M', 40, true], [40, 'M', 44, true]]) for (const id of ['smr', 'prima']) {
-    const { ball, plate, liner } = as(height, sex)(id), what = `${id}, glenoid ${height} mm: ${ball.id} on ${plate.id} with ${liner.id}`;
+test('SMR and PRIMA: metal 36 to start with; a larger ball is a polyethylene one on a metal liner', () => {
+  const as = (ball) => (id) => { const p = autoPlan(cx, id, ball ? { ball } : {}), G = sysG(p.glen.sys), H = K.sysH(p.hum.sys); return { ball: G.spheres.find((s) => s.id === p.glen.sphere), plate: G.baseplates.find((b) => b.id === p.glen.plate), liner: H.inserts.find((i) => i.id === p.hum.insert) }; };
+  for (const [size, d, poly] of [[36, 36, false], [39, 40, true], [42, 44, true]]) for (const id of ['smr', 'prima']) {
+    const { ball, plate, liner } = as(size)(id), what = `${id}, size ${size}: ${ball.id} on ${plate.id} with ${liner.id}`;
     assert.equal(K.val(ball.d), d, what); assert.equal(Boolean(ball.poly), poly, what); assert.equal(Boolean(liner.metal), poly, what); assert.equal(K.val(liner.d), d, what); assert.ok(fits(plate, ball), what); if (plate.id === 'l') assert.equal(d, 44, what);
   }
-  for (const id of ['equinoxe', 'medacta', 'univers', 'comprehensive', 'perform']) { const { ball, plate } = as(40, 'M')(id); assert.ok(!ball.poly && fits(plate, ball), `${id}: ${ball.id} on ${plate.id}`); }
+  for (const id of ['equinoxe', 'medacta', 'univers', 'comprehensive', 'perform']) { const { ball, plate } = as(42)(id); assert.ok(!ball.poly && fits(plate, ball), `${id}: ${ball.id} on ${plate.id}`); }
+});
+
+test('automatic plans: clearance below the glenoid, small ball, little but enough lateralisation, short stem', () => {
+  const small = { ...cx, demo: {}, an: { ...cx.an, glenoid: { ...cx.an.glenoid, height: 36 } } };
+  for (const { id, tag } of K.PRESETS) { if (tag !== 'reverse') continue; const p = autoPlan(small, id), G = sysG(p.glen.sys), H = K.sysH(p.hum.sys), v = K.val, s = G.spheres.find((x) => x.id === p.glen.sphere), pl = G.baseplates.find((b) => b.id === p.glen.plate), e = evalGlenoid(cx, p), st = H.stems.find((x) => x.id === p.hum.stem);
+    assert.ok(e.overhang >= 2.9, `${id}: clearance ${e.overhang.toFixed(1)} mm`); assert.ok(v(s.d) <= 38, `${id}: ball ${s.id}`);
+    if (e.lateralFace < 3.9) assert.ok(!G.spheres.some((x) => v(x.d) === v(s.d) && Boolean(x.poly) === Boolean(s.poly) && fits(pl, x) && v(x.ecc) === v(s.ecc) && v(x.cor) > v(s.cor) && v(x.cor) <= 8), `${id}: ${s.id} gives only ${e.lateralFace.toFixed(1)} mm`);
+    assert.ok(!['stemless', 'long', 'fracture'].includes(st.variant) && !st.cemented, `${id}: ${st.id}`); }
+  const fam = (id) => { const p = autoPlan(small, id); return K.sysH(p.hum.sys).stems.find((x) => x.id === p.hum.stem).variant; }; assert.equal(fam('comprehensive'), 'micro'); assert.equal(fam('identity'), 'micro'); assert.equal(fam('equinoxe'), 'preserve'); assert.equal(fam('univers'), 'short'); assert.equal(fam('global-unite'), 'standard', 'a fracture system keeps its length');
+});
+
+test('a larger ball is only tried in a large frame', () => {
+  const as = (height, heightCm) => K.largeFrame({ ...cx, demo: { heightCm }, an: { ...cx.an, glenoid: { ...cx.an.glenoid, height } } }); assert.equal(as(36), false); assert.equal(as(39), false); assert.equal(as(42), true); assert.equal(as(36, 190), true); assert.equal(as(36, 170), false); assert.equal(as(42, 160), false);
 });
 
 test('combinations that the maker excludes give a warning', () => {
@@ -279,9 +292,4 @@ test('contact on the front upper rim of the glenoid is not called the coracoid',
   const p = autoPlan(cx, 'perform'), R = romContext(cx, p, K.evaluate(cx, p), {}), g = an.glenoid, at = (x, y, z) => { const n = K.unit(K.cross(g.up, g.ant)), q = g.faceCentre.map((v, i) => v + g.ant[i] * x + g.up[i] * y + n[i] * z); R.body.P.set(q.map((v, i) => v - R.C[i]), 0); return contactSite(R, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0).fixed; };
   assert.equal(at(g.width * 0.42, g.height * 0.4, 0), 'glenoid rim'); assert.equal(at(0, -g.height * 0.55, 0), 'scapular neck');
   const tip = (l) => { R.body.P.set(an.lm[l].map((v, i) => v - R.C[i]), 0); return contactSite(R, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0).fixed; }; assert.equal(tip('CP'), 'coracoid'); assert.equal(tip('AL'), 'acromion');
-});
-
-test('automatic plans reach the lateralisation target when the system has a ball of that size for it', () => {
-  for (const { id, tag } of K.PRESETS) { if (tag !== 'reverse') continue; const p = autoPlan(cx, id), G = sysG(p.glen.sys), pl = G.baseplates.find((b) => b.id === p.glen.plate), s = G.spheres.find((x) => x.id === p.glen.sphere), v = K.val, at = (x) => { const q = structuredClone(p); q.glen.sphere = x.id; return evalGlenoid(cx, q).lateralFace; }, now = at(s);
-    if (now < 3.9) { const better = G.spheres.filter((x) => v(x.d) === v(s.d) && v(x.ecc) === v(s.ecc) && Boolean(x.poly) === Boolean(s.poly) && fits(pl, x) && at(x) >= 4 && at(x) <= 9.9); assert.equal(better.length, 0, `${id}: ${s.id} gives ${now.toFixed(1)} mm although ${better.map((x) => x.id)} would do`); } }
 });

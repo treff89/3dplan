@@ -13,7 +13,7 @@ import { PRESETS, glenoid, humerus, pairs, trayFor, val } from '../implants/cata
 import { POSTURE_PRESETS } from '../shoulder/posture.js';
 import { $, el, clear, chips, download, filesFromDrop, nextFrame, hideTip } from './dom.js';
 
-const VERSION = '1.7';
+const VERSION = '1.8';
 const COLOURS = { deltoid_anterior: '#e4572e', deltoid_middle: '#f0a03c', deltoid_posterior: '#c03a55', supraspinatus: '#4c93e6', infraspinatus: '#2fae9b', teres_minor: '#9cc26a', subscapularis: '#a77be8' };
 const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
 const fresh = () => ({ a: null, plan: null, out: null, rom: null, mus: null, cmp: null, cmpStale: false, view: 'plan', tab: { plan: 'plan', motion: 'motion', muscles: 'muscles' }, sel: null, undo: [], redo: [], plans: [], cur: 0, adding: null, removed: null, open: {}, openM: {}, notes: '', pose: null, poseKey: null, mapSel: 0, musAng: 30, musAxis: 'abd', musShow: 'rev', print: { format: '3mf', solid: true, note: '' }, show3d: 'joined', see: 1, xr: { view: 'ap', before: false }, sl: 'glenoid', lastOf: {} });

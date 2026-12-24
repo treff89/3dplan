@@ -44,13 +44,18 @@ The same shapes are used in the 3D view, on the X-ray and slices, in the motion 
 
 Choosing another baseplate, or pressing *Best position*, searches version (-10 to 3°), tilt (-10 to 0°), front/back, depth and the direction of the augment, and takes the position with the best mix of bone contact, little reaming, neutral alignment and a post that stays in bone. Plates whose wedge has one fixed direction (Equinoxe) keep it. On 16 shoulders the median contact of half wedges was 94%, against 43% when the plate was only swapped in place; full wedges reached 95% and flat plates 90%.
 
-## Which sphere SMR and PRIMA start with
+## Sphere, clearance and stem in automatic plans
 
-Small shoulders (women, a glenoid under 31 mm high, or under 34 mm when the sex is not given) start with the metal 36 mm sphere. Larger ones start with a polyethylene sphere and a metal liner: 40 mm, or 44 mm when the glenoid is higher than 38 mm. All other sizes can be chosen by hand.
+The README lists the preferences behind these choices. In numbers, on 8 shoulders and 19 systems (152 plans):
+
+- Clearance below the glenoid is at least 3 mm in every plan (median 5.1). The baseplate is tried flush with the lower rim and 1.5, 3 and 4 mm higher, with centred and eccentric spheres; in 61 plans it sits more than 1.5 mm above the rim, in 34 the sphere is eccentric.
+- Spheres are 36 or 38 mm in 136 plans. Of 76 plans for a glenoid over 40 mm high, 16 take a larger one.
+- Lateralisation is at least 4 mm where the system has a sphere for it. FX (3.5 mm), the older Trabecular Metal plate (2.5 mm) and Affinis (0 mm) have none of the same size.
+- Median stem length fell from 100 to 78 mm. Families: Comprehensive and Identity Micro, Equinoxe Preserve, Univers Apex, AltiVate 48 mm, SMR short from Ø14. A longer family is taken only if it fits clearly better.
 
 ## How low the humerus is cut
 
-The automatic plan starts at the anatomic neck with the thinnest tray and liner. If the arm would become more than 24 mm longer, the cut goes lower in steps of 0.5 mm: up to 5 mm, and up to 8 mm as long as the middle of the lesser tuberosity stays below the cut. It goes back up if the stem would leave the bone. These limits are a choice, not a published rule. On 16 shoulders and 20 systems, plans that lengthened the arm by more than 25 mm fell from 188 to 94 of 320, and median abduction fell by 0 to 5°.
+The automatic plan starts at the anatomic neck with the thinnest tray and liner. If the arm would become more than 24 mm longer, the cut goes lower in steps of 0.5 mm: up to 5 mm, and up to 8 mm as long as the middle of the lesser tuberosity stays below the cut. It goes back up if the stem would leave the bone. These limits are a choice, not a published rule. When this was introduced, plans that lengthened the arm by more than 25 mm fell from 188 to 94 of 320, and median abduction fell by 0 to 5°. With smaller spheres and less clearance than then, it is 13 of 152.
 
 ## Dimension counts
 
@@ -356,7 +361,7 @@ In the app, with a value that is uncertain:
 - isa: tray and liner outer diameters, Onlay stem lengths, stem cross-sections. No 510(k) or patent was found.
 - FX: cup heights and diameters as numbers, stem cross-sections.
 - AETOS: stem lengths of sizes 0 to 3, liner diameters. The published 7 mm lateralisation is used, although the pictures suggest about 5 mm.
-- Ascend Flex: heights of tray and liner are measured on patent sections, not published as numbers. The bottom of the bowl lies about 9 mm above the cut with the thinnest parts, so this system lengthens the arm more than the others here (median 31 mm in the automatic plans, with the cut 6.5 mm below the anatomic neck). In patients the mean was 22 ± 17 mm on radiographs ([Werner 2017](https://doi.org/10.1016/j.jse.2017.05.021)); onlay stems measured on CT gave 28 mm, range 2 to 52 ([Werner 2015](https://doi.org/10.1007/s00264-015-2780-0)).
+- Ascend Flex: heights of tray and liner are measured on patent sections, not published as numbers. The bottom of the bowl lies about 9 mm above the cut with the thinnest parts, so this system lengthens the arm more than the others here (median 30 mm in the automatic plans). In patients the mean was 22 ± 17 mm on radiographs ([Werner 2017](https://doi.org/10.1016/j.jse.2017.05.021)); onlay stems measured on CT gave 28 mm, range 2 to 52 ([Werner 2015](https://doi.org/10.1007/s00264-015-2780-0)).
 - SMR: the Large metal back (graded from Small and Standard), diameters of body and liner.
 - PRIMA: heights of the metal inserts and of the medium tray; hole positions on the Ø28 plate, scaled from the Ø25.
 - Perform fracture: collar diameter of sizes 9 to 17 (taken as 38 mm, which takes the same inserts) and depth from front to back.

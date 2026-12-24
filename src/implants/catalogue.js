@@ -297,7 +297,7 @@ const gSmr = {
     ...[[0, 5.4], [2, 7.4]].map(([p, c]) => ({ poly: true, fits: p ? ['std', 'sr', 'l'] : ['std', 'sr', 'l', 'sr360'], ...sphere(`44hp${p ? '-l' + p : ''}`, `Ø44 Reverse HP${p ? ` +${p}` : ''}`, P(44, 'gudid'), P(c, 'smr', 'Small/Std connector'), noEcc('smr'), cover0(), p ? P(p, 'smr') : null) })),
   ],
   defaults: { baseplate: 'std', sphere: '36s' },
-  note: 'Automatic plans use the metal 36 for small shoulders and the polyethylene Reverse HP 40 or 44, with its metal liner, for larger ones. The Large metal back takes the 44 only. The round Augmented 360 plates take the Small-R peg and the neutral Small-R connector only; put the thick side where the bone is worn most.',
+  note: 'Automatic plans start with the metal 36; a larger ball is the polyethylene Reverse HP 40 or 44 with its metal liner. The Large metal back takes the 44 only. The round Augmented 360 plates take the Small-R peg and the neutral Small-R connector only; put the thick side where the bone is worn most.',
 };
 
 // Zimmer Biomet Comprehensive: flat porous plate, central boss around the 6.5 mm screw
@@ -454,7 +454,7 @@ const gPrima = {
   spheres: [...[36, 40, 42].flatMap((d) => [5, 7, 9].flatMap((c) => [0, 4].map((e) => ({ ...sphere(`${d}-${c}${e ? 'e' : ''}`, `Ø${d}, ${c} mm connector${e ? ', 4 eccentric' : ''}`, P(d, 'gudid'), P(c, 'primaTT', 'Centre of rotation from the glenoid face on a flat plate'), e ? P(4, 'gudid') : noEcc('gudid'), cover0()), fits: primaFits(c) })))),
     ...[[40, 0], [44, 0], [44, 4]].flatMap(([d, e]) => [5, 7, 9].map((c) => ({ ...sphere(`v${d}-${c}${e ? 'e' : ''}`, `Ø${d} polyethylene, ${c} mm${e ? ', 4 eccentric' : ''}`, P(d, 'primaTT'), P(c, 'primaTT', 'Centre of rotation from the glenoid face on a flat plate'), e ? P(4, 'primaTT') : noEcc('primaTT'), cover0()), fits: primaFits(c), poly: true })))],
   defaults: { baseplate: '25m', sphere: '36-5' },
-  note: 'Superior and inferior screws: at least 20 mm on a flat plate, 26 mm on a wedge; without a central screw also one of 18 mm or more in front or behind. Connectors: 9 mm on flat plates only, 7 mm up to a 10° wedge. Automatic plans use the metal 36 for small shoulders and the polyethylene 40 or 44, with metal inserts, for larger ones.',
+  note: 'Superior and inferior screws: at least 20 mm on a flat plate, 26 mm on a wedge; without a central screw also one of 18 mm or more in front or behind. Connectors: 9 mm on flat plates only, 7 mm up to a 10° wedge. Automatic plans start with the metal 36; a larger ball is the polyethylene 40 or 44 with a metal insert.',
 };
 export const GLENOIDS = [gIsa, gFx, gAetos, gPerform, gAeq, gXtend, gSmr, gPrima, gComp, gEq, gTm, gRsp, gAff, gUr, gMed];
 for (const g of GLENOIDS) {
@@ -672,7 +672,7 @@ const uniteStems = [
   ...[[6, 142], [8, 177], [10, 183], [12, 190]].map(([d, l]) => stem(`r${d}`, `Revision ${d}`, P(l, 'gudid'), P(d, 'gudid'), 'long')),
 ];
 const hUnite = {
-  key: 'global-unite', name: 'Global Unite (reverse fracture)', maker: 'DePuy Synthes', type: 'inlay',
+  key: 'global-unite', name: 'Global Unite (reverse fracture)', maker: 'DePuy Synthes', type: 'inlay', forFracture: true,
   cutDeg: E(155, 'Built on the Delta Xtend design', 'unite'), faceDeg: [face('155', '155°', E(155, 'As Delta Xtend'))],
   meta: meta(E(38, 'Not published'), E(14, 'Not published')),
   stems: uniteStems, lenRef: { above: 17, note: 'The epiphysis adds about 17 mm above the stem (measured on figures)' }, medialOffset: medial(5), trays: noTray('Reverse fracture epiphysis'),
