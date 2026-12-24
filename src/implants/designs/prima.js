@@ -1,5 +1,6 @@
 // Lima PRIMA. Humeral side after US 12,245,946 (figures 3 and 19): cup with a rough porous wall carried by four struts with open windows between them, tapered smooth
-// shaft with one groove; a metal tray whose dome sits in the cup and whose flange rests on its rim; insert with a central spigot.
+// shaft with one groove; a metal tray whose dome sits in the cup and whose flange rests on its rim; insert with a central spigot. Metal insert after the maker's pictures: dish 44 mm wide
+// standing clear of the collar, boss of 28 mm, slim pin.
 // Glenoid side after the technique guide B-1974-23-012-1 (annexes 1 to 3): drum with a sloping edge, four lugs between the screw holes, porous dome, smooth rings round the holes,
 // porous peg (one piece, or on a taper; the two long pegs are stepped); sphere on a stout connector, metal or polyethylene.
 import { above, ball, below, blade, box, cup, cyl, dome, domed, hull, lathe, onFace, screw, screwHoles, silhouette, slot, prism, underCut, union } from './more.js';
@@ -32,7 +33,7 @@ export default {
     if (c.tray && c.tray.metal) return []; // a metal insert goes straight into the stem
     const H = c.trayH, f = Math.max(41, 2 * (c.metaD / 2 + 3.4)) / 2, lift = H - 2.5, ri = 13.4, q = c.metaD / 32; return [{ mat: 'satin', solid: lathe([[0, -9.8 * q], [5, -9.8 * q], [9.4 * q, -8.4 * q], [12.4 * q, -5.8 * q], [13.6 * q, -4.4 * q], [13.9 * q, 0.55], [f, 0.55], [f, 0.55 + lift + 1.95], [f - 1, H], [ri + 2, H], [ri, H - 2.6], [ri, Math.min(-1, H - 7)], [5.5, Math.min(-1, H - 7)], [5.5, -6.6 * q], [0, -6.6 * q]], 80).at(c.q[0], c.q[1], 0) }, { mat: 'ti', solid: union(cyl(1.6, 5.2).at(0, 0, -6.6 * q), cyl(9, 2.9).at(0, 0, -15 * q)) }];
   },
-  liner: (c) => c.insert.metal ? [{ mat: 'polished', solid: cup(c, { d: Math.max(39, c.metaD + 5), chamfer: 1.2, rimRound: 1.2, least: 1.2, plug: { d: 0.86 * c.metaD, h: 4 } }) }] : [{ mat: 'poly', solid: cup(c, { d: Math.max(41, 2 * (c.metaD / 2 + 3.4)) - 0.2, chamfer: 0.4, rimRound: 1.6, least: -99, plug: { d: 26.4, h: 2.4 } }).add(cyl(Math.min(7, c.trayH + 4) , 11.6).at(c.q[0], c.q[1], Math.min(-0.9, c.trayH - 6.9)).cut(ball(c.R, 72).at(...c.centre))) }],
+  liner: (c) => c.insert.metal ? [{ mat: 'polished', solid: cup(c, { d: 43.9, z0: c.trayH + 1, chamfer: 1.6, rimRound: 1, least: 1.2, plug: { d: Math.min(27.7, 0.86 * c.metaD), h: 5 } }).add(cyl(10.5, 2.7).at(c.q[0], c.q[1], c.trayH - 14.6)) }] : [{ mat: 'poly', solid: cup(c, { d: Math.max(41, 2 * (c.metaD / 2 + 3.4)) - 0.2, chamfer: 0.4, rimRound: 1.6, least: -99, plug: { d: 26.4, h: 2.4 } }).add(cyl(Math.min(7, c.trayH + 4) , 11.6).at(c.q[0], c.q[1], Math.min(-0.9, c.trayH - 6.9)).cut(ball(c.R, 72).at(...c.centre))) }],
 };
 /** Depth of the groove round the shaft. */
 const r3 = (p) => 4.25 * p;

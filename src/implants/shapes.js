@@ -45,7 +45,7 @@ function humeralContext(h) {
 /** The parts of the humeral component in their own frames: [{ frame: 'stem' | 'face', parts }]. */
 function humeralParts(h) {
   const D = designOf(h.sys); if (!D) return null; const c = humeralContext(h), S = h.sys.key, out = [];
-  if (h.stem && D.stem) out.push({ frame: 'stem', parts: build(key(S, 'stem', c.stem.id, c.tDeg, c.seat, c.tip), () => named(D.stem(c), 'stem')) });
+  if (h.stem && D.stem) out.push({ frame: 'stem', parts: build(key(S, 'stem', c.stem.id, c.tDeg, c.seat, c.tip, D.follows ? c.q : null), () => named(D.stem(c), 'stem')) });
   if (h.kind === 'reverse') {
     if (D.tray) out.push({ frame: 'face', parts: build(key(S, 'tray', c.tray ? c.tray.id : 0, c.trayH, c.q, c.metaD, c.stem ? c.stem.id : 0), () => named(D.tray(c), 'tray')) });
     if (D.liner) out.push({ frame: 'face', parts: build(key(S, 'liner', c.insert.id, c.rim, c.q, c.trayH, c.metaD, c.trayD), () => named(D.liner(c), 'liner')) });

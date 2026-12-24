@@ -74,9 +74,9 @@ The automatic plan starts at the anatomic neck with the thinnest tray and liner.
 | glenoid | Aequalis Reversed II glenoid | 44 | 5 | 19 |
 | humerus | Perform Humeral (reversed) | 199 | 60 | 39 |
 | glenoid | Delta Xtend metaglene | 93 | 9 | 65 |
-| humerus | Delta Xtend | 89 | 8 | 25 |
+| humerus | Delta Xtend | 90 | 8 | 25 |
 | glenoid | SMR Reverse glenoid | 170 | 27 | 47 |
-| humerus | SMR Reverse | 118 | 11 | 37 |
+| humerus | SMR Reverse | 118 | 11 | 38 |
 | glenoid | PRIMA TT glenoid | 186 | 40 | 42 |
 | humerus | PRIMA reverse | 139 | 49 | 63 |
 | glenoid | Comprehensive Versa-Dial glenoid | 93 | 19 | 29 |
@@ -93,8 +93,8 @@ The automatic plan starts at the anatomic neck with the thinnest tray and liner.
 | humerus | Affinis Inverse | 63 | 19 | 33 |
 | glenoid | Univers Revers Modular Glenoid | 352 | 0 | 52 |
 | humerus | Univers Revers | 133 | 12 | 37 |
-| glenoid | Medacta reverse glenoid | 115 | 1 | 27 |
-| humerus | Medacta Shoulder System (reverse) | 97 | 12 | 52 |
+| glenoid | Medacta reverse glenoid | 114 | 1 | 28 |
+| humerus | Medacta Shoulder System (reverse) | 99 | 12 | 53 |
 | hemi | Tornier pyrocarbon head on Ascend Flex | 175 | 132 | 0 |
 | hemi | PyroTITAN resurfacing | 24 | 0 | 0 |
 
@@ -209,6 +209,7 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 - spheres centre of rotation: As the 36 mm sphere on the same connector
 
 **SMR Reverse** (humerus)
+- faceDeg cut: Cut parallel to the body, as with the 150° one
 - meta depth: Not published
 - medialOffset: From the published centre of rotation, 12 mm medial to the stem axis
 - trays offset: No offset published
@@ -231,7 +232,7 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 - inserts height: Higher rim of the retentive liner; same bowl as the standard one
 - inserts liner depth: Taken as 2.4 mm deeper than the standard insert
 - inserts height: Medium taken as 3 mm thicker than short
-- inserts height: Height not published: as the short tray with its insert, 3 mm more per step
+- inserts height: Rim 8 mm above the cut on the maker's side view, taken as the short insert; 3 mm more per step
 - inserts liner depth: As the polyethylene inserts
 
 **Comprehensive Versa-Dial glenoid** (glenoid)
@@ -343,6 +344,7 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 
 **Medacta reverse glenoid** (glenoid)
 - baseplates thickness: Thin side as thick as the flat plate
+- centralScrew diameter: Not published; drawn as thick as the other screws
 - spheres depth past the equator: Sphere assumed hemispherical (or as typical for this design); not published
 
 **Medacta Shoulder System (reverse)** (humerus)
@@ -361,7 +363,7 @@ Left out because no usable dimensions were found:
 - PRIMA: stems coded "+30 mm".
 - Medacta: eccentric reverse metaphysis. Univers: 33 mm cup, 4 mm monoblock.
 - isa: short metaphyseal components 29, 33 and 37. Affinis: revision baseplate with one central peg.
-- Univers: Universal Glenoid. RSP: sphere 40 NX. FX: Easytech Reversed, Humeris Reversible. DePuy INHANCE as a whole.
+- Univers: Universal Glenoid. RSP: sphere 40 NX. FX: V135 Easytech (510(k) K254154, December 2025: anchor base, short stem and new cups, cleared for a reverse only with the short stem; no dimensions given), Easytech Reversed, Humeris Reversible. DePuy INHANCE as a whole.
 
 In the app, with a value that is uncertain:
 
@@ -415,6 +417,7 @@ In the app, with a value that is uncertain:
 | PRIMA stem surgical technique | PRIMA reverse | https://online.flippingbook.com/view/235460481 |
 | PRIMA Short Stem flyer B-1357-83-012-1 (Plus stem) | PRIMA reverse | https://enovis-surgical.com/repo/storage/5867/file/B-1357-83-012-1_092500_FLY_PRIMA-SHORT-STEM_EN_One-Page.pdf |
 | PRIMA Short Stem surgical technique, October 2025 (metal inserts, measurement chart) | PRIMA reverse | https://enovis-surgical.com/repo/storage/4934/file/B-1357-23-010-1_102500_SRT_PRIMA-SHORT-STEM_EN.pdf |
+| PRIMA Short Stem product page, side view of the stem with its metal insert | PRIMA reverse | https://enovis-surgical.com/en/products/304/prima-short-stem.html |
 | Zimmer Biomet Japan Comprehensive reverse brochure C3081-2 (stem lengths) | Comprehensive Versa-Dial glenoid, Comprehensive Reverse | https://www.zimmerbiomet.com/content/dam/zimmer-biomet-japan/Health%20Care%20Professionals/surgical-techniques/shoulder/C3081-2.pdf |
 | Zimmer Biomet Comprehensive Reverse Shoulder surgical technique | Comprehensive Versa-Dial glenoid, Comprehensive Reverse | https://faculty.washington.edu/alexbert/Shoulder/Surgery/BiometCompReverse.pdf |
 | Zimmer Biomet Comprehensive Reverse Shoulder System brochure 2165.1 | Comprehensive Versa-Dial glenoid, Comprehensive Reverse | https://www.ZimmerBiomet.com/content/dam/zb-corporate/en/products/specialties/shoulder/comprehensive-reverse-shoulder-system-mini-humeral-tray/2165.1-GLBL-en%20Comprehensive%20Reverse%20Shoulder%20System%20Brochure-digital.pdf |
@@ -451,4 +454,5 @@ In the app, with a value that is uncertain:
 | Medacta Shoulder System reverse surgical technique | Medacta reverse glenoid, Medacta Shoulder System (reverse) | https://media.medacta.com/media/998112us-rev07.pdf |
 | Medacta threaded glenoid baseplate and lateralised glenosphere technique | Medacta reverse glenoid | https://www.medacta.com/EN/shoulder |
 | 510(k) K231911, GRS full wedge baseplate | Medacta reverse glenoid | https://www.accessdata.fda.gov/cdrh_docs/pdf23/K231911.pdf |
+| 510(k) K210207, Medacta eccentric reverse metaphysis | Medacta Shoulder System (reverse) | https://www.accessdata.fda.gov/cdrh_docs/pdf21/K210207.pdf |
 | Integra PyroTITAN field safety notice (Danish Medicines Agency) | PyroTITAN resurfacing | https://laegemiddelstyrelsen.dk/ |

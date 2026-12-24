@@ -514,11 +514,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36, 5 mm connector (5 of 8), Ø36, 5 mm connector, 4 eccentric (2 of 8), Ø40 polyethylene, 5 mm (1 of 8)"
+    "Ø36, 5 mm connector (4 of 8), Ø36, 5 mm connector, 4 eccentric (2 of 8), Ø44 polyethylene, 5 mm (1 of 8)"
    ],
    [
     "Clearance below",
-    "5.9 mm (usually 4 to 7)"
+    "6.6 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -526,7 +526,7 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "142° (5 of 8), 135° (3 of 8)"
+    "135° (4 of 8), 142° (4 of 8)"
    ],
    [
     "Cut",
@@ -542,7 +542,7 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 122°, external rotation 43°, extension 49°"
+    "arm 121°, external rotation 43°, extension 49°"
    ],
    [
     "Load on the acromion and spine",
