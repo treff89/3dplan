@@ -2,7 +2,7 @@
 import { PRESETS, glenoid, humerus, hemi } from '../implants/catalogue.js';
 import { TARGETS, MUSCLE, ref } from '../evidence/evidence.js';
 import REGISTRY from '../evidence/registry.json';
-import { POSTURE_PRESETS } from '../shoulder/posture.js';
+import { POSTURE_PRESETS, ARM } from '../shoulder/posture.js';
 import { MAX_PLANS, planNames } from './plans.js';
 import { el, card, fold, kv, field, chips, check, stepper, select, fmt, sgn, words } from './dom.js';
 import { controlsFor, compsOf, COMPONENTS } from './controls.js';
@@ -171,6 +171,7 @@ function motionTab(app) {
   const norm = o.posture === 'neutral' && !o.hara, own = o.posture === s.posture.type;
   const slider = (label, k, lo, hi, text, title) => { const val = el('span', { class: 'val' }, text(o[k])), i = el('input', { type: 'range', min: lo, max: hi, step: 1, value: o[k], oninput: () => { val.textContent = text(+i.value); }, onchange: () => set((q) => { q[k] = +i.value; if (k !== 'hara' && k !== 'shr') q.posture = 'custom'; }) }); return el('label', { class: 'fld', title }, el('span', { class: 'row' }, label, el('span', { class: 'spacer' }), val), i); };
   return [
+    armCard(app),
     card('Scapula and resting arm',
       chips([{ v: 'own', t: 'This patient', title: 'Scapular posture type suggested from the scan' }, { v: 'norm', t: 'Normalised', title: 'Average standing scapula and a vertical arm: compares plans and patients on equal terms' }], norm ? 'norm' : own ? 'own' : null, (v) => set((q) => { const t = v === 'norm' ? 'neutral' : s.posture.type, p = POSTURE_PRESETS[t]; Object.assign(q, { posture: t, ir: p.ir, tilt: p.tilt, up: p.up, ...(v === 'norm' ? { hara: 0, count: 'trunk' } : q.hara ? {} : { hara: 12 }) }); }), 'Posture'),
       field('Posture', select([...Object.entries(POSTURE_PRESETS).map(([v, p]) => ({ v, t: v === s.posture.type ? `${p.label} (suggested)` : p.label })), ...(o.posture === 'custom' ? [{ v: 'custom', t: 'Custom' }] : [])], o.posture, (v) => set((q) => { const p = POSTURE_PRESETS[v]; if (p) Object.assign(q, { posture: v, ir: p.ir, tilt: p.tilt, up: p.up }); }))),
@@ -180,16 +181,37 @@ function motionTab(app) {
       el('details', { class: 'glw' }, el('summary', { class: 'small muted' }, 'Fine-tune the posture'), slider('Internal rotation', 'ir', 0, 75, (v) => `${v}°`), slider('Forward tilt', 'tilt', -10, 50, (v) => `${v}°`), slider('Upward rotation', 'up', -40, 30, (v) => words(v, 'up', 'down'), '14° down is the average standing scapula (SHARA 104 with a vertical arm)')),
       check('Let the scapula follow the arm', !!o.rhythm, (v) => set((q) => { q.rhythm = v; }), 'Scapulohumeral rhythm: the scapula rotates upwards as the arm rises'),
       o.rhythm ? slider('Joint to scapula ratio', 'shr', 1, 4, (v) => `${v} : 1`) : null),
-    card(['Motion until contact', el('span', { class: 'spacer' }), btn(st.playing ? 'Stop' : 'Play', () => app.play(), { disabled: !r })],
+    card('Motion until contact',
       r ? el('table', { class: 't' }, el('thead', {}, el('tr', {}, el('th', {}, 'Movement'), el('th', {}, 'Reaches'), el('th', { class: 'l' }, 'Stopped by'))), el('tbody', {}, ROWS.filter(([k]) => r.table[k]).map(([k, label, id]) => { const x = r.table[k], m = id && r.m[id]; return el('tr', { class: st.poseKey === k ? 'on' : '' }, el('td', {}, el('button', { type: 'button', class: 'row', title: 'Move the arm to this limit', onclick: () => app.goto(k) }, label)), el('td', {}, m ? el('i', { class: `st inline-st ${m.status}`, title: STATUS[m.status] }) : null, `${x.angle + (off[k] || 0)}°`), el('td', { class: 'l small muted' }, x.site ? `${x.site.part} on ${x.site.fixed}` : x.startBlocked ? 'contact at rest' : 'nothing')); }))) : el('p', { class: 'small muted' }, 'Moving the arm'),
       r ? kv([['Least gap at rest', fmt(Math.max(0, r.rest.clearance), 1, ' mm'), r.rest.clearance < 0 ? 'bad' : ''], ['Scapulohumeral angle at rest (SHARA)', fmt(r.rest.shara, 0, '°')]]) : null,
       r && r.rest.clearance < 0 ? el('div', { class: 'w bad' }, `The arm touches at rest${r.rest.site ? `: ${r.rest.site.part} on ${r.rest.site.fixed}` : ''}.`) : null,
       el('p', { class: 'refs' }, 'Bone and implant contact only. Muscles, capsule and scars stop the arm earlier, and planning software tends to overestimate rotation.')),
     r && r.elev ? elevationCard(app, r.elev) : null,
     r ? card('Free motion', chips([{ v: 0, t: 'Abduction' }, { v: 1, t: 'Flexion' }], st.mapSel, (v) => { st.mapSel = v; app.panel(); }, 'Plane'), romMapChart(r.maps[st.mapSel], st.pose && st.pose.plane === r.maps[st.mapSel].plane ? st.pose : null, (p) => app.pose({ el: p.el, er: p.er, plane: r.maps[st.mapSel].plane }), { offset: st.mapSel ? 0 : rest })) : null,
-    card('Move the arm yourself', ...[['el', 'Elevation', -20, 140], ['plane', 'Plane (0° side, 90° front)', -60, 120], ['er', 'Rotation (external +)', -100, 100]].map(([k, label, lo, hi]) => { const p = st.pose || { el: o.hara, plane: 0, er: 0 }, val = el('span', { class: 'val' }, `${p[k]}°`), i = el('input', { type: 'range', min: lo, max: hi, value: p[k], oninput: () => { val.textContent = `${i.value}°`; app.pose({ ...(st.pose || p), [k]: +i.value }, { quiet: true }); }, onchange: () => app.panel() }); return el('label', { class: 'fld' }, el('span', { class: 'row' }, label, el('span', { class: 'spacer' }), val), i); }), btn('Back to rest', () => app.pose(null))),
   ];
 }
+/** Three sliders that move the arm. The track shows where the arm is free and, hatched, where bone or implant would touch, the other two angles staying as they are. */
+const AXES = [['el', 'Elevation from the vertical', 'below 0° across the body'], ['plane', 'Plane', '−90° behind, 0° side, 90° front'], ['er', 'Rotation', 'internal −, external +']], deg = (v) => `${v < 0 ? '−' : ''}${Math.abs(Math.round(v))}°`;
+let armUi = null;
+function armCard(app) {
+  const { st } = app, on = !!st.rom, rows = AXES.map(([k, label, hint]) => {
+    const [a, b] = ARM[k], at = (v) => `calc(8px + (100% - 16px) * ${((v - a) / (b - a)).toFixed(4)})`, val = el('span', { class: 'val' }), ends = [0, 1].map(() => el('span', { class: 'lim' })), marks = [0, 1].map(() => el('i', { class: 'mark', hidden: true })), track = el('span', { class: 'track' });
+    const i = el('input', { type: 'range', min: a, max: b, step: 1, disabled: !on, 'aria-label': label, oninput: () => app.arm(k, +i.value), onchange: () => app.armDone(), onpointerdown: () => { st.armHeld = true; const free = () => { st.armHeld = false; removeEventListener('pointerup', free); removeEventListener('pointercancel', free); }; addEventListener('pointerup', free); addEventListener('pointercancel', free); } });
+    const set = (arm, L) => {
+      const v = Math.round(arm[k]), q = L && L[k]; if (+i.value !== v) i.value = v; const hit = q && !q.runs.some(([p, r]) => v >= p && v <= r); val.textContent = `${deg(v)}${hit ? ', contact' : ''}`; val.classList.toggle('bad', !!hit);
+      track.style.backgroundImage = q ? `linear-gradient(to right, transparent 0${q.runs.map(([p, r]) => [p === a ? '0%' : at(p), r === b ? '100%' : at(r)]).map(([p, r]) => `, transparent ${p}, var(--free) ${p}, var(--free) ${r}, transparent ${r}`).join('')}), repeating-linear-gradient(135deg, var(--stop) 0 3px, var(--stop-2) 3px 6px)` : 'none';
+      const run = q && q.at >= 0 ? q.runs[q.at] : null; let said = '';
+      ends.forEach((e, n) => { const s = run && q.sites[n], t = !q ? '' : !run ? (n ? '' : 'Contact everywhere') : s ? `${s.part.replace('component ', '')} on ${s.fixed}` : 'no contact'; marks[n].hidden = !s; if (s) marks[n].style.left = at(run[n]); e.textContent = ''; if (run) e.append(el('b', {}, deg(run[n])), t); else e.append(t); e.title = s ? `${n ? 'Highest' : 'Lowest'} free angle ${deg(run[n])}, then ${t}` : ''; if (run) said += `, ${n ? 'to' : 'free from'} ${deg(run[n])}`; });
+      i.setAttribute('aria-valuetext', `${deg(v)}${hit ? ', in contact' : ''}${said}`);
+    };
+    return { set, node: el('div', { class: 'arm' }, el('div', { class: 'row' }, el('span', { title: hint }, label, el('small', {}, hint)), el('span', { class: 'spacer' }), val), el('div', { class: 'rail' }, track, ...marks, i), el('div', { class: 'ends' }, ends)) };
+  });
+  const root = card(['Move the arm yourself', el('span', { class: 'spacer' }), btn(st.playing ? 'Stop' : 'Play', () => app.play(), { disabled: !on, title: 'Runs through abduction, flexion, extension and rotation, each to its limit' }), btn('Back to rest', () => app.pose(null), { disabled: !on, class: 'ghost' })],
+    ...rows.map((r) => r.node), el('p', { class: 'small muted' }, 'Hatched: bone or implant would touch, with the other two angles as they are now.'));
+  armUi = { root, rows, play: root.querySelector('button') }; paintArm(st); return root;
+}
+/** Bring the sliders and their marks up to date without rebuilding the panel. */
+export function paintArm(st) { if (!armUi) return; const a = st.arm || { el: st.plan.rom.hara, plane: 0, er: 0 }; for (const r of armUi.rows) r.set(a, st.limits); armUi.play.textContent = st.playing ? 'Stop' : 'Play'; }
 /** Highest elevation with the arm held in each rotation, and the bone that stops it. A press shows that contact. */
 const BONES = { acromion: 'A', glenoid: 'G', coracoid: 'C', clavicle: 'K', none: '' };
 function elevationCard(app, E) {

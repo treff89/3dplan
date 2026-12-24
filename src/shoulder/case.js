@@ -5,7 +5,7 @@ import { autoPlan as basePlan, contactMap, evaluate, evalGlenoid, placeHumerus, 
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { faceFits, fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
-import { romContext, romTable, elevationTable, romMap, poseMatrix, poseSwing, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
+import { romContext, romTable, elevationTable, romMap, poseMatrix, poseSwing, armMatrix, swingAngles, armLimits, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { armPose, loadSetup } from './load.js';
 import { AUTO, tune } from './optimise.js';
 import { muscleQuality, muscleFunction, GROUPS } from './muscle.js';
@@ -206,7 +206,7 @@ export function runRom(cx, plan, ev, opts = {}, { maps = true } = {}) {
   return { R, out: { table: t, elev, m: rate(plan, m), maps: maps ? [romMap(R, 0), romMap(R, 90)] : null, opts: R.o, rest: t.rest, tips: tipsFor(context(cx, plan, ev, t, elev)) } };
 }
 /** swing: flexion (+) or extension (-) from the resting arm instead of an elevation in a plane. */
-export function romPose(R, { el = 0, plane = 0, er = 0, swing = null }) { const M = swing != null ? poseSwing(R, swing, R.o.hara, er) : el < 0 ? poseMatrix(R, -el, plane + 180, er) : poseMatrix(R, el, plane, er); return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre }; }
+export function romPose(R, { el = 0, plane = 0, er = 0, swing = null }) { const M = swing != null ? poseSwing(R, swing, R.o.hara, er) : armMatrix(R, { el, plane, er }); return { M, contacts: poseContacts(R, M), C: R.C, Hc: R.ev.h.centre, arm: swing != null ? swingAngles(swing, R.o.hara, er) : { el, plane, er } }; }
 
 /** A larger ball must free this much more useful motion (degrees in all: mean elevation, external rotation, extension and adduction) to be taken. */
 const BALL_GAIN = 20;
@@ -241,5 +241,5 @@ export function compareSpheres(cx, plan, opts, onProgress = () => {}) {
   return out.sort((a, b) => b.score - a.score);
 }
 
-export { evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE };
+export { evaluate, evalGlenoid, placeHumerus, humeralEdits, poseAt, aimScrews, autoHumerus, insertsFor, bestStem, refitPlate, PRESETS, sysG, sysH, sysP, val, NATIVE_RETRO, muscleFunction, GROUPS, thoraxFrame, humeralBasis, POSTURE_PRESETS, ROM_DEFAULTS, SHARA_VERTICAL, POSTURE, armLimits };
 export { sub, cross, unit, len, perpTo, mvec, mmul, transpose, RAD, DEG, dot };

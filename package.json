@@ -1,6 +1,6 @@
 {
   "name": "3dplan",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "In-browser CT planning for reverse shoulder arthroplasty and pyrocarbon hemiarthroplasty: automatic segmentation, implant sizing and positioning, range-of-motion and muscle analysis. Scans are analysed locally; nothing is uploaded.",

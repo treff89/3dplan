@@ -7,12 +7,12 @@ import { SCAP, HUM, CLAV } from './segment.js';
 import { nearest } from './grid.js';
 import { edtSquared } from '../core/morph.js';
 import { glenoidEdits, humeralEdits } from './plan.js';
-import { POSTURE_PRESETS } from './posture.js';
+import { POSTURE_PRESETS, ARM } from './posture.js';
 import { cupMouth, humeralSkin } from '../implants/geometry.js';
 
 /** SHARA 104 with the arm vertical = a supraspinatus fossa line sloping 14 deg down laterally (mean standing film). */
 export const SHARA_VERTICAL = 104;
-export { POSTURE_PRESETS };
+export { POSTURE_PRESETS, ARM };
 export const ROM_DEFAULTS = { posture: 'A', ir: 32, tilt: 23, up: -14, hara: 0, rhythm: false, shr: 1.9, tol: 0.4, tolImplant: 0.2 };
 
 const LAT = [1, 0, 0], ANTx = [0, 1, 0], UPx = [0, 0, 1]; // thorax coordinates: lateral, anterior, up (right-handed for a right shoulder)
@@ -173,6 +173,27 @@ export function romMap(R, plane = 0, { el = [-20, 140], er = [-90, 90], step = 5
   const ne = Math.round((el[1] - el[0]) / step) + 1, nr = Math.round((er[1] - er[0]) / step) + 1, v = new Int8Array(ne * nr);
   for (let i = 0; i < ne; i++) for (let j = 0; j < nr; j++) { const e = el[0] + i * step, c = clearance(R, e >= 0 ? poseMatrix(R, e, plane, er[0] + j * step) : poseMatrix(R, -e, plane + 180, er[0] + j * step), -4).d; v[i * nr + j] = Math.max(-100, Math.min(100, Math.round(c * 2))); }
   return { plane, el, er, step, ne, nr, v };
+}
+/** World rotation for an arm set by hand; negative elevation is the opposite plane. */
+export const armMatrix = (R, { el = 0, plane = 0, er = 0 }) => (el < 0 ? poseMatrix(R, -el, plane + 180, er) : poseMatrix(R, el, plane, er));
+/** The same three angles for a swing forwards or backwards from the resting arm (poseSwing). */
+export function swingAngles(deg, hara, er = 0) {
+  const A = mmul(rotAxis(LAT, deg * RAD), armRotation(hara, 0, er)), d = mvec(A, [0, 0, -1]), el = Math.acos(Math.max(-1, Math.min(1, -d[2]))) * DEG, plane = el < 0.5 ? 0 : Math.atan2(d[1], d[0]) * DEG;
+  const Z = mmul(transpose(armRotation(el, plane, 0)), A); return { el, plane, er: -Math.atan2(Z[3], Z[0]) * DEG };
+}
+/** For each of the three angles, the other two held: every stretch free of contact over its whole range, in whole degrees, and what stops the arm at the ends of the present one
+ *  (if the arm is in contact where it is: the nearest one of more than a degree or two). { el: { free, runs: [[lo, hi], ...], at: index of that stretch or -1, sites: [low end, high end] } ... };
+ *  a site of null means nothing touches up to the end of the range. step > 1 is quicker and may miss a contact narrower than that. */
+export function armLimits(R, arm, { step = 1, axes = ['el', 'plane', 'er'] } = {}) {
+  const out = {};
+  for (const k of axes) {
+    const [a, b] = ARM[k], v = Math.round(Math.max(a, Math.min(b, arm[k]))), M = (x) => armMatrix(R, { ...arm, [k]: x }), ok = (x) => clearance(R, M(x), 0).d >= 0, runs = [];
+    let x = a, was = ok(a), from = was ? a : null; const turn = (y, now) => { if (now) from = y; else runs.push([from, y - 1]); was = now; };
+    while (x < b) { const y = Math.min(b, x + step), now = ok(y); if (now !== was) { let z = x + 1; while (z < y && ok(z) === was) z++; turn(z, now); } x = y; } if (was) runs.push([from, b]);
+    const gap = ([lo, hi]) => Math.max(lo - v, v - hi, 0), size = (r) => gap(r) + (gap(r) && r[1] - r[0] < 2 ? 1000 : 0), at = runs.reduce((m, r, i) => (m < 0 || size(r) < size(runs[m]) ? i : m), -1), site = (y) => { const X = M(y), { fixed, part } = contactSite(R, X, clearance(R, X).i); return { fixed, part }; };
+    out[k] = { free: at >= 0 && gap(runs[at]) === 0, runs, at, sites: at < 0 ? [null, null] : [runs[at][0] > a ? site(runs[at][0] - 1) : null, runs[at][1] < b ? site(runs[at][1] + 1) : null] };
+  }
+  return out;
 }
 /** Contact points (world) in a pose, for display. */
 export function poseContacts(R, M, max = 160) {

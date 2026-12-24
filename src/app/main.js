@@ -5,7 +5,7 @@ import { XrayView } from './xray.js';
 import { SliceView, WINDOWS } from './slices.js';
 import { buildReport } from './report.js';
 import { toFile, fromFile, mismatch } from './planfile.js';
-import { panelFor, plansBar, presetSelect, TABS } from './panels.js';
+import { panelFor, plansBar, presetSelect, paintArm, TABS } from './panels.js';
 import { MAX_PLANS, planNames, sameImplant, shareSteps, stable, withPatient } from './plans.js';
 import { contactChart, drawContact, stretchColour } from './charts.js';
 import { controlsFor, gizmoFor, HANDLE, COMPONENTS, compsOf } from './controls.js';
@@ -13,7 +13,7 @@ import { PRESETS, faceFits, glenoid, humerus, pairs, trayFor, val } from '../imp
 import { POSTURE_PRESETS } from '../shoulder/posture.js';
 import { $, el, clear, chips, download, filesFromDrop, nextFrame, hideTip } from './dom.js';
 
-const VERSION = '2.0.1';
+const VERSION = '2.1';
 const COLOURS = { deltoid_anterior: '#e4572e', deltoid_middle: '#f0a03c', deltoid_posterior: '#c03a55', supraspinatus: '#4c93e6', infraspinatus: '#2fae9b', teres_minor: '#9cc26a', subscapularis: '#a77be8' };
 const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
 const fresh = () => ({ a: null, plan: null, out: null, rom: null, mus: null, cmp: null, cmpStale: false, view: 'plan', tab: { plan: 'plan', motion: 'motion', muscles: 'muscles' }, sel: null, undo: [], redo: [], plans: [], cur: 0, adding: null, removed: null, open: {}, openM: {}, notes: '', pose: null, poseKey: null, mapSel: 0, musAng: 30, musAxis: 'abd', musShow: 'rev', print: { format: '3mf', solid: true, note: '' }, show3d: 'joined', see: 1, xr: { view: 'ap', before: false }, sl: 'glenoid', lastOf: {} });
@@ -93,7 +93,7 @@ async function measure() {
   try {
     do {
       again = false; const plan = st.plan, a = st.a, m = await ask('evaluate', { plan }); if (st.a !== a) { again = !!st.a; continue; } if (again) continue;
-      if (st.bal && st.balPlan && st.balPlan.preset === plan.preset) { st.balWas = st.bal; } else st.balWas = null; st.out = m.payload; st.outPlan = plan; st.bal = null; st.diff = null; st.advStale = true; if (st.tunedPlan !== plan) { st.tuned = null; st.prompt = null; } st.mus = null; st.rom = null; st.cmpStale = true;
+      if (st.bal && st.balPlan && st.balPlan.preset === plan.preset) { st.balWas = st.bal; } else st.balWas = null; st.out = m.payload; st.outPlan = plan; st.bal = null; st.diff = null; st.advStale = true; if (st.tunedPlan !== plan) { st.tuned = null; st.prompt = null; } st.mus = null; st.rom = null; st.limits = null; st.cmpStale = true;
       viewer.setPlan(st.out, plan); slices.setPlan(st.out, slicesTab()); if (st.sel) viewer.setGizmo(gizmoFor(st.sel, st.out)); if (/^(Baseplate|Reaming|Humeral cut|Stem)/.test($('#hud').textContent)) hud('');
       paint(); afterMeasure();
     } while (again);
@@ -106,8 +106,10 @@ function afterMeasure() {
 }
 async function needMotion() {
   if (st.rom || !st.out || busy) return st.rom; const plan = st.plan, m = await ask('rom', { plan, opts: {} }); if (plan !== st.plan || !st.out) return null;
-  st.rom = m.payload; if (st.view === 'motion') await app.pose(st.pose, { key: st.poseKey }); paint(); return st.rom;
+  st.rom = m.payload; armReady(); paint(); return st.rom;
 }
+/** The motion test is there: play the movements if the page was just opened, or put the arm back where it was. */
+function armReady() { if (st.view !== 'motion' || !st.rom) return; if (st.autoplay) play(); else if (!st.playing) run(showArm(st.pose, { key: st.poseKey })); }
 async function needBalance() {
   if (st.bal || !st.out) return st.bal; const plan = st.plan, was = st.balWas, m = await ask('balance', { plan }); if (plan !== st.plan) { if (!st.bal && was) st.balWas = was; return null; }
   st.bal = m.payload; st.balPlan = plan; if (was) { const d = await ask('difference', { from: was, to: m.payload }); if (plan === st.plan) st.diff = d.payload; } if (st.view === 'muscles' && st.musShow === 'tension') app.paintMuscles(); paint(); return st.bal;
@@ -131,17 +133,19 @@ const app = {
   setSphere(id, insert) { app.change((p) => { p.glen.sphere = id; if (insert) p.hum.insert = insert; fixLiner(p); }); },
   nativeVersion(v) { app.change((p) => { const n = v == null ? Math.min(65, Math.max(-5, st.a.summary.version.deg)) : v, d = n - p.nativeRetro; p.nativeRetro = n; if (v == null) delete p.nativeManual; else p.nativeManual = true; if (p.kind === 'hemi') p.hum.retro += d; }); }, // an anatomic head keeps its place on the bone
   async demo(d) { const m = await ask('demo', { demo: d }); st.a.summary = m.payload; const s = m.payload.demo; $('#case-title').textContent = `${m.payload.side === 'R' ? 'Right' : 'Left'} shoulder${s.age ? `, ${s.age}` : ''}${s.sex ? ` ${s.sex}` : ''}`; paint(); measure(); },
-  async pose(p, { key: k = null, quiet = false } = {}) {
-    st.pose = p; st.poseKey = p ? k : null; if (!st.rom) return; const o = st.plan.rom, q = p || { el: o.hara, plane: 0, er: 0 }, n = (st.poseN = (st.poseN || 0) + 1), m = await ask('pose', q); if (n !== st.poseN || !m.payload || st.view !== 'motion') return;
-    viewer.setPose(m.payload); const c = m.payload.contacts.length; hud(st.playing || !p ? '' : c ? 'Contact at the red points' : ''); if (!quiet) paint();
-  },
+  /** Put the arm somewhere (null: at rest). Stops the playback. */
+  pose(p, { key: k = null } = {}) { stopPlay(); return showArm(p, { key: k }); },
+  /** One of the three sliders moved: the arm follows while it is held, the marks on the other two with it. */
+  arm(k, v) { stopPlay(); const { el: e, plane, er } = st.arm || { el: st.plan.rom.hara, plane: 0, er: 0 }; st.pose = { el: Math.round(e), plane: Math.round(plane), er: Math.round(er), [k]: v }; st.poseKey = null; st.arm = st.pose; dragArm(k); },
+  /** The slider is let go: exact marks, and the rest of the panel catches up. */
+  armDone() { st.armHeld = false; run(showArm(st.pose)); },
   goto(k) { const t = st.rom.table[k], h = st.plan.rom.hara, a = t.raw + (t.limit ? 0 : 1) * (k === 'add' ? -1 : 1); run(app.pose(LIMIT[k](a, h), { key: k })); },
   /** Nearby changes and what each does. */
   async advise() { const plan = st.plan, own = st.plans[st.cur]; st.advBusy = true; paint(); try { const m = await ask('advice', { plan }); if (st.plans[st.cur] === own) { st.adv = m.payload; st.advStale = st.plan !== plan; } } catch (e) { fail(e.message); } st.advBusy = false; hud(''); paint(); },
   async tune() { const plan = st.plan, own = st.plans[st.cur]; st.tuneBusy = true; paint(); try { const m = await ask('tune', { plan }); if (st.plans[st.cur] === own && st.plan === plan) { const { plan: next, ...t } = m.payload; st.tuned = t; st.prompt = null; st.adv = null; if (t.steps.length) { remember(); st.plan = next; st.tunedPlan = next; measure(); } else st.tunedPlan = plan; } } catch (e) { fail(e.message); } st.tuneBusy = false; hud(''); paint(); },
   applyPlan(p) { remember(); st.plan = structuredClone(p); measure(); },
-  play() { if (st.playing) { cancelAnimationFrame(st.playing); st.playing = 0; paint(); return; } play(); },
-  async compare() { setView('motion', 'compare'); st.cmpBusy = true; paint(); const plan = st.plan, own = st.plans[st.cur]; try { const m = await ask('compare', { plan }); if (st.plans[st.cur] === own) { st.cmp = m.payload; st.cmpStale = st.plan !== plan; } } catch (e) { fail(e.message); } st.cmpBusy = false; hud(''); paint(); },
+  play() { if (!st.playing) { play(); return; } stopPlay(); const a = st.arm; run(showArm(a && { el: Math.round(a.el), plane: Math.round(a.plane), er: Math.round(a.er) })); },
+  async compare() { setView('motion', 'compare', false); st.cmpBusy = true; paint(); const plan = st.plan, own = st.plans[st.cur]; try { const m = await ask('compare', { plan }); if (st.plans[st.cur] === own) { st.cmp = m.payload; st.cmpStale = st.plan !== plan; } } catch (e) { fail(e.message); } st.cmpBusy = false; hud(''); paint(); },
   paintMuscles() { if (!st.mus || st.view !== 'muscles') return; if (st.musShow === 'tension' && st.bal) { viewer.setMode('motion'); viewer.setPose(st.bal.pose); viewer.muscles.visible = true; viewer.setMuscles(st.bal.paths.map((P, i) => ({ g: `t${i}`, P })), Object.fromEntries(st.bal.lines.map((l, i) => [`t${i}`, stretchColour(l.stretch)])), 1); viewer.setBoneOpacity({ scapula: 0.92, humerus: 0.92 }); return; } const nat = st.musShow === 'native'; viewer.setMode(nat ? 'before' : 'motion'); if (!nat) viewer.setPose(st.mus.pose); viewer.muscles.visible = true; viewer.setMuscles(nat ? st.mus.paths.native : st.mus.paths.rev, COLOURS); if (nat && st.mus.nativePose) viewer.setArmPose(st.mus.nativePose); viewer.setBoneOpacity({ scapula: 0.92, humerus: 0.92 }); },
   /** Plan the open scan with another implant; the plans made so far stay as they are. */
   add(preset) {
@@ -175,7 +179,7 @@ const liveScore = () => (st.out && st.outPlan === st.plan ? { m: st.out.m, rom: 
 /** Put the plan on screen back in its place in the list. */
 function park() { const s = st.plans[st.cur]; if (!s) return; const score = liveScore(); Object.assign(s, { plan: st.plan, undo: st.undo, redo: st.redo, out: score ? st.out : null, score: score && score.rom ? score : null, cmp: st.cmp }); }
 function openSlot(i) {
-  park(); stopPlay(); st.cur = i; const s = st.plans[i]; if (st.sel) { if (compsOf(s.plan).includes(st.sel)) { viewer.setGizmo(null); st.reveal = st.sel; } else selectComp(null); } // the same component stays in view
+  park(); const goOn = !!st.playing || st.autoplay; stopPlay(); st.autoplay = goOn; st.cur = i; const s = st.plans[i]; if (st.sel) { if (compsOf(s.plan).includes(st.sel)) { viewer.setGizmo(null); st.reveal = st.sel; } else selectComp(null); } // the same component stays in view
   Object.assign(st, { plan: s.plan, undo: s.undo, redo: s.redo, out: s.out, outPlan: s.out ? s.plan : null, cmp: s.cmp, rom: null, mus: null, bal: null, balWas: null, diff: null, adv: null, tuned: null, prompt: null, pose: null, poseKey: null }); st.lastOf[s.plan.kind] = s.plan.preset; paint(); measure();
 }
 /** Posture, resting arm and native version hold for the patient: pass a change on to the other plans. */
@@ -203,24 +207,41 @@ function selectComp(comp) {
   viewer.select(st.sel); viewer.setGizmo(st.sel && st.out ? gizmoFor(st.sel, st.out) : null); paintPop(); if (st.view === 'plan') tools();
 }
 
-// ───────── motion playback ─────────
-function play() {
-  const T = st.rom.table, h = st.plan.rom.hara, ease = (u) => (1 - Math.cos(2 * Math.PI * u)) / 2, parts = [[(u) => ({ el: h + (T.abd.raw - h) * ease(u), plane: 0, er: 0 }), 2600], [(u) => ({ el: 0, plane: 90, er: 0, swing: T.flex.raw * ease(u) }), 2600], [(u) => ({ el: 0, plane: 90, er: 0, swing: -T.ext.raw * ease(u) }), 1500], [(u) => ({ el: h, plane: 0, er: T.er0.raw * ease(u) }), 1500], [(u) => ({ el: h, plane: 0, er: -T.ir0.raw * ease(u) }), 1800]], total = parts.reduce((s, p) => s + p[1], 0), t0 = performance.now(); let wait = false;
-  const tick = async () => { if (!st.playing) return; let t = (performance.now() - t0) % total, i = 0; while (t > parts[i][1]) t -= parts[i++][1]; if (!wait) { wait = true; const m = await ask('pose', parts[i][0](t / parts[i][1])).catch(() => null); wait = false; if (m && m.payload && st.playing) viewer.setPose(m.payload); } if (st.playing) st.playing = requestAnimationFrame(tick); };
-  hud(''); st.playing = requestAnimationFrame(tick); paint();
+// ───────── motion: the arm by hand and playback ─────────
+/** Show the arm in a position with contact points and, on the sliders, how far each angle is free. */
+async function showArm(p, { key: k = null } = {}) {
+  st.pose = p; st.poseKey = p ? k : null; if (!st.rom) return; const n = (st.poseN = (st.poseN || 0) + 1), m = await ask('pose', { ...(p || { el: st.plan.rom.hara, plane: 0, er: 0 }), step: 1 }); if (n !== st.poseN || !m.payload || st.view !== 'motion') return;
+  st.arm = m.payload.arm; st.limits = m.payload.limits; viewer.setPose(m.payload); hud(p && m.payload.contacts.length ? 'Contact at the red points' : ''); paint();
 }
-function stopPlay() { if (st.playing) { cancelAnimationFrame(st.playing); st.playing = 0; } }
+let dragging = false, dragNext = null;
+/** While a slider is held only the newest position is asked for; its own marks cannot change, the other two get quick ones. */
+async function dragArm(k) {
+  dragNext = k; paintArm(st); if (dragging || !st.rom) return; dragging = true;
+  try { while (dragNext) { const axis = dragNext; dragNext = null; const n = (st.poseN = (st.poseN || 0) + 1), m = await ask('pose', { ...st.pose, step: 4, axes: ['el', 'plane', 'er'].filter((x) => x !== axis) }); if (n !== st.poseN || !m.payload || st.view !== 'motion' || st.playing) continue; st.limits = { ...st.limits, ...m.payload.limits }; viewer.setPose(m.payload); hud(m.payload.contacts.length ? 'Contact at the red points' : ''); paintArm(st); } } catch (e) { fail(e.message); } finally { dragging = false; }
+}
+/** Abduction, flexion, extension and both rotations in turn, each from rest to its limit and back; follows a change of the plan. */
+function play() {
+  const ease = (u) => (1 - Math.cos(2 * Math.PI * u)) / 2, PARTS = [[(u, T, h) => ({ el: h + (T.abd.raw - h) * ease(u), plane: 0, er: 0 }), 2600], [(u, T) => ({ swing: T.flex.raw * ease(u), er: 0 }), 2600], [(u, T) => ({ swing: -T.ext.raw * ease(u), er: 0 }), 1500], [(u, T, h) => ({ el: h, plane: 0, er: T.er0.raw * ease(u) }), 1500], [(u, T, h) => ({ el: h, plane: 0, er: -T.ir0.raw * ease(u) }), 1800]], total = PARTS.reduce((s, p) => s + p[1], 0), t0 = performance.now(); let wait = false, marks = 0;
+  const tick = async () => {
+    if (!st.playing) return; const now = performance.now(); let t = (now - t0) % total, i = 0; while (t > PARTS[i][1]) t -= PARTS[i++][1];
+    if (!wait && st.rom) { wait = true; const step = now - marks > 110 ? 5 : 0, m = await ask('pose', { ...PARTS[i][0](t / PARTS[i][1], st.rom.table, st.plan.rom.hara), step }).catch(() => null); if (step) marks = now; wait = false; if (m && m.payload && st.playing) { st.arm = m.payload.arm; if (m.payload.limits) st.limits = m.payload.limits; viewer.setPose(m.payload); paintArm(st); } }
+    if (st.playing) st.playing = requestAnimationFrame(tick);
+  };
+  stopPlay(); st.poseN = (st.poseN || 0) + 1; st.pose = null; st.poseKey = null; hud(''); st.playing = requestAnimationFrame(tick); paint();
+}
+function stopPlay() { st.autoplay = false; if (st.playing) { cancelAnimationFrame(st.playing); st.playing = 0; } }
 
 // ───────── views ─────────
 for (const b of document.querySelectorAll('.vbtn')) b.addEventListener('click', () => setView(b.dataset.view));
-const HELP = { plan: 'Drag to rotate, right-drag to pan, scroll to zoom. Click an implant to adjust it.', motion: 'Click a movement or a point on the map to move the arm there. Contact shows in red.', muscles: 'Each line is a part of a muscle, from origin to insertion.', xray: 'Computed from the CT. Scroll to zoom, drag to pan, double-click to reset.', slices: 'Scroll on a slice to move it. Coloured lines are the implants, the pale line is the bone after preparation.' };
-function setView(v, tab = null) {
-  if (!st.a) return; stopPlay(); st.view = v; paintContact(); if (tab) st.tab[v] = tab; const flat = v === 'xray' || v === 'slices';
+const HELP = { plan: 'Drag to rotate, right-drag to pan, scroll to zoom. Click an implant to adjust it.', motion: 'Drag a slider, or click a movement or a point on the map, to move the arm. Contact shows in red.', muscles: 'Each line is a part of a muscle, from origin to insertion.', xray: 'Computed from the CT. Scroll to zoom, drag to pan, double-click to reset.', slices: 'Scroll on a slice to move it. Coloured lines are the implants, the pale line is the bone after preparation.' };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function setView(v, tab = null, start = true) {
+  if (!st.a) return; stopPlay(); st.autoplay = v === 'motion' && start && !calm.matches; st.view = v; paintContact(); if (tab) st.tab[v] = tab; const flat = v === 'xray' || v === 'slices';
   for (const b of document.querySelectorAll('.vbtn')) { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   $('#gl').hidden = flat; $('#flat').hidden = v !== 'xray'; $('#slices').hidden = v !== 'slices'; $('#mouse-help').textContent = HELP[v]; hud(''); hideTip();
   if (v !== 'plan') selectComp(null); if (v !== 'muscles') viewer.setMuscles(null);
   if (!flat) { viewer.setMode(v === 'motion' ? 'motion' : st.show3d === 'before' && v === 'plan' ? 'before' : 'plan'); viewer.setApart(v === 'plan' && st.show3d === 'apart' ? 55 : 0, false); viewer.setBoneOpacity({ scapula: v === 'plan' ? st.see : 1, humerus: v === 'plan' ? st.see : 1 }); viewer.resize(); }
-  if (st.out) { if (v === 'motion') run(needMotion().then(() => app.pose(st.pose, { key: st.poseKey }))); if (v === 'muscles') { run(needMuscles()); app.paintMuscles(); } if (v === 'xray') run(shootXray()); if (v === 'slices') slices.show(slicesTab()); }
+  if (st.out) { if (v === 'motion') { if (st.rom) armReady(); else run(needMotion()); } if (v === 'muscles') { run(needMuscles()); app.paintMuscles(); } if (v === 'xray') run(shootXray()); if (v === 'slices') slices.show(slicesTab()); }
   paint();
 }
 const HIDDEN = { baseplate: 'Glenosphere and humerus', screws: 'Glenosphere and humerus', sphere: 'Humerus', stem: 'Scapula', liner: 'Scapula and glenosphere', head: 'Scapula' };
@@ -253,6 +274,7 @@ let painting = 0;
 /** Rebuild the panel on the next frame, keeping its scroll position and the focused control. */
 function paint() { if (painting) return; painting = requestAnimationFrame(() => { painting = 0; draw(); }); }
 function draw() {
+  if (st.armHeld) { paint(); return; } // the slider under the finger stays; the panel catches up when it is let go
   $('#btn-undo').disabled = !st.undo.length; $('#btn-redo').disabled = !st.redo.length; tools(); paintPop();
   drawPlans(); const defs = TABS[st.view].filter(([k]) => !(k === 'compare' && st.plan && st.plan.kind === 'hemi') && !(k === 'plans' && st.plans.length < 2)), group = st.view === 'xray' || st.view === 'slices' ? 'plan' : st.view; let cur = st.tab[group]; if (!defs.some(([k]) => k === cur)) cur = defs[0][0];
   const n = st.out ? ((st.rom && st.rom.tips) || st.out.tips).filter((t) => t.level === 'warn').length : 0;

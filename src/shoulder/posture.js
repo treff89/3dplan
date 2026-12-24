@@ -6,3 +6,5 @@ export const POSTURE_PRESETS = {
   C: { label: 'Type C - kyphotic', ir: 53, tilt: 33, up: -14 },
   plane: { label: 'Scapular plane only (no posture)', ir: 0, tilt: 0, up: -14 },
 };
+/** How far the arm can be moved by hand: elevation from the vertical (negative: across the body), its plane (-90 behind, 0 to the side, 90 in front) and rotation (external +). */
+export const ARM = { el: [-60, 150], plane: [-90, 130], er: [-110, 110] };

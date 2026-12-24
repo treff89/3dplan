@@ -8,7 +8,7 @@
 //   {type:'redo', what, plan}                    -> auto      (re-aim screws, re-fit the humeral side, keep the rest)
 //   {type:'evaluate', plan, seq}                 -> evaluated (measurements, targets, tips, meshes)
 //   {type:'rom', plan, opts, seq}                -> rom
-//   {type:'pose', el, plane, er, seq}            -> pose      (humerus rotation and contact points)
+//   {type:'pose', el, plane, er, step?, axes?, seq} -> pose   (humerus rotation and contact points; with step also how far each angle is free)
 //   {type:'muscles', plan, seq}                  -> muscles
 //   {type:'drr', view, plan, before, seq}        -> drr
 //   {type:'compare', plan, opts, seq}            -> compared
@@ -92,7 +92,7 @@ const handlers = {
   },
   /** Numbers of a plan that is not on screen: leaves the plan and the motion test on screen alone. */
   score({ plan, seq }) { const { ev, out } = K.evaluatePlan(cx, plan, { meshes: false }); post({ type: 'scored', seq, payload: { m: out.m, rom: K.runRom(cx, plan, ev, {}, { maps: false }).out.m, warnings: out.warnings } }); },
-  pose({ el, plane, er, swing, seq }) { if (!motion) { post({ type: 'pose', seq, payload: null }); return; } const r = K.romPose(motion.R, { el, plane, er, swing }); post({ type: 'pose', seq, payload: r }); },
+  pose({ el, plane, er, swing, step = 0, axes, seq }) { if (!motion) { post({ type: 'pose', seq, payload: null }); return; } const r = K.romPose(motion.R, { el, plane, er, swing }); if (step) r.limits = K.armLimits(motion.R, r.arm, { step, axes }); post({ type: 'pose', seq, payload: r }); },
   muscles({ plan, seq }) { const ev = evOf(plan); const f = K.muscleFunction(cx, plan, ev, cx.quality); const M = K.poseAt(cx, plan, { ghAbd: 30 }), c = cx.an.humerus.head.c; f.pose = { M, Hc: ev.h.centre, C: ev.C, contacts: null }; f.nativePose = { M, Hc: c, C: c }; post({ type: 'muscles', seq, payload: f }); },
   demo({ demo, seq }) { Object.assign(cx.demo, demo); cx.sex = cx.demo.sex || null; post({ type: 'summary', seq, payload: K.summary(cx) }); }, // corrected or completed patient details
   drr({ view, plan, before, seq }) {
