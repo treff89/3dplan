@@ -311,7 +311,7 @@ function cutEdge(cx, h) {
   const sm = out.map((_, j) => median([out[(j + 35) % 36], out[j], out[(j + 1) % 36]])); if (cx.cutEdge.size > 300) cx.cutEdge.clear(); cx.cutEdge.set(key, sm); return sm;
 }
 /** How far the head edge overhangs or falls short of the cut bone: mean and extreme (mm, + overhang), with the place of the largest overhang. */
-function cutOverhang(cx, h) {
+export function cutOverhang(cx, h) {
   const edge = cutEdge(cx, h), off = sub(h.q, h.cutPoint), x0 = dot(off, h.e), y0 = dot(off, h.w), R = h.headD / 2; let max = -99, at = 0, sum = 0, out = 0;
   edge.forEach((r, j) => { const a = (2 * Math.PI * j) / 36, b = x0 * Math.cos(a) + y0 * Math.sin(a), v = b + Math.sqrt(Math.max(0, b * b - (x0 * x0 + y0 * y0 - R * R))) - r; sum += v; if (v > 0) out += v; if (v > max) { max = v; at = j * 10; } });
   const A = at * RAD, d = add(mul(h.e, Math.cos(A)), mul(h.w, Math.sin(A))), side = at < 45 || at >= 315 ? 'medial' : at < 135 ? 'posterior' : at < 225 ? 'lateral' : 'anterior'; return { max, maxAt: at, mean: sum / 36, out: out / 36, side, p: madd(h.cutPoint, d, edge[at / 10] + Math.max(0, max)), dir: d };

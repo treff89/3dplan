@@ -5,11 +5,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 (4 of 8), Ø39 (1 of 8), Ø42 (1 of 8)"
+    "Ø36 (3 of 8), Ø39 (1 of 8), Ø42 (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.3 mm (usually 6 to 8)"
+    "6.7 mm (usually 6 to 8)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -21,11 +21,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "1.5 mm below the anatomic neck (usually -2 to 5)"
+    "1.8 mm below the anatomic neck (usually 0 to 4)"
    ],
    [
     "Arm lengthening",
-    "23 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -33,11 +33,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 124°, external rotation 48°, extension 48°"
+    "arm 123°, external rotation 50°, extension 42°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [],
@@ -48,11 +48,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 (7 of 8), Ø34 (1 of 8)"
+    "Ø36 (5 of 8), Ø36 eccentric +2 (2 of 8), Ø34 (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.1 mm (usually 4 to 6)"
+    "6.2 mm (usually 4 to 8)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -68,11 +68,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "5.0 mm below the anatomic neck (usually 3 to 6)"
+    "5.0 mm below the anatomic neck (usually 0 to 8)"
    ],
    [
     "Arm lengthening",
-    "20 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -80,11 +80,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 111°, external rotation 42°, extension 40°"
+    "arm 119°, external rotation 51°, extension 42°"
    ],
    [
     "Load on the acromion and spine",
-    "1.1 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [
@@ -103,11 +103,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 centred (5 of 8), Ø40 centred (2 of 8), Ø32 eccentric 1 (1 of 8)"
+    "Ø36 centred (4 of 8), Ø36 eccentric 3 (2 of 8), Ø40 eccentric 1 (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.3 mm (usually 5 to 7)"
+    "7.1 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -115,15 +115,15 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "135° (6 of 8), 145° (2 of 8)"
+    "135° (5 of 8), 145° (3 of 8)"
    ],
    [
     "Cut",
-    "3.8 mm below the anatomic neck (usually 3 to 5)"
+    "4.8 mm below the anatomic neck (usually 3 to 6)"
    ],
    [
     "Arm lengthening",
-    "21 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -131,11 +131,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 116°, external rotation 50°, extension 58°"
+    "arm 120°, external rotation 52°, extension 56°"
    ],
    [
     "Load on the acromion and spine",
-    "1.1 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [
@@ -150,11 +150,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø40 centred (3 of 8), Ø36 centred (3 of 8), Ø36 eccentric 3 (1 of 8)"
+    "Ø36 centred (6 of 8), Ø32 eccentric 1 (1 of 8), Ø40 centred (1 of 8)"
    ],
    [
     "Clearance below",
-    "7.2 mm (usually 5 to 8)"
+    "6.0 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -166,11 +166,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "2.8 mm below the anatomic neck (usually 0 to 5)"
+    "3.0 mm below the anatomic neck (usually 0 to 5)"
    ],
    [
     "Arm lengthening",
-    "22 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -178,11 +178,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 112°, external rotation 52°, extension 80°"
+    "arm 116°, external rotation 50°, extension 66°"
    ],
    [
     "Load on the acromion and spine",
-    "1.1 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [
@@ -201,7 +201,7 @@ export const OPTIMA = {
    ],
    [
     "Clearance below",
-    "6.8 mm (usually 5 to 7)"
+    "6.9 mm (usually 5 to 8)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -213,11 +213,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "4.5 mm below the anatomic neck (usually 3 to 6)"
+    "4.8 mm below the anatomic neck (usually 3 to 6)"
    ],
    [
     "Arm lengthening",
-    "21 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -225,11 +225,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 120°, external rotation 49°, extension 74°"
+    "arm 122°, external rotation 54°, extension 71°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [],
@@ -240,11 +240,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 +3 lateralised (5 of 8), Ø42 +3 lateralised (1 of 8), Ø39 +3 lateralised (1 of 8)"
+    "Ø36 +3 lateralised (6 of 8), Ø33 +3 lateralised (1 of 8), Ø42 +3 lateralised (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.4 mm (usually 5 to 7)"
+    "6.8 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -260,11 +260,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "6.2 mm below the anatomic neck (usually 5 to 8)"
+    "6.0 mm below the anatomic neck (usually 5 to 8)"
    ],
    [
     "Arm lengthening",
-    "27 mm"
+    "30 mm"
    ],
    [
     "Stem retroversion",
@@ -272,11 +272,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 122°, external rotation 47°, extension 46°"
+    "arm 126°, external rotation 48°, extension 44°"
    ],
    [
     "Load on the acromion and spine",
-    "1.3 times the own shoulder"
+    "1.7 times the own shoulder"
    ]
   ],
   "notes": [
@@ -304,7 +304,7 @@ export const OPTIMA = {
    ],
    [
     "Clearance below",
-    "5.3 mm (usually 3 to 7)"
+    "5.2 mm (usually 3 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -332,11 +332,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 115°, external rotation 36°, extension 36°"
+    "arm 116°, external rotation 40°, extension 37°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [
@@ -354,11 +354,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 +3 lateralised (6 of 8), Ø33 +3 lateralised (1 of 8), Ø42 +3 lateralised (1 of 8)"
+    "Ø36 +3 lateralised (7 of 8), Ø33 +3 lateralised (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.8 mm (usually 5 to 7)"
+    "6.4 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -366,15 +366,15 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "135° (5 of 8), 145° (3 of 8)"
+    "145° (8 of 8)"
    ],
    [
     "Cut",
-    "4.5 mm below the anatomic neck (usually 3 to 6)"
+    "4.8 mm below the anatomic neck (usually 0 to 5)"
    ],
    [
     "Arm lengthening",
-    "21 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -382,11 +382,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 118°, external rotation 50°, extension 66°"
+    "arm 122°, external rotation 51°, extension 42°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [
@@ -404,11 +404,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø38 +4 (3 of 8), Ø38 +6 eccentric (2 of 8), Ø42 +6 eccentric (1 of 8)"
+    "Ø38 +6 eccentric (2 of 8), Ø38 +6 (2 of 8), Ø42 +6 eccentric (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.5 mm (usually 4 to 7)"
+    "6.7 mm (usually 5 to 8)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -416,15 +416,15 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "145° (6 of 8), 155° (2 of 8)"
+    "145° (4 of 8), 155° (4 of 8)"
    ],
    [
     "Cut",
-    "4.2 mm below the anatomic neck (usually 0 to 5)"
+    "3.0 mm below the anatomic neck (usually 0 to 5)"
    ],
    [
     "Arm lengthening",
-    "24 mm"
+    "23 mm"
    ],
    [
     "Stem retroversion",
@@ -432,11 +432,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 134°, external rotation 42°, extension 34°"
+    "arm 134°, external rotation 50°, extension 36°"
    ],
    [
     "Load on the acromion and spine",
-    "1.3 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [
@@ -457,11 +457,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 eccentric (5 of 8), Ø44 Reverse HP (1 of 8), Ø36 Small-R connector (1 of 8)"
+    "Ø36 eccentric (4 of 8), Ø36 Small-R connector +2 (1 of 8), Ø44 Reverse HP (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.1 mm (usually 4 to 7)"
+    "4.9 mm (usually 3 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -469,11 +469,11 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "140° (4 of 8), 150° (4 of 8)"
+    "150° (8 of 8)"
    ],
    [
     "Cut",
-    "2.2 mm below the anatomic neck (usually 1 to 5)"
+    "2.2 mm below the anatomic neck (usually 2 to 3)"
    ],
    [
     "Arm lengthening",
@@ -485,11 +485,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 124°, external rotation 31°, extension 32°"
+    "arm 123°, external rotation 27°, extension 21°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [
@@ -514,11 +514,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36, 5 mm connector (4 of 8), Ø36, 5 mm connector, 4 eccentric (2 of 8), Ø44 polyethylene, 5 mm (1 of 8)"
+    "Ø36, 5 mm connector (6 of 8), Ø36, 5 mm connector, 4 eccentric (1 of 8), Ø40 polyethylene, 5 mm (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.6 mm (usually 5 to 7)"
+    "5.7 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -526,15 +526,15 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "135° (4 of 8), 142° (4 of 8)"
+    "142° (5 of 8), 135° (3 of 8)"
    ],
    [
     "Cut",
-    "4.2 mm below the anatomic neck (usually 2 to 4)"
+    "3.0 mm below the anatomic neck (usually 2 to 5)"
    ],
    [
     "Arm lengthening",
-    "22 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -542,11 +542,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 121°, external rotation 43°, extension 49°"
+    "arm 119°, external rotation 45°, extension 45°"
    ],
    [
     "Load on the acromion and spine",
-    "1.3 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [],
@@ -561,7 +561,7 @@ export const OPTIMA = {
    ],
    [
     "Clearance below",
-    "8.1 mm (usually 6 to 9)"
+    "8.7 mm (usually 6 to 9)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -573,11 +573,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "5.0 mm below the anatomic neck (usually 3 to 6)"
+    "5.0 mm below the anatomic neck (usually 3 to 8)"
    ],
    [
     "Arm lengthening",
-    "25 mm"
+    "27 mm"
    ],
    [
     "Stem retroversion",
@@ -585,11 +585,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 121°, external rotation 45°, extension 38°"
+    "arm 124°, external rotation 46°, extension 36°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [
@@ -607,11 +607,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 standard (4 of 8), Ø36 +3 (1 of 8), Ø40 standard (1 of 8)"
+    "Ø36 standard (6 of 8), Ø36 +3 (1 of 8), Ø32 +6 (1 of 8)"
    ],
    [
     "Clearance below",
-    "9.0 mm (usually 7 to 9)"
+    "8.7 mm (usually 6 to 9)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -619,7 +619,7 @@ export const OPTIMA = {
    ],
    [
     "Neck angle",
-    "147° (8 of 8)"
+    "147° (7 of 8), 135° (1 of 8)"
    ],
    [
     "Tray",
@@ -627,11 +627,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "0.5 mm below the anatomic neck (usually 0 to 4)"
+    "4.8 mm below the anatomic neck (usually 0 to 5)"
    ],
    [
     "Arm lengthening",
-    "21 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -639,11 +639,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 116°, external rotation 50°, extension 44°"
+    "arm 122°, external rotation 54°, extension 42°"
    ],
    [
     "Load on the acromion and spine",
-    "1.0 times the own shoulder"
+    "1.3 times the own shoulder"
    ]
   ],
   "notes": [],
@@ -658,7 +658,7 @@ export const OPTIMA = {
    ],
    [
     "Clearance below",
-    "3.3 mm (usually 3)"
+    "3.3 mm (usually 3 to 4)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -670,7 +670,7 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "4.8 mm below the anatomic neck (usually 4 to 6)"
+    "4.8 mm below the anatomic neck (usually 3 to 6)"
    ],
    [
     "Arm lengthening",
@@ -682,11 +682,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 114°, external rotation 22°, extension 23°"
+    "arm 114°, external rotation 20°, extension 20°"
    ],
    [
     "Load on the acromion and spine",
-    "1.3 times the own shoulder"
+    "1.7 times the own shoulder"
    ]
   ],
   "notes": [
@@ -704,11 +704,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø38 +6 (3 of 8), Ø38 +4 (2 of 8), Ø38 +6 eccentric (2 of 8)"
+    "Ø38 +6 (4 of 8), Ø38 +6 eccentric (2 of 8), Ø42 +6 eccentric (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.3 mm (usually 5 to 7)"
+    "6.5 mm (usually 5 to 7)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -720,50 +720,7 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "4.2 mm below the anatomic neck (usually 0 to 5)"
-   ],
-   [
-    "Arm lengthening",
-    "25 mm"
-   ],
-   [
-    "Stem retroversion",
-    "20°"
-   ],
-   [
-    "Motion, median",
-    "arm 136°, external rotation 36°, extension 26°"
-   ],
-   [
-    "Load on the acromion and spine",
-    "1.3 times the own shoulder"
-   ]
-  ],
-  "notes": [],
-  "n": 8
- },
- "tm-reverse": {
-  "text": "The older plate allows 2.5 mm of lateralisation and centred spheres only, and gave the least rotation of all metal-backed systems together with Affinis. The TMR+ plate with an eccentric or lateralised 36 mm sphere did clearly better.",
-  "table": [
-   [
-    "Glenosphere",
-    "Ø36 (2 of 8), TMR+ Ø40 +3 (2 of 8), TMR+ Ø36 +3 eccentric 2 (1 of 8)"
-   ],
-   [
-    "Clearance below",
-    "5.0 mm (usually 5 to 7)"
-   ],
-   [
-    "Lateralisation on the glenoid side",
-    "4.8 mm"
-   ],
-   [
-    "Neck angle",
-    "150° (8 of 8)"
-   ],
-   [
-    "Cut",
-    "0.8 mm below the anatomic neck (usually 0 to 5)"
+    "4.0 mm below the anatomic neck (usually 1 to 5)"
    ],
    [
     "Arm lengthening",
@@ -775,11 +732,54 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 128°, external rotation 35°, extension 30°"
+    "arm 142°, external rotation 46°, extension 26°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.6 times the own shoulder"
+   ]
+  ],
+  "notes": [],
+  "n": 8
+ },
+ "tm-reverse": {
+  "text": "The older plate allows 2.5 mm of lateralisation and centred spheres only, and gave the least rotation of all metal-backed systems together with Affinis. The TMR+ plate with an eccentric or lateralised 36 mm sphere did clearly better.",
+  "table": [
+   [
+    "Glenosphere",
+    "Ø36 (3 of 8), TMR+ Ø40 +0 eccentric 2.5 (1 of 8), TMR+ Ø36 +3 eccentric 2 (1 of 8)"
+   ],
+   [
+    "Clearance below",
+    "4.9 mm (usually 4 to 7)"
+   ],
+   [
+    "Lateralisation on the glenoid side",
+    "4.8 mm"
+   ],
+   [
+    "Neck angle",
+    "150° (7 of 8), 155° (1 of 8)"
+   ],
+   [
+    "Cut",
+    "1.2 mm below the anatomic neck (usually 0 to 5)"
+   ],
+   [
+    "Arm lengthening",
+    "24 mm"
+   ],
+   [
+    "Stem retroversion",
+    "20°"
+   ],
+   [
+    "Motion, median",
+    "arm 132°, external rotation 40°, extension 25°"
+   ],
+   [
+    "Load on the acromion and spine",
+    "1.5 times the own shoulder"
    ]
   ],
   "notes": [
@@ -797,11 +797,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø44 +8 (4 of 8), Ø36 N (3 of 8), Ø36 +4 (1 of 8)"
+    "Ø44 +8 (4 of 8), Ø36 +4 (3 of 8), Ø36 N (1 of 8)"
    ],
    [
     "Clearance below",
-    "6.2 mm (usually 4 to 7)"
+    "6.8 mm (usually 4 to 9)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -825,11 +825,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 123°, external rotation 35°, extension 54°"
+    "arm 124°, external rotation 50°, extension 68°"
    ],
    [
     "Load on the acromion and spine",
-    "1.1 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [
@@ -847,11 +847,11 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 PE (7 of 8), Ø42 PE (1 of 8)"
+    "Ø36 PE (5 of 8), Ø42 PE (3 of 8)"
    ],
    [
     "Clearance below",
-    "4.6 mm (usually 4 to 5)"
+    "4.8 mm (usually 5 to 8)"
    ],
    [
     "Lateralisation on the glenoid side",
@@ -863,11 +863,11 @@ export const OPTIMA = {
    ],
    [
     "Cut",
-    "3.0 mm below the anatomic neck (usually 0 to 5)"
+    "1.5 mm below the anatomic neck (usually 0 to 5)"
    ],
    [
     "Arm lengthening",
-    "23 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -875,11 +875,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 132°, external rotation 4°, extension 5°"
+    "arm 126°, external rotation 16°, extension 11°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [],
@@ -905,16 +905,12 @@ export const OPTIMA = {
     "135° (8 of 8)"
    ],
    [
-    "Tray",
-    "SutureCup, 2 mm towards the front"
-   ],
-   [
     "Cut",
     "at the anatomic neck"
    ],
    [
     "Arm lengthening",
-    "24 mm"
+    "23 mm"
    ],
    [
     "Stem retroversion",
@@ -922,11 +918,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 130°, external rotation 43°, extension 62°"
+    "arm 126°, external rotation 48°, extension 61°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [
@@ -950,27 +946,27 @@ export const OPTIMA = {
   "table": [
    [
     "Glenosphere",
-    "Ø36 (4 of 8), Ø36 lateralised +5 (2 of 8), Ø42 lateralised +5 (1 of 8)"
+    "Ø36 (4 of 8), Ø36 lateralised +5 (3 of 8), Ø42 lateralised +5 (1 of 8)"
    ],
    [
     "Clearance below",
-    "7.4 mm (usually 6 to 8)"
+    "7.0 mm (usually 6 to 8)"
    ],
    [
     "Lateralisation on the glenoid side",
-    "4.0 mm"
+    "6.5 mm"
    ],
    [
     "Neck angle",
-    "145° (6 of 8), 155° (2 of 8)"
+    "145° (5 of 8), 155° (3 of 8)"
    ],
    [
     "Cut",
-    "4.0 mm below the anatomic neck (usually 0 to 5)"
+    "4.0 mm below the anatomic neck (usually 0 to 6)"
    ],
    [
     "Arm lengthening",
-    "23 mm"
+    "24 mm"
    ],
    [
     "Stem retroversion",
@@ -978,11 +974,11 @@ export const OPTIMA = {
    ],
    [
     "Motion, median",
-    "arm 130°, external rotation 60°, extension 42°"
+    "arm 134°, external rotation 62°, extension 46°"
    ],
    [
     "Load on the acromion and spine",
-    "1.2 times the own shoulder"
+    "1.4 times the own shoulder"
    ]
   ],
   "notes": [],

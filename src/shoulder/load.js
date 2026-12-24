@@ -18,7 +18,7 @@ export const BODY = {
   best: 45, // elevation at which the fibres of the own shoulder have their best length; at rest they are then a little longer than that, about 1.1
   pcsa: { deltoid_anterior: 4.5, deltoid_middle: 15.1, deltoid_posterior: 5, supraspinatus: 7.5, infraspinatus: 12.6, subscapularis: 19.1, teres_minor: 3.5 }, // cm2, middle-aged cadavers (Vila-Dieguez 2027)
   fibre: { deltoid_anterior: 121, deltoid_middle: 102, deltoid_posterior: 114, supraspinatus: 56, infraspinatus: 76, subscapularis: 64, teres_minor: 72 }, // mm, same source
-  cuffLift: 0.3, // after a reverse the remaining cuff steers and compresses more than it lifts; with a full share it took over the extra work of a lateral glenoid, unlike in the published experiments
+  cuffLift: 0.6, // after a reverse the remaining cuff steers and compresses more than it lifts; with a full share it took over part of the extra work of a lateral glenoid, unlike in the published experiments
   sigma: 40, // N per cm2, between the values used in models of young men (51) and those of older muscle
   width: 0.45, // of the active force-length curve
   passiveK: 4, passiveE: 0.6, // exponential passive curve: reaches the maximal isometric force at 60% stretch
@@ -126,12 +126,12 @@ const pullAt = (s) => unit(sub(s.P[Math.min(2, s.P.length - 1)], s.P[0]));
  */
 export function loadCase(cx, plan, ev, { o, lines, cuffOf, ref = null, sf = null, holds = HOLD, plane = 30, steps = { n: 16, iters: 20 }, vox = 2 }) {
   const J = jointState(cx, ev, sf || (cx.msf ||= boneOnlyField(cx)), vox), B = spineBeam(cx), d = cx.demo || {}, m = (d.weightKg || BODY.weight) * BODY.armMass, h = (d.heightCm ? d.heightCm / 100 : BODY.height), com = (BODY.armCom * 1000 * h) / BODY.height, W = m * 9.81;
-  const all = [...lines.lines, ...lines.cuff], run = (pose) => all.map((l) => { const s = pull(J, pose.M, l.o, l.i, { ...steps, way: l.way }); return { L: s.L, s, ...leave(s) }; });
-  const rest = armPose(cx, plan, o, Math.max(5, o.hara || 0), plane), R = run(rest), mid = armPose(cx, plan, o, BODY.best, plane), Lref = ref || run(mid).map((q) => q.L); // the own shoulder with the arm slightly raised: fibres near their best length and just without passive tension
+  const all = [...lines.lines, ...lines.cuff], run = (pose, from = null) => all.map((l, i) => { const s = pull(J, pose.M, l.o, l.i, { ...steps, way: l.way, start: from && from[i].s.P }); return { L: s.L, s, ...leave(s) }; });
+  const rest = armPose(cx, plan, o, Math.max(5, o.hara || 0), plane), R = run(rest), mid = armPose(cx, plan, o, BODY.best, plane), Lref = ref || run(mid, R).map((q) => q.L); // the own shoulder with the arm slightly raised: fibres near their best length and just without passive tension
   const norm = (i, L) => 1 + (L - Lref[i]) / (all[i].lopt * Math.cos((all[i].penn || 0) * RAD));
   const strength = (l) => l.fmax * (l.g.startsWith('deltoid') ? 1 : cuffOf[l.g] ?? 1) * (cuffOf[l.g.startsWith('deltoid') ? 'deltoid' : ''] ?? 1);
-  const at = (pose, active) => {
-    const Q = run(pose), lens = Q.map((q, i) => norm(i, q.L)), pas = Q.map((q, i) => strength(all[i]) * passiveForce(lens[i])), arm = mvec(pose.M, mul(cx.an.humerus.axis, -1)), w = mul(pose.up, -W); let b = mul(cross(mul(arm, com), w), -1);
+  let before = R; const at = (pose, active) => {
+    const Q = (before = run(pose, before)), lens = Q.map((q, i) => norm(i, q.L)), pas = Q.map((q, i) => strength(all[i]) * passiveForce(lens[i])), arm = mvec(pose.M, mul(cx.an.humerus.axis, -1)), w = mul(pose.up, -W); let b = mul(cross(mul(arm, com), w), -1);
     const r = Q.map((q) => cross(sub(q.p, J.C), q.dir)); Q.forEach((q, i) => { b = sub(b, mul(r[i], pas[i])); });
     const res = active ? share(Q.map((q, i) => ({ r: r[i], c: strength(all[i]) * activeForce(lens[i]) * (all[i].g.startsWith('deltoid') || !ev ? 1 : BODY.cuffLift) })), b) : { F: Q.map(() => 0), miss: 0 }, F = res.F.map((f, i) => f + pas[i]); let sum = w; Q.forEach((q, i) => { sum = add(sum, mul(q.dir, F[i])); });
     const loads = lines.lines.map((l, i) => ({ o: l.o, s: l.g === 'deltoid_anterior' ? -1 : along(B, l.o), F: mul(pullAt(Q[i].s), F[i]) })), strain = beamStrain(B, loads), D = lines.lines.length;

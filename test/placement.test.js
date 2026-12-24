@@ -41,6 +41,7 @@ test('hemi: the head keeps the joint surface, does not overhang and includes the
     const p = auto(id), ev = K.evaluate(cx, p); assert.ok(ev.hemi.cover.max < 2, `${id} overhangs ${ev.hemi.cover.max}`); assert.ok(ev.hemi.proud < 0.8 && ev.hemi.proud > -2.6, `${id} proud ${ev.hemi.proud}`); assert.ok(ev.hemi.corDev < 3, `${id} centre ${ev.hemi.corDev}`); assert.ok(ev.hemi.headDiff < 1, `${id} head ${ev.hemi.headDiff}`);
   }
   const p = auto('flex-pyc'), h = K.placeHumerus(cx, p); assert.equal(h.proud, 2); assert.ok(Math.abs(dot(sub(h.centre, h.q), h.k) + h.R - h.headH - 2) < 1e-6);
+  { const { out } = K.evaluatePlan(cx, p), m = out.m.headHeightAboveGT; assert.ok(Math.abs((m.good[0] + m.good[1]) / 2 - an.humerus.headAboveGT) < 0.5 && m.status !== 'out', `head height judged ${m.status}`); }
   const big = { ...p, hum: { ...p.hum, head: '54x23' } }, { out } = K.evaluatePlan(cx, big); assert.ok(out.outside.marks.some((m) => m.word === 'overhang') && /overhangs the native bone/.test(out.warnings.join()));
 });
 

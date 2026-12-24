@@ -123,7 +123,7 @@ export function evaluatePlan(cx, plan, { meshes = true } = {}) {
     add_('glenVersion', plan.glen.version); add_('glenInclination', plan.glen.tilt); add_('overhang', ge.overhang); add_('seating', ge.seat.pct); add_('lateralisation', ge.lateralFace); add_('distalisation', ev.distalisation);
     add_('lsa', ev.lsa); add_('dsa', ev.dsa); add_('humRetroversion', plan.hum.retro);
     const inf = ge.screws.find((s) => s.id === 'I'); add_('screwLen', Math.max(inf && inf.on ? inf.l : 0, ge.central ? ge.central.l : 0, plan.glen.post || 0));
-  } else { add_('headSizeDiff', ev.hemi.headDiff); add_('corDev', ev.hemi.corDev); add_('headHeightAboveGT', ev.hemi.aboveGT); }
+  } else { add_('headSizeDiff', ev.hemi.headDiff); add_('corDev', ev.hemi.corDev); add_('headHeightAboveGT', ev.hemi.aboveGT, cx.an.humerus.head.rms < 0.9 ? { own: cx.an.humerus.headAboveGT } : {}); }
   if (ev.stem && num(ev.stem.fill)) add_('canalFill', ev.stem.fill);
   const out = { m: rate(plan, m), extra: extras(cx, plan, ev), pose: { C: ev.C, Hc: ev.h.centre, T: ev.T }, sites: sites(cx, plan, ev), warnings: planWarnings(cx, plan, ev), ctx: context(cx, plan, ev) };
   const texts = outsideTexts(plan, ev), lip = ev.hemi && ev.hemi.cover; if (texts.length) out.outside = { texts, marks: [] };
@@ -132,7 +132,7 @@ export function evaluatePlan(cx, plan, { meshes = true } = {}) {
 }
 /** Traffic light against the evidence targets. */
 export function rate(plan, m) {
-  for (const [id, x] of Object.entries(m)) { const t = TARGETS.find((q) => q.id === id); if (!t || !num(x.value)) { x.status = 'none'; continue; } if (plan.kind === 'hemi' && id.startsWith('rom')) { x.status = 'none'; x.why = 'The motion targets are for reverse replacements. Here the bones touch as in the native joint, mostly the tuberosity on the acromion with the arm unrotated.'; continue; } const v = x.value; x.label = t.label; x.unit = t.unit; x.good = t.good; x.warn = t.warn; x.why = t.why; x.refs = t.refs; x.strength = t.strength; x.consensus = t.consensus; x.status = v >= t.good[0] - 1e-6 && v <= t.good[1] + 1e-6 ? 'ok' : v >= t.warn[0] - 1e-6 && v <= t.warn[1] + 1e-6 ? 'near' : 'out'; }
+  for (const [id, x] of Object.entries(m)) { const t = TARGETS.find((q) => q.id === id); if (!t || !num(x.value)) { x.status = 'none'; continue; } if (plan.kind === 'hemi' && id.startsWith('rom')) { x.status = 'none'; x.why = 'The motion targets are for reverse replacements. Here the bones touch as in the native joint, mostly the tuberosity on the acromion with the arm unrotated.'; continue; } const v = x.value; x.label = t.label; x.unit = t.unit; x.good = t.good; x.warn = t.warn; x.why = t.why; if (num(x.own)) { x.good = [x.own - 2.5, x.own + 2]; x.warn = [x.own - 4.5, x.own + 4]; x.why = `The own head of this patient stands ${r1(x.own)} mm above the tuberosity, and the new one should too. ${t.why}`; } x.refs = t.refs; x.strength = t.strength; x.consensus = t.consensus; x.status = v >= t.good[0] - 1e-6 && v <= t.good[1] + 1e-6 ? 'ok' : v >= t.warn[0] - 1e-6 && v <= t.warn[1] + 1e-6 ? 'near' : 'out'; }
   return m;
 }
 function extras(cx, plan, ev) {

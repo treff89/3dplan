@@ -90,8 +90,8 @@ export function jointState(cx, ev = null, scapField = null, vox = undefined) {
 }
 
 /** String from o to i around the obstacles. M: humeral rotation about the joint centre; way: route() of its muscle. It is laid on the muscle's own side of the
- *  scapula and pulled tight in small steps; a step or a stretch between two points that would cross the scapula is not taken. Returns { P, L, hum, sca } with contact flags. */
-export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null, lift = 0 } = {}) {
+ *  scapula, or taken over from the position before (start), and pulled tight in small steps; a step or a stretch between two points that would cross the scapula is not taken. Returns { P, L, hum, sca } with contact flags. */
+export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null, lift = 0, start = null } = {}) {
   const Mt = transpose(M), C = J.C, Hc = J.Hc, end = add(mvec(M, sub(i, Hc)), C), toH = (p) => add(mvec(Mt, sub(p, C)), Hc), side = way ? way.side : null, gate = way && way.gate, deep = way && !way.under ? side : null, skinS = (way && way.skin) || skin, lies = way && way.lies;
   const dh = (p) => Math.min(fieldAt(J.hf, toH(p)), dist(p, C) - J.ball.r), ds = (p) => fieldAt(J.sf, p);
   const grad = (f, p) => { const e = 0.8, g = [f([p[0] + e, p[1], p[2]]) - f([p[0] - e, p[1], p[2]]), f([p[0], p[1] + e, p[2]]) - f([p[0], p[1] - e, p[2]]), f([p[0], p[1], p[2] + e]) - f([p[0], p[1], p[2] - e])]; const l = len(g); return l > 1e-6 ? mul(g, 1 / l) : unit(sub(p, C)); };
@@ -107,6 +107,7 @@ export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null, l
     const own = !gate || t < cut * 0.75; for (let h = 0; h < 40 && ds(p) < clearS(t, p); h++) p = madd(p, own ? side : grad(ds, p), 1.5); return p;
   };
   let m = n / 4, P = Array.from({ length: m + 1 }, (_, k) => { const t = k / m; if (!k) return o; if (k === m) return end; if (t < cut) return free(add(mul(o, 1 - t / cut), mul(gate, t / cut)), t); const u = (t - cut) / (1 - cut); return free(madd(add(mul(from, 1 - u), mul(end, u)), out, bulge * Math.sin(Math.PI * u)), t); });
+  if (start && start.length === n + 1) { const shift = sub(end, start[n]); m = n; P = start.map((p, k) => (!k ? o : k === n ? end : free(madd(p, shift, k / n), k / n))); } // the line of the position before: the muscle slides on, it does not jump to another way round the head
   for (;;) { // from coarse to fine: the shape as a whole settles while the pieces are few
     const looks = m <= n / 4 ? [0.17, 0.33, 0.5, 0.67, 0.83] : m <= n / 2 ? [0.25, 0.5, 0.75] : [0.5]; // places along a stretch that are looked at
     for (let it = 0; it < (m === n ? iters : Math.min(24, iters)); it++) for (let pass = 0; pass < 2; pass++) for (let k = 1 + ((it + pass) & 1); k < m; k += 2) {
@@ -150,7 +151,7 @@ export const ABD = [15, 30, 45, 60, 75, 90];
 export function muscleFunction(cx, plan, ev, quality = null) {
   const at = attachments(cx, plan.nativeRetro ?? 26), sf = cx.msf || (cx.msf = boneOnlyField(cx)), N = jointState(cx, null, sf), R = jointState(cx, ev, sf), G = {}, paths = {};
   for (const [k, label] of Object.entries(GROUPS)) G[k] = { label, native: [], rev: [], fmax: 0 };
-  const calc = (J, M, l) => { const s = pull(J, M, l.o, l.i, { way: l.way }), u = pullOn(s); return { s, ...momentArms(cx, J.C, M, u), L: s.L, dir: u.dir }; };
+  const last = new Map(), calc = (J, M, l) => { const key = `${J.ev ? 'r' : 'n'}${l.id}`, s = pull(J, M, l.o, l.i, { way: l.way, start: last.get(key) }), u = pullOn(s); last.set(key, s.P); return { s, ...momentArms(cx, J.C, M, u), L: s.L, dir: u.dir }; };
   const nm = cx.an.glenoid.pre.n; // direction into the socket is -normal
   for (const ang of ABD) {
     const M = poseAt(cx, plan, { ghAbd: ang }), acc = {};

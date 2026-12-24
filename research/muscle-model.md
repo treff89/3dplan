@@ -8,9 +8,9 @@ Code: `src/shoulder/load.js` (muscles, forces, bone), `tasks.js` (daily tasks), 
 
 **Cuff.** 24 strands of the Delft model with the same cadaver cross-sections. The state of the cuff can be chosen (supraspinatus torn is the default); fat seen on CT lowers strength.
 
-**Paths.** Each strand is an elastic string around the bone, the implant and the tuberosity, solved on distance fields. It starts on its own side of the scapula: supraspinatus in its fossa and under the acromion, infraspinatus, teres minor and posterior deltoid behind the blade, subscapularis in front of it; the cuff goes by way of a gate beside the glenoid. A step or a stretch that would cross the blade is not taken, so a line cannot jump through bone a few millimetres thick. Over the blade and the coracoid the deltoid keeps 7 mm away, because other muscles lie there. The string is tightened from 4 pieces to 8 to 16; lengths are then within 0.3 mm and lever arms mostly within 1 to 2 mm of a string tightened for 1500 rounds.
+**Paths.** Each strand is an elastic string around the bone, the implant and the tuberosity, solved on distance fields. It starts on its own side of the scapula: supraspinatus in its fossa and under the acromion, infraspinatus, teres minor and posterior deltoid behind the blade, subscapularis in front of it; the cuff goes by way of a gate beside the glenoid. A step or a stretch that would cross the blade is not taken, so a line cannot jump through bone a few millimetres thick. Over the blade and the coracoid the deltoid keeps 7 mm away, because other muscles lie there. The string is tightened from 4 pieces to 8 to 16; lengths are then within 0.3 mm and lever arms mostly within 1 to 2 mm of a string tightened for 1500 rounds. When the arm moves, each string slides on from where it lay before. Solved anew for every position, one cuff line in ten of the own shoulder jumped to another way round the head, and the forces with it.
 
-**What the cuff does after a reverse.** The remaining cuff steers and compresses; for lifting it counts with 30% of its strength. With its full strength it took over the extra work of a lateral glenoid in the model, unlike in the published experiments.
+**What the cuff does after a reverse.** The remaining cuff steers and compresses; for lifting it counts with 60% of its strength. With its full strength it took over part of the extra work of a lateral glenoid in the model, unlike in the published experiments. The value was chosen to match them.
 
 **Length and force.** Active force has its best length where the fibres of the own shoulder are with the arm raised 45°. Passive tension rises exponentially beyond the best length and equals full strength at 60% stretch.
 
@@ -24,18 +24,20 @@ Code: `src/shoulder/load.js` (muscles, forces, bone), `tasks.js` (daily tasks), 
 
 ## Checks against published numbers
 
-Three to eight shoulders from CT, Perform construct, medians or ranges.
+Eight shoulders of eight people from CT, Perform construct, version 2.4: median and range. In one of them (s0482) the acromion is not completely in the scan; it gives most of the extreme values.
 
 | Quantity | Model | Published |
 |---|---|---|
-| Deltoid force, per mm of glenoid lateralisation | +1.0 to +2.8% | +1.5% (61 to 70% of body weight over 10 mm; 10.1007/s11999-015-4526-0) |
-| Joint force, per mm of glenoid lateralisation | +1.4 to +3.1% | +3.2% (53 to 70% over 10 mm; same) |
-| Strain or stress in acromion and spine, per mm of glenoid lateralisation | +0.8 to +1.4% | +1.6 to +2.1% (10.1177/1758573220910093), +1.7% (10.1016/j.jse.2016.04.011) |
-| The same, per mm that the joint centre is lowered | −1.1 to −1.3% | −0.5% (10.1016/j.jse.2016.04.011), −1% (10.1177/1758573220910093) |
-| Resting strain, per mm of lengthening | 30 to 170 microstrain | 79 above 25 mm (10.1016/j.jse.2020.04.004) |
-| Fibre length of front and middle deltoid at rest, medial glenoid design | 1.27 to 1.29 | 1.24 to 1.29 (10.1016/j.jse.2023.05.035) |
-| Gain in leverage, middle deltoid | +12 to +15 mm | +15.5 mm (10.2106/JBJS.I.00001) |
-| Gain in leverage, front deltoid | +10 to +14 mm | +10.4 mm (same) |
+| Deltoid force, per mm of glenoid lateralisation (5 and 10 mm) | +1.2% and +1.6% (−0.5 to +4.6) | +1.5% (61 to 70% of body weight over 10 mm; 10.1007/s11999-015-4526-0) |
+| Joint force, per mm of glenoid lateralisation | +2.3% and +2.9% (+0.9 to +6.8) | +3.2% (53 to 70% over 10 mm; same) |
+| Strain or stress in acromion and spine, per mm of glenoid lateralisation | +1.0% and +1.4% (−0.2 to +2.7) | +1.6 to +2.1% (10.1177/1758573220910093), +1.7% (10.1016/j.jse.2016.04.011) |
+| The same, per mm that the joint centre is lowered | −1.3% (−3.5 to −0.4) | −0.5% (10.1016/j.jse.2016.04.011), −1% (10.1177/1758573220910093) |
+| Resting strain, per mm of lengthening | 70 microstrain (34 to 165) | 79 above 25 mm (10.1016/j.jse.2020.04.004) |
+| Fibre length of front and middle deltoid at rest | 1.24 (1.15 to 1.28) | 1.24 to 1.29 (10.1016/j.jse.2023.05.035) |
+| Gain in leverage, middle deltoid | +12 mm (+1 to +18) | +15.5 mm (10.2106/JBJS.I.00001) |
+| Gain in leverage, front deltoid | +14 mm (+7 to +16) | +10.4 mm (same) |
+
+The load on the acromion against the own shoulder (1.3 to 2 times for a usual reverse) has no published counterpart, and it depends on how much the remaining cuff is assumed to lift. Use it to compare plans for one patient.
 
 The beam was also compared with a finite element model (1.3 mm voxels, 5,000 to 9,000 elements) of four scapulae under the same pulls: correlation along the bone 0.83 to 0.99, ratio 0.86 to 1.00.
 

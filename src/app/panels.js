@@ -80,7 +80,7 @@ function balanceCard(app) {
     B ? [
       row('Motion', B.parts.motion, `Arm to ${fmt(m.elevation, 0)}° with the scapula, external rotation ${fmt(m.er, 0)}°, ${m.tasks.done} of ${m.tasks.n} daily tasks`, 'Until bone or implant touches, the scapula taking its usual share'),
       row('Muscle tension', B.parts.tension, `Deltoid fibres at ${fmt(d.front, 2)} of their best length at rest (before ${fmt(d.before, 2)}), ${sgn(d.longer, 0, ' mm')}`, 'Best between about 1.08 and 1.24. Shorter: weak and loose. Longer: weaker, stiff, and more load on the acromion'),
-      row('Acromion and spine', B.parts.bone, `Load ${fmt(B.bone.ratio, 1)} times that of the own shoulder, highest ${ZONE[B.bone.zone]}`, 'Bending strain from the pull of the deltoid, over the bone cross-sections in this scan'),
+      row('Acromion and spine', B.parts.bone, `Load ${fmt(B.bone.ratio, 1)} times that of the own shoulder, highest ${ZONE[B.bone.zone]}`, 'Bending strain from the pull of the deltoid, over the bone cross-sections in this scan. A usual reverse gives 1.3 to 2 in this model: useful to compare plans, not as a limit'),
       B.joint.angle != null ? row('Stability', B.parts.stability, `Joint force up to ${fmt(B.joint.angle, 0)}° off the middle of the cup; its edge is at ${fmt(B.joint.edge, 0)}°`, 'Lower is more stable. A deeper liner moves the edge out') : null,
       row('Clearance', B.parts.clearance, `${fmt(B.over, 1)} mm below the glenoid, ${fmt(B.lat, 1)} mm lateral`, 'At least 3 mm below and 4 mm lateral are aimed for'),
     ] : el('p', { class: 'small muted' }, 'Working out muscles and bone load.'),

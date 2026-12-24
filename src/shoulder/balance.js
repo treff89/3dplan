@@ -55,7 +55,7 @@ export function motionReport(cx, plan, ev, posture = {}, quick = true) {
 /** Weights of the parts and the limits used. They were varied by a factor of two in the experiments (research/optimal-configurations.md). */
 export const WEIGHTS = { motion: 0.38, tension: 0.19, bone: 0.19, stability: 0.11, clearance: 0.13 };
 export const AIMS = { elevation: 140, er: 60, irb: 95, ext: 55, add: 35, // the simulation stops at bone and overestimates rotation, so there is some margin in these
-  stretch: [1.08, 1.24], bone: [0.8, 1.7], overhang: 3.5, long: 25 };
+  stretch: [1.08, 1.24], bone: [1.05, 2.1], overhang: 3.5, long: 25 };
 export function scoreOf({ motion: m, load: l, over, lat, long }, W = WEIGHTS) {
   const p = {}; p.motion = 0.3 * towards(m.elevation - 40, AIMS.elevation - 40) + 0.17 * towards(m.er, AIMS.er) + 0.17 * towards(m.irb, AIMS.irb) + 0.08 * towards(m.ext, AIMS.ext) + 0.08 * towards(m.add, AIMS.add) + 0.2 * m.tasks.score;
   const [a, b] = AIMS.stretch, s = l.deltoid.front, off = s < a ? (a - s) / 0.12 : s > b ? (s - b) / 0.16 : 0, cuff = ['infraspinatus', 'subscapularis', 'teres_minor'].map((g) => l.groups[g]).filter(Boolean).map((g) => { const x = g.stretch - g.before; return clamp(x > 0.12 ? (x - 0.12) / 0.25 : x < -0.12 ? (-0.12 - x) / 0.25 : 0, 0, 1); });
