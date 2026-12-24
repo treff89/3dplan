@@ -8,7 +8,9 @@ Code: `src/shoulder/load.js` (muscles, forces, bone), `tasks.js` (daily tasks), 
 
 **Cuff.** 24 strands of the Delft model with the same cadaver cross-sections. The state of the cuff can be chosen (supraspinatus torn is the default); fat seen on CT lowers strength.
 
-**Paths.** Each strand is an elastic string around the bone, the implant and the tuberosity, solved on distance fields.
+**Paths.** Each strand is an elastic string around the bone, the implant and the tuberosity, solved on distance fields. It starts on its own side of the scapula: supraspinatus in its fossa and under the acromion, infraspinatus, teres minor and posterior deltoid behind the blade, subscapularis in front of it; the cuff goes by way of a gate beside the glenoid. A step or a stretch that would cross the blade is not taken, so a line cannot jump through bone a few millimetres thick. Over the blade and the coracoid the deltoid keeps 7 mm away, because other muscles lie there. The string is tightened from 4 pieces to 8 to 16; lengths are then within 0.3 mm and lever arms mostly within 1 to 2 mm of a string tightened for 1500 rounds.
+
+**What the cuff does after a reverse.** The remaining cuff steers and compresses; for lifting it counts with 30% of its strength. With its full strength it took over the extra work of a lateral glenoid in the model, unlike in the published experiments.
 
 **Length and force.** Active force has its best length where the fibres of the own shoulder are with the arm raised 45°. Passive tension rises exponentially beyond the best length and equals full strength at 60% stretch.
 

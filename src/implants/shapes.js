@@ -40,7 +40,7 @@ function humeralContext(h) {
   const e = h.e, w = h.w, k = h.k, a = h.axis, m = h.m, t = Math.acos(Math.max(-1, Math.min(1, dot(k, a)))), Y = cross(a, m), s = sub(h.seat, h.o), T = (p) => { const d = sub(p, h.seat); return [dot(d, e), dot(d, w), dot(d, k)]; }, D = (v) => [dot(v, e), dot(v, w), dot(v, k)];
   const reach = Math.hypot(dot(s, m), dot(s, a));
   return { sys: h.sys, kind: h.kind, stem: h.stem ? h.stem.item : null, d: h.stem ? h.stem.distal : 0, prox: h.stem ? h.stem.collar : null, tip: h.stem ? -h.stem.len : 0, k: [Math.sin(t), 0, Math.cos(t)], tDeg: (t * 180) / Math.PI, seat: [dot(s, m), dot(s, Y), dot(s, a)], neck: h.stem ? -reach / Math.sin(t) : 0, cutDeg: h.cutDeg,
-    tray: h.tray || null, trayH: h.trayH || 0, trayD: h.tray && h.tray.d ? val(h.tray.d) : 2 * h.metaR, metaD: 2 * h.metaR, spacer: h.spacer || 0, q: T(h.q), insert: h.insert || null, head: h.headItem || null, headD: h.headD, headH: h.headH, ecc: h.ecc, R: h.R, jump: h.jump, rim: h.rim ? T(h.rim) : null, f: h.f ? D(h.f) : null, centre: T(h.centre), Y };
+    tray: h.tray || null, trayH: h.trayH || 0, trayD: h.tray && h.tray.d ? val(h.tray.d) : 2 * h.metaR, metaD: 2 * h.metaR, spacer: h.spacer || 0, q: T(h.q), insert: h.insert || null, head: h.headItem || null, headD: h.headD, headH: h.headH, proud: h.proud || 0, ecc: h.ecc, R: h.R, jump: h.jump, rim: h.rim ? T(h.rim) : null, f: h.f ? D(h.f) : null, centre: T(h.centre), Y };
 }
 /** The parts of the humeral component in their own frames: [{ frame: 'stem' | 'face', parts }]. */
 function humeralParts(h) {
@@ -54,6 +54,12 @@ function humeralParts(h) {
 }
 const frameOf = (h, f) => (f === 'stem' ? [h.o, h.m, cross(h.axis, h.m), h.axis] : [h.seat, h.e, h.w, h.k]);
 export function humeralShapes(h) { const L = humeralParts(h); return L && L.flatMap(({ frame, parts }) => parts.map((m) => place(m, ...frameOf(h, frame)))); }
+/** Calls fn(x, y, z) for points spread over the surface of the stem (or of everything), in space; every: only each n-th point. False without a detailed shape. */
+export function eachSkin(h, fn, { stemOnly = false, every = 1 } = {}) {
+  const L = humeralParts(h); if (!L) return false;
+  for (const { frame, parts } of L) { if (stemOnly && frame !== 'stem') continue; const [o, X, Y, Z] = frameOf(h, frame), ox = o[0], oy = o[1], oz = o[2], a = X[0], b = X[1], c = X[2], d = Y[0], e = Y[1], f = Y[2], g = Z[0], i = Z[1], j = Z[2]; for (const m of parts) for (let n = 0, P = m.skin, st = 3 * every; n < P.length; n += st) { const x = P[n], y = P[n + 1], z = P[n + 2]; fn(ox + a * x + d * y + g * z, oy + b * x + e * y + i * z, oz + c * x + f * y + j * z); } }
+  return true;
+}
 /** Points spread over the surface of the stem (or of everything), in space. */
 export function humeralSkin(h, { stemOnly = false } = {}) {
   const L = humeralParts(h); if (!L) return null; const out = [];

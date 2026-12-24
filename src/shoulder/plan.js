@@ -4,7 +4,8 @@
 //   tilt     + superior, - inferior (relative to the supraspinatus fossa line)
 import { add, sub, mul, dot, cross, unit, len, dist, madd, perpTo, rotAxis, mvec, mmul, colsOf, transpose, RAD, DEG } from './vec.js';
 import { glenoid as sysG, faceFits, fits, pairs, centralLengths, trayFor, trayTakes, turnedHoles, holesOf, screwKind, humerus as sysH, hemi as sysP, PRESETS, val } from '../implants/catalogue.js';
-import { backSurface, cupMouth, glenPoint, plateEdge, stemPoints, wedgeReach } from '../implants/geometry.js';
+import { backSurface, cupMouth, glenPoint, plateEdge, skinEach, wedgeReach } from '../implants/geometry.js';
+import { boneLeft } from './bonefield.js';
 import { SCAP, HUM } from './segment.js';
 import { nearest, sample } from './grid.js';
 import { median } from './anatomy.js';
@@ -189,12 +190,13 @@ export function placeHumerus(cx, plan) {
   const sx = (stem && stem.seatX) || sys.seatX; // measured: how far medial to the stem axis the middle of the tray, cup or head sits
   const med = stemless ? dot(sub(onCut, o), e) : sx ? val(sx) / Math.cos((180 - cutDeg) * RAD) : taperOffset(val((stem && stem.medialOffset) || sys.medialOffset || 6), cutDeg, h.head.r);
   if (s && (stem.lenRef || sys.lenRef)) { const t = (180 - cutDeg) * RAD, r = stem.lenRef || sys.lenRef; s.len += (r.to === 'neck' ? med / Math.sin(t) : r.to === 'bore' ? med * Math.sin(t) : 0) + (r.above || 0); } // published lengths start at the neck axis, the taper, or the top of a separate part
-  const out = { kind: plan.kind, sys, axis: a, shaft: a0, m, k, e, w, o, cutDeg, cutPoint: onCut, stem: s, retro: H.retro, stemless };
+  const k0 = stemless && sys.type === 'resurfacing' ? k : neckDir(a0, m0, cutDeg), e0 = unit(perpTo(m0, k0)), untilted = { k0, e0, w0: cross(k0, e0), cut0: madd(h.neck.c, k0, H.cut || 0) }; // the cut without the tilt of the stem
+  const out = { kind: plan.kind, sys, axis: a, shaft: a0, m, k, e, w, o, cutDeg, cutPoint: onCut, ...untilted, stem: s, retro: H.retro, stemless };
   const seat = stemless ? add(o, add(mul(e, med), mul(w, dot(sub(onCut, o), w)))) : madd(o, e, med); out.seat = seat;
   if (hemi) {
     const hd = byId(sys.heads, H.head), d = val(hd.d), hh = val(hd.h), R = (hh * hh + (d * d) / 4) / (2 * hh), eccs = (hd.ecc || []).map(val), ec = eccs.length ? eccs.reduce((x, y) => (Math.abs(y - (H.ecc ?? eccs[0])) < Math.abs(x - (H.ecc ?? eccs[0])) ? y : x)) : 0, dir = (H.eccDir || 0) * RAD;
     const q = add(seat, add(mul(e, ec * Math.cos(dir)), mul(w, ec * Math.sin(dir))));
-    return { ...out, R, headD: d, headH: hh, headItem: hd, ecc: ec, q, centre: madd(q, k, hh - R + (H.gap || 0)), metaR: Math.min(d / 2 - 4, 17), metaDepth: 16, peg: sys.type === 'resurfacing' ? { d: 9, l: 22 } : null, onlay: false };
+    const proud = sys.proud ? val(sys.proud) : 0; return { ...out, R, headD: d, headH: hh, headItem: hd, proud, ecc: ec, q, centre: madd(q, k, hh - R + proud + (H.gap || 0)), metaR: Math.min(d / 2 - 4, 17), metaDepth: 16, peg: sys.type === 'resurfacing' ? { d: 9, l: 22 } : null, onlay: false };
   }
   const tray = byId(sys.trays, H.tray), ins = byId(sys.inserts, H.insert), fc = byId(sys.faceDeg, H.face), faceV = ins.angle != null ? cutDeg + val(ins.angle) : val(fc.v), f = neckDir(a, m, faceV), // the insert's own angle counts, where it has one
      spacer = H.spacer || 0;
@@ -214,40 +216,40 @@ export function humeralEdits(cx, h) {
   return ed;
 }
 
-const AROUND = []; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) AROUND.push(unit([x, y, z]));
-const OUT_MAX = 12; // mm, as far as is searched
-/** Where the stem would leave the bone: distance (mm) from its surface to the nearest bone that is left after the cut, and the share of its
- *  surface that is outside. The broad upper part (cup or metaphysis, just below the cut) and the shaft are reported apart as `top` and `shaft`. */
+const UNDER = 0.5; // mm below the cut from which the implant has to lie in bone
+/** Where the humeral component would come out of the bone below the cut: how far (mm), on which side, at which point, and the share of its surface that is
+ *  outside. The broad upper part (cup or metaphysis, just below the cut) and the shaft are reported apart as `top` and `shaft`. */
 export function stemBreach(cx, h) {
-  if (!h.stem) return null; const n = h.axis, y = unit(cross(n, h.m)), end = cx.seg.grid.origin[2] + 4, deep = Math.max(16, (h.metaDepth || 0) + 6); let out = 0, all = 0; const W = { top: { mm: 0, side: null }, shaft: { mm: 0, side: null } };
-  for (const p of stemPoints(h)) {
-    const dep = -dot(sub(p, h.cutPoint), h.k); if (dep < 4 || p[2] < end) continue; all++; if (isHum(cx, p)) continue;
-    let mm = OUT_MAX; for (let r = 0.5; r < OUT_MAX && mm === OUT_MAX; r += 0.5) for (const d of AROUND) { const q = madd(p, d, r); if (dot(sub(q, h.cutPoint), h.k) < 0 && isHum(cx, q)) { mm = r; break; } }
-    if (mm < 0.6 || mm === OUT_MAX) continue; // no bone anywhere near: the scan ends here
-    out++; const w = dep < deep ? W.top : W.shaft; if (mm <= w.mm) continue;
-    const d = sub(p, madd(h.o, n, dot(sub(p, h.o), n))), a = dot(d, h.m), b = dot(d, y); w.mm = mm; w.side = Math.abs(a) > Math.abs(b) ? (a > 0 ? 'medial' : 'lateral') : b > 0 ? 'posterior' : 'anterior';
-  }
+  if (!h.stem) return null; const n = h.axis, y = unit(cross(n, h.m)), B = boneLeft(cx, h), c = dot(h.cutPoint, h.k), [kx, ky, kz] = h.k, deep = Math.max(16, (h.metaDepth || 0) + 6), W = { top: { mm: 0, side: null, p: null }, shaft: { mm: 0, side: null, p: null } }; let out = 0, all = 0;
+  skinEach(h, (px, py, pz) => { const dep = c - px * kx - py * ky - pz * kz; if (dep < UNDER) return; const mm = B.at(px, py, pz); if (mm == null) return; all++; if (mm < 0.6) return; out++; const w = dep < deep ? W.top : W.shaft; if (mm > w.mm) { w.mm = mm; w.p = [px, py, pz]; } });
+  for (const w of [W.top, W.shaft]) if (w.p) { const d = sub(w.p, madd(h.o, n, dot(sub(w.p, h.o), n))), a = dot(d, h.m), b = dot(d, y); w.side = Math.abs(a) > Math.abs(b) ? (a > 0 ? 'medial' : 'lateral') : b > 0 ? 'posterior' : 'anterior'; }
   const w = W.top.mm > W.shaft.mm ? W.top : W.shaft; return { mm: w.mm, side: w.side, share: all ? out / all : 0, top: W.top, shaft: W.shaft };
 }
 
-/** Radius of the widest rod that fits inside the inner cortex over the distal part of a stem; at(level): where the rod crosses that level
- *  ([x, y] mm from the shaft axis along the canal's u and w). A tenth of the points may lie inside: noise, and what a reamer takes. */
-const FIT_FROM = 0.65, SHIFT_MAX = 3;
-function canalLevels(cx, base, length) { const L = cx.an.humerus.canal; return L.filter((c) => c.ring && c.ring.length && c.h <= base - FIT_FROM * length && c.h >= base - length); }
-function rodRadius(levels, at) {
-  let r = Infinity; for (const c of levels) { const [x, y] = at(c), d = c.ring.map((p) => Math.hypot(p[0] - x, p[1] - y)).sort((a, b) => a - b); r = Math.min(r, d[Math.floor(0.1 * (d.length - 1))]); } return r;
+/** The canal as radii round its own middle, one ring of the inner cortex per level, smoothed over neighbouring directions and levels; once per scan. */
+const DIRS = 24, sector = (x, y) => ((Math.round((Math.atan2(y, x) / (2 * Math.PI)) * DIRS) % DIRS) + DIRS) % DIRS;
+function canalRings(cx) {
+  const from = cx.an.humerus.canal; if (cx.canalRings && cx.canalRings.from === from) return cx.canalRings; const L = from.filter((c) => c.ring && c.ring.length > 10).map((c) => {
+    const mid = [0, 1].map((k) => { const v = c.ring.map((p) => p[k]).sort((a, b) => a - b), q = Math.floor(v.length * 0.06); return (v[q] + v[v.length - 1 - q]) / 2; }), r = new Array(DIRS).fill(NaN); for (const p of c.ring) { const x = p[0] - mid[0], y = p[1] - mid[1], k = sector(x, y), v = Math.hypot(x, y); r[k] = Number.isFinite(r[k]) ? (r[k] + v) / 2 : v; }
+    const near = (k, w) => { for (let d = 0; d <= DIRS / 2; d++) for (const q of [k + d, k - d]) { const v = r[(q + DIRS) % DIRS]; if (Number.isFinite(v)) return v; } return w; }, full = r.map((_, k) => near(k, c.inner / 2)); return { ...c, mid, r: full.map((_, k) => median([full[(k + DIRS - 1) % DIRS], full[k], full[(k + 1) % DIRS]])) };
+  });
+  cx.canalRings = L.map((c, i) => { const by = [L[i - 1], c, L[i + 1]].filter((q) => q && Math.abs(q.h - c.h) < 4); const r = c.r.map((_, k) => median(by.map((q) => q.r[k]))); return { ...c, r, mean: (2 * r.reduce((a, b) => a + b, 0)) / DIRS, mid: [0, 1].map((k) => by.reduce((m, q) => m + q.mid[k], 0) / by.length) }; }); cx.canalRings.from = from; return cx.canalRings;
 }
-const crossing = (cx, h) => { const an = cx.an.humerus, k = 1 / dot(h.axis, an.axis); return (c) => { const d = sub(madd(h.o, h.axis, (c.h - dot(sub(h.o, an.axisPoint), an.axis)) * k), an.axisPoint); return [dot(d, an.canal.u), dot(d, an.canal.w)]; }; };
-
-/** Fit of the stem in the canal: filling ratios at the stem's distal quarter. tight: stem over the widest rod that fits where the stem is. */
-export function stemFit(cx, h) {
+/** Fit of the stem in the canal, from its drawn shape level by level: many stems are named after their widest part and taper below it.
+ *  canal, fill: its width over that of the canal and of the bone where it fills most; press: how far it reaches into the inner cortex (mm; negative: room left). */
+export function stemFit(cx, h, quick = 1) {
   if (!h.stem || h.stem.len < 30) return null; // a stemless anchor does not reach the canal
-  const an = cx.an.humerus, P = an.canal, base = dot(sub(h.o, an.axisPoint), an.axis), lv = (x) => P.reduce((m, c) => (Math.abs(c.h - x) < Math.abs(m.h - x) ? c : m), P[0]);
-  if (!P.length) return null;
-  const at = [], hEnd = base - h.stem.len; let beyond = false;
-  for (const f of [0.7, 0.8, 0.9]) { const x = base - h.stem.len * f, c = lv(x); if (Math.abs(c.h - x) > 6) { beyond = true; continue; } const d = h.stem.distal * (f > 0.85 ? 0.98 : 1.02); at.push({ inner: d / c.inner, outer: d / c.outer, cortex: c.cortex, innerMm: c.inner }); }
-  const beyondScan = P[P.length - 1].h > hEnd + 4, lev = canalLevels(cx, base, h.stem.len), tight = lev.length ? h.stem.distal / 2 / Math.max(0.5, rodRadius(lev, crossing(cx, h))) : NaN;
-  return { fill: at.length ? Math.max(...at.map((x) => x.outer)) : NaN, canal: at.length ? Math.max(...at.map((x) => x.inner)) : NaN, tight, canalMm: at.length ? median(at.map((x) => x.innerMm)) : NaN, cortex: at.length ? median(at.map((x) => x.cortex)) : NaN, beyondScan: beyondScan || beyond };
+  const an = cx.an.humerus, rings = canalRings(cx), base = dot(sub(h.o, an.axisPoint), an.axis), hEnd = base - h.stem.len, from = base - Math.max(28, 0.4 * h.stem.len); if (!rings.length) return null;
+  const [ux, uy, uz] = an.canal.u, [wx, wy, wz] = an.canal.w, [ax, ay, az] = an.axis, [qx, qy, qz] = an.axisPoint, X = [], Y = [], Z = []; skinEach(h, (px, py, pz) => { const x = px - qx, y = py - qy, z = pz - qz, t = x * ax + y * ay + z * az; if (t > from || t < hEnd + 2) return; X.push(x * ux + y * uy + z * uz); Y.push(x * wx + y * wy + z * wz); Z.push(t); }, { stemOnly: true, every: quick });
+  const lv = [], top = rings[0].h, by = []; for (let i = 0; i < Z.length; i++) (by[Math.round((top - Z[i]) / 3)] ||= []).push(i);
+  for (const c of rings) { // the points within 4.5 mm above and below each level
+    if (c.h > from + 3 || c.h < hEnd - 1) continue; const k = Math.round((top - c.h) / 3), over = []; let sx = 0; const lo = [1e9, 1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9, -1e9];
+    for (let d = -1; d <= 1; d++) for (const i of by[k + d] || []) { const x = X[i], y = Y[i], v = [x, y, (x + y) * Math.SQRT1_2, (x - y) * Math.SQRT1_2]; for (let a = 0; a < 4; a++) { if (v[a] < lo[a]) lo[a] = v[a]; if (v[a] > hi[a]) hi[a] = v[a]; } const p = x - c.mid[0], q = y - c.mid[1]; over.push(Math.sqrt(p * p + q * q) - c.r[sector(p, q)]); }
+    if (over.length < 8) continue; for (let a = 0; a < 4; a++) sx += (hi[a] - lo[a]) / 4; over.sort((a, b) => a - b); lv.push({ inner: c.mean, canal: sx / c.mean, fill: sx / c.outer, press: over[Math.floor(0.93 * (over.length - 1))], cortex: c.cortex });
+  }
+  const beyondScan = rings[rings.length - 1].h > hEnd + 4; if (lv.length < 2) return { fill: NaN, canal: NaN, press: NaN, tight: NaN, canalMm: NaN, cortex: NaN, beyondScan };
+  const two = lv.slice(1).map((q, i) => ({ canal: (q.canal + lv[i].canal) / 2, fill: (q.fill + lv[i].fill) / 2, press: (q.press + lv[i].press) / 2, inner: q.inner })), most = two.reduce((m, q) => (q.press > m.press ? q : m)); // a single level is noise
+  return { fill: Math.max(...two.map((q) => q.fill)), canal: Math.max(...two.map((q) => q.canal)), press: most.press, tight: 1 + (2 * most.press) / most.inner, canalMm: median(lv.map((q) => q.inner)), cortex: median(lv.map((q) => q.cortex)), beyondScan };
 }
 
 /** Cancellous density of the metaphysis under the resection plane, the head and the tuberosities. */
@@ -294,17 +296,23 @@ export function evaluate(cx, plan) {
   if (hemi) {
     const nat = an.humerus.headPre && an.humerus.headPre.rms < 1.5 ? an.humerus.headPre : an.humerus.head, dv = sub(h.centre, nat.c);
     out.hemi = { corDev: len(dv), corMed: dot(dv, h.m), corUp: dot(dv, h.shaft), nativeR: nat.r, nativeC: nat.c, headDiff: 2 * h.R - 2 * nat.r, aboveGT: dot(sub(h.centre, an.humerus.gtTop), h.shaft) + h.R, headR: h.R };
-    out.hemi.cover = cutOverhang(cx, h);
+    out.hemi.cover = cutOverhang(cx, h); out.hemi.proud = dot(dv, h.k) + h.R - nat.r;
   }
   out.tension = tuberosityGap(cx, out);
   return out;
 }
 
-/** How far the head edge overhangs or falls short of the cut bone: mean and extreme (mm, + overhang). */
+/** Edge of the native bone on the cut, seen from the middle of the anatomic neck: 36 radii (mm). Osteophytes do not count: no farther than the native articular sphere reaches there. */
+function cutEdge(cx, h) {
+  const key = `${h.k.map((v) => v.toFixed(3))}|${h.cutPoint.map((v) => v.toFixed(1))}`; cx.cutEdge ||= new Map(); if (cx.cutEdge.has(key)) return cx.cutEdge.get(key); const an = cx.an.humerus, nat = an.headPre && an.headPre.rms < 1.5 ? an.headPre : an.head, c = madd(h.cutPoint, h.k, -1), n = sub(nat.c, c), z = dot(n, h.k), rc = Math.sqrt(Math.max(0, (nat.r + 1) ** 2 - z * z)), nx = dot(n, h.e), ny = dot(n, h.w), out = [];
+  for (let j = 0; j < 36; j++) { const a = (2 * Math.PI * j) / 36, x = Math.cos(a), y = Math.sin(a), d = add(mul(h.e, x), mul(h.w, y)); let r = 0; for (let q = 6; q < 36; q += 0.5) if (isHum(cx, madd(c, d, q))) r = q; const b = nx * x + ny * y, g = b * b - (nx * nx + ny * ny - rc * rc); out.push(rc && g > 0 ? Math.min(r, b + Math.sqrt(g)) : r); }
+  const sm = out.map((_, j) => median([out[(j + 35) % 36], out[j], out[(j + 1) % 36]])); if (cx.cutEdge.size > 300) cx.cutEdge.clear(); cx.cutEdge.set(key, sm); return sm;
+}
+/** How far the head edge overhangs or falls short of the cut bone: mean and extreme (mm, + overhang), with the place of the largest overhang. */
 function cutOverhang(cx, h) {
-  const v = [];
-  for (let j = 0; j < 24; j++) { const a = (2 * Math.PI * j) / 24, d = add(mul(h.e, Math.cos(a)), mul(h.w, Math.sin(a))); let r = 0; const p0 = madd(h.cutPoint, h.k, -1), c = madd(p0, h.k, 0); for (let q = 6; q < 36; q += 0.5) if (isHum(cx, madd(c, d, q))) r = q; const edge = madd(sub(h.q, h.cutPoint), h.k, -dot(sub(h.q, h.cutPoint), h.k)), lim = dot(edge, d) + h.headD / 2; v.push({ x: lim - r, a: (a * DEG) | 0 }); }
-  const m = v.reduce((s, q) => (q.x > s.x ? q : s)); return { max: m.x, maxAt: m.a, mean: v.reduce((s, q) => s + q.x, 0) / v.length };
+  const edge = cutEdge(cx, h), off = sub(h.q, h.cutPoint), x0 = dot(off, h.e), y0 = dot(off, h.w), R = h.headD / 2; let max = -99, at = 0, sum = 0, out = 0;
+  edge.forEach((r, j) => { const a = (2 * Math.PI * j) / 36, b = x0 * Math.cos(a) + y0 * Math.sin(a), v = b + Math.sqrt(Math.max(0, b * b - (x0 * x0 + y0 * y0 - R * R))) - r; sum += v; if (v > 0) out += v; if (v > max) { max = v; at = j * 10; } });
+  const A = at * RAD, d = add(mul(h.e, Math.cos(A)), mul(h.w, Math.sin(A))), side = at < 45 || at >= 315 ? 'medial' : at < 135 ? 'posterior' : at < 225 ? 'lateral' : 'anterior'; return { max, maxAt: at, mean: sum / 36, out: out / 36, side, p: madd(h.cutPoint, d, edge[at / 10] + Math.max(0, max)), dir: d };
 }
 /** Closest approach of the greater tuberosity to the acromion with the arm at the side. */
 function tuberosityGap(cx, ev) { const c = cx.an.acromion.centre, p = ev.rmove.gtTop; return { acromion: dist(c, p) }; }
@@ -453,7 +461,7 @@ export function recut(cx, plan, cut) {
 /** The plate `rise` mm above the lower rim, in its best place there. */
 export function raisePlate(cx, plan, rise) { const f = placePlate(cx, plan, plan.glen.plate, rise, plan.glen); plan.glen = { ...plan.glen, ...f.glen, post: plan.glen.post, central: plan.glen.central, screws: plan.glen.screws }; return plan; }
 export function plateRise(cx, plan) { const g = cx.an.glenoid, pl = byId(sysG(plan.glen.sys).baseplates, plan.glen.plate), r = (val(pl.d) || val(pl.h)) / 2; return plan.glen.si - Math.round((g.infEdge + r - 0.5 - g.circle.c[1]) * 2) / 2; }
-export { finishGlenoid, linerSet };
+export { finishGlenoid, linerSet, fitStem };
 /** Automatic cuts below the anatomic neck (mm): up to 5, and to 8 as far as the middle of the lesser tuberosity, so that the lower half of the subscapularis keeps its bone.
  *  5 is always allowed because the landmark is not exact: the two sides of a person gave limits up to 5 mm apart. */
 const LONG_ARM = 24, LOW_CUT = 3;
@@ -486,38 +494,58 @@ function stemChoice(sys, like = null) {
   return { def, families: sys.forFracture ? [st.filter((s) => s.variant === def.variant)] : fam.length ? fam : [sys.stems] };
 }
 const withHum = (plan, x) => ({ ...plan, hum: { ...plan.hum, ...x } });
-// What makes a stem a good one. The weights were set on 16 CT shoulders, by the agreement between the left and right side of a person.
-/** Snug in the canal, without exceeding a stem-to-bone filling ratio of about 0.7. */
-const sizeCost = (f) => Math.abs(f.canal - 0.88) + 5 * Math.max(0, f.fill - 0.7);
-/** Pressing on the inner cortex. */
-const pressCost = (f) => 10 * Math.max(0, ((f && f.tight) || 0) - 1);
-/** Leaving the bone: 1 mm costs a little more than one size smaller. */
-const outCost = (cx, h) => { const b = stemBreach(cx, h); return b && b.mm > 1 ? 0.1 * (b.mm - 1 + 10 * b.share) : 0; };
+// What makes a stem a good one, in points; one size is worth 0.07 to 0.1.
+/** Snug in the canal at the level it fills most, without exceeding a stem-to-bone filling ratio of about 0.7. */
+const SNUG = 0.92, sizeCost = (f) => (f.canal < SNUG ? 1.3 * (SNUG - f.canal) : 2.5 * (f.canal - SNUG)) + 5 * Math.max(0, f.fill - 0.7);
+/** Pressing into the inner cortex: up to half a millimetre is what a reamer or broach takes. */
+const pressCost = (f) => 0.6 * Math.max(0, ((f && f.press) || 0) - 0.4);
+const RIM = 0.5, OFF = 0.03, TILT = 0.02;
+/** How the component lies in the bone below the cut. out: it should stay half a millimetre inside; off: how far its upper part is from the middle of the bone there (e, w). */
+export function lie(cx, h, quick = 1) {
+  const B = boneLeft(cx, h), [kx, ky, kz] = h.k, [ex, ey, ez] = h.e, [wx, wy, wz] = h.w, [qx, qy, qz] = h.cutPoint; let max = 0, out = 0, n = 0, x0 = 99, x1 = -99, y0 = 99, y1 = -99;
+  skinEach(h, (px, py, pz) => {
+    const X = px - qx, Y = py - qy, Z = pz - qz, dep = -(X * kx + Y * ky + Z * kz); if (dep < UNDER) return; const d = B.at(px, py, pz); if (d == null) return; n++; if (d > -RIM) { out++; if (d > max) max = d; }
+    if (dep < 7) { const x = X * ex + Y * ey + Z * ez, y = X * wx + Y * wy + Z * wz; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }, { every: quick });
+  const m = [2, 4, 6].map(B.mid).filter(Boolean), mid = m.length ? [m.reduce((s, q) => s + q[0], 0) / m.length, m.reduce((s, q) => s + q[1], 0) / m.length] : null, off = mid && x1 > x0 ? [(x0 + x1) / 2 - mid[0], (y0 + y1) / 2 - mid[1]] : [0, 0];
+  return { max, share: n ? out / n : 0, off };
+}
+/** Leaving the bone (a millimetre costs more than one size smaller), lying off its middle, and tilt. */
+const lieCost = (cx, h, hum, quick = 1) => { const L = lie(cx, h, quick); return 0.15 * L.max + 1.5 * L.share + OFF * Math.max(0, Math.hypot(L.off[0], L.off[1]) - 1) + TILT * Math.hypot(hum.varus || 0, hum.flex || 0); };
 
 /** Best size for a stem that stays where it is. */
 export function bestStem(cx, plan, sys) {
   const { def, families: [list] } = stemChoice(sys, sys.stems.find((s) => s.id === plan.hum.stem)); let best = null;
-  for (const s of list) { const h = placeHumerus(cx, withHum(plan, { stem: s.id })), f = stemFit(cx, h); if (!f || !Number.isFinite(f.fill)) continue; const c = sizeCost(f) + pressCost(f) + outCost(cx, h); if (!best || c < best.c) best = { c, id: s.id }; }
+  for (const s of list) { const h = placeHumerus(cx, withHum(plan, { stem: s.id })), f = stemFit(cx, h); if (!f || !Number.isFinite(f.fill)) continue; const c = sizeCost(f) + pressCost(f) + lieCost(cx, h, plan.hum); if (!best || c < best.c) best = { c, id: s.id }; }
   return best ? best.id : def.id;
 }
 
-/** Size and place together. The canal need not be centred on the shaft axis, so the stem may move up to SHIFT_MAX; the upper part of a stem
- *  grows with its size, so every size is tried in every place, apart from those that cannot be better than the best one so far. */
+/** Size, place and a small tilt together. The canal is not centred on the shaft axis and the metaphysis lies behind and medial to it, so the stem may move
+ *  up to REACH and tilt up to LEAN; every size is settled in the bone, apart from those that cannot be better than the best one so far. */
+const REACH = 6, LEAN = 3, QUICK = 3; // of the points of the surface, every third one while searching
 function fitStem(cx, plan, sys) {
-  const { def, families } = stemChoice(sys), moves = []; for (let ap = -SHIFT_MAX; ap <= SHIFT_MAX; ap++) for (let ml = -SHIFT_MAX; ml <= SHIFT_MAX; ml++) if (Math.hypot(ap, ml) <= SHIFT_MAX + 0.2) moves.push({ ml, ap, d: Math.hypot(ml, ap) });
-  moves.sort((p, q) => p.d - q.d); Object.assign(plan.hum, { ml: 0, ap: 0 }); let chosen = null;
-  for (const list of families) {
+  const { def, families } = stemChoice(sys), cups = ((byId(sys.trays || [{}], plan.hum.tray) || {}).cup && sys.trays.filter((t) => t.cup && !t.special)) || []; Object.assign(plan.hum, { ml: 0, ap: 0, varus: 0, flex: 0 });
+  if (cups.length) plan.hum.tray = cups.find((t) => !val(t.ecc)).id; let chosen = null, from = { ml: 0, ap: 1.5, varus: 0, flex: 0 };
+  /** Best place of one size (with one cup): steps along each direction while they help. */
+  const settle = (id, base, start, tray = plan.hum.tray) => {
+    const seen = new Map(), cost = (x) => { const key = `${x.ml}|${x.ap}|${x.varus}|${x.flex}`; if (seen.has(key)) return seen.get(key); const h = placeHumerus(cx, withHum(plan, { stem: id, tray, ...x })), c = h.stem ? base + pressCost(stemFit(cx, h, QUICK)) + lieCost(cx, h, x, QUICK) : NaN; seen.set(key, c); return c; };
+    let at = start, c = cost(at); if (!Number.isFinite(c)) return { c }; for (const ap of [0, 2, 4]) for (const ml of [-4, -2, 0, 2, 4]) { const x = { ml, ap, varus: 0, flex: 0 }, v = cost(x); if (v < c - 1e-6) { c = v; at = x; } }
+    for (const step of [2, 1, 0.5]) for (let better = true; better;) { better = false; for (const m of MOVES) for (const s of [step, -step]) { const x = { ...at }; let ok = true; for (const k in m) { x[k] += s * m[k]; if (Math.abs(x[k]) > (k === 'ml' || k === 'ap' ? REACH : LEAN)) ok = false; } if (!ok) continue; const v = cost(x); if (v < c - 1e-6) { c = v; at = x; better = true; } } }
+    return { c, id, at, tray };
+  };
+  let ranked = []; for (const list of families) {
     let sizes = list.map((s) => { const f = stemFit(cx, placeHumerus(cx, withHum(plan, { stem: s.id }))); return { id: s.id, c: f && Number.isFinite(f.fill) ? sizeCost(f) : NaN }; }).filter((x) => x.c >= 0).sort((p, q) => p.c - q.c); if (!sizes.length) sizes = [{ id: list.includes(def) ? def.id : list[list.length >> 1].id, c: 0 }]; // too little shaft in the scan: only the place is chosen
     let best = null;
-    for (const z of sizes) for (const p of moves) {
-      const c0 = z.c + 0.02 * p.d; if (best && c0 >= best.c) break; const h = placeHumerus(cx, withHum(plan, { stem: z.id, ml: p.ml, ap: p.ap })); if (!h.stem) return;
-      const c1 = c0 + pressCost(stemFit(cx, h)); if (best && c1 >= best.c) continue; const c = c1 + outCost(cx, h);
-      if (!best || c < best.c) best = { c, id: z.id, ml: p.ml, ap: p.ap };
-    }
-    if (best && (!chosen || best.c < chosen.c - LONGER)) chosen = best; if (chosen && chosen.c < LONGER) break; // the shortest family that fits
+    for (const z of sizes) { if (best && z.c >= best.c) break; const b = settle(z.id, z.c, from); if (!Number.isFinite(b.c)) return; if (!best || b.c < best.c) { best = b; from = b.at; } }
+    if (best && (!chosen || best.c < chosen.c - LONGER)) { chosen = best; ranked = sizes; } if (chosen && chosen.c < LONGER) break; // the shortest family that fits
   }
-  Object.assign(plan.hum, { stem: chosen.id, ml: chosen.ml, ap: chosen.ap });
+  for (const t of cups) if (val(t.ecc)) for (const z of ranked) { if (z.c >= chosen.c - ODD) break; const b = settle(z.id, z.c, chosen.at, t.id); if (b.c < chosen.c - ODD) chosen = b; } // an offset cup where it lies clearly better
+  Object.assign(plan.hum, { stem: chosen.id, ...(cups.length ? { tray: chosen.tray } : {}), ...chosen.at });
 }
+/** Steps of the search: one direction at a time, and the upper end alone (moved and tilted together, the tip staying in the middle of the canal). */
+const MOVES = [{ ap: 1 }, { ml: 1 }, { flex: 1 }, { varus: 1 }, { ml: 1, varus: 0.5 }, { ml: 1, varus: -0.5 }, { ap: 1, flex: 0.5 }, { ap: 1, flex: -0.5 }];
+/** What an offset cup has to gain (points of the stem costs) over the standard one. */
+const ODD = 0.05;
 /** How much better (points of the stem costs) a longer family must fit to be taken instead of a shorter one. */
 const LONGER = 0.6;
 
@@ -529,15 +557,15 @@ function autoHemi(cx, plan) {
   if (Ps.stems) { const ang = [...new Set(Ps.stems.map((s) => (s.angle ? val(s.angle) : null)).filter((x) => x != null))]; if (ang.length) { const a = ang.reduce((m, x) => (Math.abs(x - an.nsa) < Math.abs(m - an.nsa) ? x : m)); const s = Ps.stems.filter((q) => val(q.angle) === a && q.variant === byId(Ps.stems, plan.hum.stem).variant); if (s.length) { plan.hum.stem = s[0].id; fitStem(cx, plan, { ...Ps, stems: s, defaults: { stem: s[0].id } }); } } else fitStem(cx, plan, Ps); }
   const search = (hum, near = null) => { // head, offset and cut that bring the new centre closest to the native one
     let best = null; for (const hd of Ps.heads) { if (near && Math.abs(val(hd.d) - val(byId(Ps.heads, near.head).d)) > 2) continue; for (const ec of hd.ecc && hd.ecc.length ? hd.ecc.map(val) : [0]) for (let dir = 0; dir < 360; dir += ec ? 15 : 360) for (const cut of resurf ? [-1, 0, 1] : [-3, -2, -1, 0, 1, 2]) {
-      const p = { ...plan, hum: { ...hum, head: hd.id, ecc: ec, eccDir: dir, cut } }, h = placeHumerus(cx, p), dev = dist(h.centre, nat.c), over = 2 * (h.R - nat.r);
-      const cost = dev + 0.9 * Math.max(0, over) + 0.45 * Math.max(0, -over) + 0.35 * Math.abs(cut); // oversizing costs more than undersizing
+      const p = { ...plan, hum: { ...hum, head: hd.id, ecc: ec, eccDir: dir, cut } }, h = placeHumerus(cx, p), dv = sub(h.centre, nat.c), dev = len(dv), over = 2 * (h.R - nat.r), proud = dot(dv, h.k) + h.R - nat.r; if (best && 0.6 * dev + 0.35 * Math.abs(cut) > best.cost) continue;
+      const lip = cutOverhang(cx, h), cost = 0.6 * dev + 1.5 * Math.max(0, dev - 2) + 0.9 * Math.max(0, over) + 0.3 * Math.max(0, -over - 2) + 0.9 * Math.max(0, proud) + 0.7 * Math.max(0, -proud - 0.5) + 0.9 * Math.max(0, lip.max - 0.5) + 2 * lip.out + 0.35 * Math.abs(cut); // the joint surface where it was, the centre within 2 mm, no overhang: a head a little too small does less harm than one too large
       if (!best || cost < best.cost) best = { cost, dev, hum: p.hum };
     } } return best;
   };
-  let best = search(plan.hum); const own = plan.hum;
-  if (Ps.stems && best.dev > 1.5) { // a short stem may lie a few degrees off the shaft axis, as long as it fits the canal
-    const fitOf = (hum) => { const h = placeHumerus(cx, { ...plan, hum }); return 6 * pressCost(stemFit(cx, h)) + 10 * outCost(cx, h); }, f0 = fitOf(best.hum);
-    for (const varus of [-4, -2, 0, 2, 4]) for (const ml of [-1.5, 0, 1.5, 3, 4.5]) { if (!varus && !ml) continue; const b = search({ ...own, varus, ml: clamp(own.ml + ml, -4, 5.5) }, best.hum); b.cost += 0.3 * Math.abs(varus) + 0.2 * Math.abs(ml); if (b.cost < best.cost - 0.2) { b.cost += Math.max(0, fitOf(b.hum) - f0); if (b.cost < best.cost - 0.2) best = b; } }
+  let best = search(plan.hum);
+  if (Ps.stems && best.cost > 1.2) { // the stem may lie a few degrees or millimetres off its best place in the canal for a better head, as long as it fits
+    const fitOf = (hum) => { const h = placeHumerus(cx, { ...plan, hum }); return 6 * pressCost(stemFit(cx, h, QUICK)) + 6 * lieCost(cx, h, { varus: 0 }, QUICK); };
+    for (const [tilt, move, sign] of [['flex', 'ap', 1], ['varus', 'ml', 1]]) { const own = best.hum, f0 = fitOf(own), from = best; for (const a of [-2, 0, 2]) for (const d of [-3, -1.5, 0, 1.5, 3]) { if (!a && !d) continue; const x = clamp((own[tilt] || 0) + sign * a, -4, 4), y = clamp((own[move] || 0) + d, -REACH, REACH), b = search({ ...own, [tilt]: x, [move]: y }, from.hum); b.cost += 0.15 * Math.abs(a) + 0.1 * Math.abs(d); if (b.cost < best.cost - 0.2) { b.cost += Math.max(0, fitOf(b.hum) - f0); if (b.cost < best.cost - 0.2) best = b; } } }
   }
   plan.hum = best.hum;
   return plan;

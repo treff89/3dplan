@@ -5,7 +5,7 @@ export const FLAT_COLOR = { baseplate: '#8fb7e8', post: '#8fb7e8', screw: '#a8c4
 
 export class XrayView {
   constructor(canvas) {
-    this.canvas = canvas; this.zoom = 1; this.pan = [0, 0]; this.img = null; this.implants = true; this.angles = true; this.dim = 0.62;
+    this.canvas = canvas; this.zoom = 1; this.pan = [0, 0]; this.img = null; this.implants = true; this.angles = true; this.fit = true; this.circle = null; this.dim = 0.62;
     new ResizeObserver(() => this.draw()).observe(canvas.parentElement);
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); const r = canvas.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2 - this.pan[0], y = e.clientY - r.top - r.height / 2 - this.pan[1], z = Math.min(8, Math.max(1, this.zoom * Math.exp(-e.deltaY * 0.0015))), k = z / this.zoom; this.pan = z === 1 ? [0, 0] : [this.pan[0] + x * (1 - k), this.pan[1] + y * (1 - k)]; this.zoom = z; this.draw(); }, { passive: false });
     canvas.addEventListener('pointerdown', (e) => { this.d = [e.clientX, e.clientY, ...this.pan]; canvas.setPointerCapture(e.pointerId); });
@@ -31,6 +31,7 @@ export class XrayView {
       if (this.implants) for (const m of this.out.meshes) if (!m.bone) this._shape(c, m, m.side === 'humerus' ? (p) => to(mv(p)) : to, FLAT_COLOR[m.part] || '#bbb', dpr);
       if (this.angles && r.name === 'ap' && this.out.sites.angles) this._angles(c, to, dpr, font);
     }
+    if (this.fit && this.circle) { const [x, y] = to(r.before ? this.circle.c : mv(this.circle.c)); c.strokeStyle = '#45d6e8'; c.fillStyle = '#45d6e8'; c.lineWidth = 1.6 * dpr; c.beginPath(); c.arc(x, y, this.circle.r * s, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, 2.2 * dpr, 0, 7); c.fill(); }
     const lab = (t, x, y, a) => { c.font = `600 ${font * dpr}px system-ui, sans-serif`; c.textAlign = a; c.fillStyle = 'rgba(232,236,241,.85)'; c.fillText(t, x, y); };
     lab(this.left ? 'L' : 'R', W - 14 * dpr, 24 * dpr, 'right');
   }

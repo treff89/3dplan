@@ -74,7 +74,7 @@ The automatic plan starts at the anatomic neck with the thinnest tray and liner.
 | glenoid | Aequalis Reversed II glenoid | 44 | 5 | 19 |
 | humerus | Perform Humeral (reversed) | 199 | 60 | 39 |
 | glenoid | Delta Xtend metaglene | 93 | 9 | 65 |
-| humerus | Delta Xtend | 90 | 8 | 25 |
+| humerus | Delta Xtend | 90 | 8 | 27 |
 | glenoid | SMR Reverse glenoid | 170 | 27 | 47 |
 | humerus | SMR Reverse | 118 | 11 | 38 |
 | glenoid | PRIMA TT glenoid | 186 | 40 | 42 |
@@ -95,7 +95,7 @@ The automatic plan starts at the anatomic neck with the thinnest tray and liner.
 | humerus | Univers Revers | 133 | 12 | 37 |
 | glenoid | Medacta reverse glenoid | 114 | 1 | 28 |
 | humerus | Medacta Shoulder System (reverse) | 99 | 12 | 53 |
-| hemi | Tornier pyrocarbon head on Ascend Flex | 175 | 132 | 0 |
+| hemi | Tornier pyrocarbon head on Ascend Flex | 176 | 132 | 0 |
 | hemi | PyroTITAN resurfacing | 24 | 0 | 0 |
 
 Counted per size, so one unknown value can appear many times. Some "estimated" entries are zero by definition, such as the extra lateralisation of a flat plate.
@@ -196,6 +196,8 @@ Counted per size, so one unknown value can appear many times. Some "estimated" e
 - meta diameter: Epiphysis diameter not published; matches size 1 cup
 - meta depth: Not published
 - medialOffset: Not published; typical neck-plane offset of a reverse stem
+- trays height: Same height as the centred one
+- trays offset: The size of the offset is not published
 - inserts height: Rim height above the cut assumed equal to the size label
 - inserts height: As the standard cup with a rim 1.5 mm lower
 - inserts liner depth: Shallower than the standard cup; its depth is not published
@@ -455,4 +457,5 @@ In the app, with a value that is uncertain:
 | Medacta threaded glenoid baseplate and lateralised glenosphere technique | Medacta reverse glenoid | https://www.medacta.com/EN/shoulder |
 | 510(k) K231911, GRS full wedge baseplate | Medacta reverse glenoid | https://www.accessdata.fda.gov/cdrh_docs/pdf23/K231911.pdf |
 | 510(k) K210207, Medacta eccentric reverse metaphysis | Medacta Shoulder System (reverse) | https://www.accessdata.fda.gov/cdrh_docs/pdf21/K210207.pdf |
+| Stemmed pyrocarbon hemiarthroplasty, systematic review and meta-analysis, J Shoulder Elb Arthroplast 2026 | Tornier pyrocarbon head on Ascend Flex | https://doi.org/10.1016/j.jsea.2026.100108 |
 | Integra PyroTITAN field safety notice (Danish Medicines Agency) | PyroTITAN resurfacing | https://laegemiddelstyrelsen.dk/ |

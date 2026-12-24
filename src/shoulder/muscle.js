@@ -28,15 +28,15 @@ export function attachments(cx, nativeRetro = 26) {
   const hp = (p) => add(hc, mvec(B, [p[2] * k, p[0] * k, p[1] * k])); // model: x anterior, y proximal, z lateral
   const near = an.surfaces.humerus.near, P = an.surfaces.humerus.positions, sn = an.surfaces.scapula.near, SP = an.surfaces.scapula.positions;
   const snapH = (p, m = 14) => { const h = near && near.find(p[0], p[1], p[2], m); return h ? [P[h.i], P[h.i + 1], P[h.i + 2]] : p; };
-  const snapS = (p, m = 16) => { const h = sn && sn.find(p[0], p[1], p[2], m); return h ? [SP[h.i], SP[h.i + 1], SP[h.i + 2]] : p; };
-  const clav = clavicleEdge(cx), out = [];
+  const snapS = (p, m = 16, side = null) => { const q = side ? madd(p, side, 7) : p, h = sn && sn.find(q[0], q[1], q[2], m); return h ? [SP[h.i], SP[h.i + 1], SP[h.i + 2]] : p; }; // side: on the muscle's face of the blade, which is only a few millimetres thick
+  const clav = clavicleEdge(cx), out = [], ways = {};
   for (const l of LINES) {
     if (l.model !== 'dsem') continue;
     const g = l.muscle === 'deltoid' ? `deltoid_${l.part}` : l.muscle; if (!GROUPS[g]) continue;
     const o = l.points[0], i = l.points[l.points.length - 1];
-    const from = o.body === 'clavicle' ? clav((157.5 - o.p[2]) * scap.s) : snapS(sp(o.p));
+    ways[g] ||= route(cx, g); const from = o.body === 'clavicle' ? clav((157.5 - o.p[2]) * scap.s) : madd(snapS(sp(o.p), 20, ways[g].side), ways[g].side, 1.5); // the belly begins on the bone, not in it
     const base = snapH(hp(i.p)); // tendons sit on the bone, muscle bellies about 2 mm off it
-    out.push({ id: l.id, g, o: from, i: base, fmax: l.fmax, lopt: l.lopt * scap.s, penn: l.penn });
+    out.push({ id: l.id, g, way: ways[g], o: from, i: base, fmax: l.fmax, lopt: l.lopt * scap.s, penn: l.penn });
   }
   return { lines: out, scale: scap.s, headScale: k, est: Object.values(an.est).some(Boolean) || an.humerus.shaftLen < 75 };
 }
@@ -63,13 +63,24 @@ function humerusField(cx, ev, vox = 1.6) {
   for (let q = 0; q < N; q++) D[q] = m[q] ? -(Math.sqrt(Math.min(E[q], 144)) - 0.5) * vox : (Math.sqrt(D[q]) - 0.5) * vox;
   return { grid: { dims, voxel: vox, origin: o }, D };
 }
+const SEAL = 3; // mm: gaps and holes narrower than twice this are closed; the blade is thinner than a voxel in places, and no muscle passes through it
 export function boneOnlyField(cx, vox = 1.6) { // intact scapula and clavicle
-  const { seg, an } = cx, c = an.glenoid.faceCentre, n = 2 * Math.ceil(80 / vox) + 1, dims = [n, n, n], o = c.map((v) => v - (vox * (n - 1)) / 2), N = n ** 3, m = new Uint8Array(N);
+  const { seg, an } = cx, c = madd(an.glenoid.faceCentre, an.frame.L, -26), n = 2 * Math.ceil(84 / vox) + 1, dims = [n, n, n], o = c.map((v) => v - (vox * (n - 1)) / 2), N = n ** 3, m = new Uint8Array(N);
   for (let k = 0, q = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++, q++) { const l = nearest(seg.grid, seg.labels, [o[0] + i * vox, o[1] + j * vox, o[2] + k * vox]); if (l === SCAP || l === CLAV) m[q] = 1; }
   const D = new Float32Array(N), lut = new Uint8Array(256); lut[1] = 1; edtSquared(m, lut, dims, D);
-  const E = new Float32Array(N), inv = new Uint8Array(256); inv[0] = 1; edtSquared(m, inv, dims, E, 12);
-  for (let q = 0; q < N; q++) D[q] = m[q] ? -(Math.sqrt(Math.min(E[q], 144)) - 0.5) * vox : (Math.sqrt(D[q]) - 0.5) * vox;
+  const far = (SEAL / vox) ** 2, w = new Uint8Array(N); for (let q = 0; q < N; q++) if (D[q] >= far) w[q] = 1; const E = new Float32Array(N); edtSquared(w, lut, dims, E); // closing: distance to the space at least SEAL away from bone
+  for (let q = 0; q < N; q++) D[q] = w[q] ? (Math.sqrt(D[q]) - 0.5) * vox : SEAL - Math.sqrt(E[q]) * vox;
   return { grid: { dims, voxel: vox, origin: o }, D };
+}
+
+/** The side of the scapula on which a muscle runs, the place beside the glenoid that it passes on its way to the humerus, and how far its middle keeps from the scapula (mm). */
+export function route(cx, g) {
+  const an = cx.an, { L, A, U } = an.frame, G = an.glenoid, at = (up, ant, a, l) => add(add(madd(G.faceCentre, G.up, up), mul(G.ant, ant * G.width * 0.5)), add(mul(A, a), mul(L, l)));
+  if (g === 'supraspinatus') return { side: unit(add(U, mul(L, 0.1))), gate: madd(madd(G.supTub, U, 9), L, -3), skin: 3, under: true }; // under the acromion and the clavicle
+  if (g === 'infraspinatus') return { side: mul(A, -1), gate: at(5, -1, -9, -7), skin: 4 };
+  if (g === 'teres_minor') return { side: mul(A, -1), gate: at(-0.35 * G.height, -0.9, -9, -7), skin: 4 };
+  if (g === 'subscapularis') return { side: A, gate: at(-2, 1, 8, -6), skin: 4 };
+  return { side: unit(g === 'deltoid_posterior' ? add(mul(A, -1), mul(L, 0.5)) : g === 'deltoid_anterior' ? add(A, mul(L, 0.6)) : L), gate: null, skin: 7, lies: (p) => { const d = sub(p, G.faceCentre); return dot(d, L) < 2 && dot(d, U) < (dot(d, A) > 10 ? 34 : 14); } }; // over the blade and the coracoid it lies on other muscles, not on bare bone
 }
 
 /** One joint state (native or reconstructed): obstacle distance for a humeral pose. */
@@ -78,27 +89,40 @@ export function jointState(cx, ev = null, scapField = null, vox = undefined) {
   return { cx, ev, hf: humerusField(cx, ev, vox), sf: scapField || boneOnlyField(cx), Hc: ev ? ev.h.centre : an.humerus.head.c, C: ev ? ev.C : an.humerus.head.c, ball: ev ? { r: ev.h.R + (ev.h.kind === 'reverse' ? 1 : 0) } : { r: an.humerus.head.r } };
 }
 
-/** String from o to i around the obstacles. M: humeral rotation about the joint centre. Returns { P, L, hum, sca } with contact flags. */
-export function pull(J, M, o, i, { n = 26, skin = 2.5, iters = 150 } = {}) {
-  const Mt = transpose(M), C = J.C, Hc = J.Hc, end = add(mvec(M, sub(i, Hc)), C), toH = (p) => add(mvec(Mt, sub(p, C)), Hc);
+/** String from o to i around the obstacles. M: humeral rotation about the joint centre; way: route() of its muscle. It is laid on the muscle's own side of the
+ *  scapula and pulled tight in small steps; a step or a stretch between two points that would cross the scapula is not taken. Returns { P, L, hum, sca } with contact flags. */
+export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null } = {}) {
+  const Mt = transpose(M), C = J.C, Hc = J.Hc, end = add(mvec(M, sub(i, Hc)), C), toH = (p) => add(mvec(Mt, sub(p, C)), Hc), side = way ? way.side : null, gate = way && way.gate, deep = way && !way.under ? side : null, skinS = (way && way.skin) || skin, lies = way && way.lies;
   const dh = (p) => Math.min(fieldAt(J.hf, toH(p)), dist(p, C) - J.ball.r), ds = (p) => fieldAt(J.sf, p);
   const grad = (f, p) => { const e = 0.8, g = [f([p[0] + e, p[1], p[2]]) - f([p[0] - e, p[1], p[2]]), f([p[0], p[1] + e, p[2]]) - f([p[0], p[1] - e, p[2]]), f([p[0], p[1], p[2] + e]) - f([p[0], p[1], p[2] - e])]; const l = len(g); return l > 1e-6 ? mul(g, 1 / l) : unit(sub(p, C)); };
-  // start on an arc bulging away from the joint so that the string slides on from outside
-  const mid = mul(add(o, end), 0.5); let out = perpTo(sub(mid, C), unit(sub(end, o))); const ol = len(out);
-  out = ol > 3 ? mul(out, 1 / ol) : unit(perpTo(mul(J.cx.an.fossa, 1), unit(sub(end, o))));
-  const bulge = Math.max(0, J.ball.r + 10 - ol) + 4;
-  const P = Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return madd(add(mul(o, 1 - t), mul(end, t)), out, bulge * Math.sin(Math.PI * t)); });
-  const ease = (k) => Math.min(1, k / 3, (n - k) / 3); // attachments sit on bone: the skin tapers off there
-  for (let it = 0; it < iters; it++) {
-    for (let pass = 0; pass < 2; pass++) for (let k = 1 + ((it + pass) & 1); k < n; k += 2) {
-      let p = add(mul(P[k], 1 - 0.9), mul(add(P[k - 1], P[k + 1]), 0.45));
-      const s = skin * ease(k), a = dh(p); if (a < s) p = madd(p, grad(dh, p), Math.min(s - a, 6));
-      const b = ds(p); if (b < s) p = madd(p, grad(ds, p), Math.min(s - b, 6));
+  // an arc bulging away from the joint, and towards the muscle's side, so that the string slides on from outside; the cuff goes by way of its gate
+  const from = gate || o, mid = mul(add(from, end), 0.5), chord = unit(sub(end, from)); let out = perpTo(sub(mid, C), chord); const ol = len(out);
+  out = ol > 3 ? mul(out, 1 / ol) : unit(perpTo(mul(J.cx.an.fossa, 1), chord)); if (side) { const q = add(out, mul(perpTo(side, chord), 1.2)); out = len(q) > 0.2 ? unit(perpTo(q, chord)) : unit(perpTo(side, chord)); }
+  const bulge = Math.max(0, J.ball.r + 10 - Math.max(0, dot(sub(mid, C), out))) + 4, cut = gate ? Math.max(0.2, Math.min(0.6, dist(o, gate) / (dist(o, gate) + dist(gate, end) + 1))) : 0;
+  // attachments sit on bone: the clearance tapers off there (t: 0 at the scapula, 1 at the humerus)
+  const ease = (t) => Math.min(1, t / 0.17, (1 - t) / 0.17), clearS = (t, p) => (skinS === skin || (lies && !lies(p)) ? skin * ease(t) : skinS * Math.min(1, t / 0.08)), half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  /** A new point is brought off the scapula, on the right side of it. */
+  const free = (p, t) => {
+    if (!side) return p; if (way.under) { let b = -99, q = p; for (let h = -3; h <= 12; h += 1.5) { const x = madd(p, side, h), d = Math.min(ds(x), 6) - 0.15 * Math.abs(h); if (d > b) { b = d; q = x; } } return q; }
+    const own = !gate || t < cut * 0.75; for (let h = 0; h < 40 && ds(p) < clearS(t, p); h++) p = madd(p, own ? side : grad(ds, p), 1.5); return p;
+  };
+  let m = n / 4, P = Array.from({ length: m + 1 }, (_, k) => { const t = k / m; if (!k) return o; if (k === m) return end; if (t < cut) return free(add(mul(o, 1 - t / cut), mul(gate, t / cut)), t); const u = (t - cut) / (1 - cut); return free(madd(add(mul(from, 1 - u), mul(end, u)), out, bulge * Math.sin(Math.PI * u)), t); });
+  for (;;) { // from coarse to fine: the shape as a whole settles while the pieces are few
+    const looks = m <= n / 4 ? [0.17, 0.33, 0.5, 0.67, 0.83] : m <= n / 2 ? [0.25, 0.5, 0.75] : [0.5]; // places along a stretch that are looked at
+    for (let it = 0; it < (m === n ? iters : Math.min(24, iters)); it++) for (let pass = 0; pass < 2; pass++) for (let k = 1 + ((it + pass) & 1); k < m; k += 2) {
+      const t = k / m; let p = mul(add(P[k - 1], P[k + 1]), 0.5);
+      const s = skin * ease(t), a = dh(p); if (a < s) p = madd(p, grad(dh, p), Math.min(s - a, 6));
+      const z = clearS(t, p), b = ds(p); if (b < z) p = madd(p, b < -2.5 && deep ? deep : grad(ds, p), Math.min(z - b, 6));
+      if (b < 12 || (looks.length > 1 && b < 30)) { // close to the scapula: neither the step nor the stretches to the neighbours may cross it
+        for (const q of [P[k - 1], P[k + 1]]) { let d = 99, h = null, f = 0.5; for (const v of looks) { const x = v === 0.5 ? half(p, q) : add(mul(p, 1 - v), mul(q, v)), e = ds(x); if (e < d) { d = e; h = x; f = v; } } const lim = 0.6 * z; if (d < lim) p = madd(p, d < (looks.length > 1 ? -1 : -2.5) && deep ? deep : grad(ds, h), Math.min((lim - d) * (0.5 / (1 - f)), 6)); }
+        if (b < 6 && ds(half(P[k], p)) < -0.5 && ds(P[k]) >= 0) continue;
+      }
       P[k] = p;
     }
+    if (m >= n) break; const Q = [P[0]]; for (let k = 1; k <= m; k++) Q.push(free(half(P[k - 1], P[k]), (k - 0.5) / m), P[k]); P = Q; m *= 2;
   }
   let L = 0; const hum = [], sca = [];
-  for (let k = 0; k <= n; k++) { if (k) L += dist(P[k], P[k - 1]); hum.push(k > 0 && (k === n || dh(P[k]) < skin * ease(k) + 0.45)); sca.push(k < n && (k === 0 || ds(P[k]) < skin * ease(k) + 0.45)); }
+  for (let k = 0; k <= n; k++) { const t = k / n; if (k) L += dist(P[k], P[k - 1]); hum.push(k > 0 && (k === n || dh(P[k]) < skin * ease(t) + 0.45)); sca.push(k < n && (k === 0 || ds(P[k]) < clearS(t, P[k]) + 0.45)); }
   return { P, L, hum, sca };
 }
 
@@ -122,7 +146,7 @@ export const ABD = [15, 30, 45, 60, 75, 90];
 export function muscleFunction(cx, plan, ev, quality = null) {
   const at = attachments(cx, plan.nativeRetro ?? 26), sf = cx.msf || (cx.msf = boneOnlyField(cx)), N = jointState(cx, null, sf), R = jointState(cx, ev, sf), G = {}, paths = {};
   for (const [k, label] of Object.entries(GROUPS)) G[k] = { label, native: [], rev: [], fmax: 0 };
-  const calc = (J, M, l) => { const s = pull(J, M, l.o, l.i), u = pullOn(s); return { s, ...momentArms(cx, J.C, M, u), L: s.L, dir: u.dir }; };
+  const calc = (J, M, l) => { const s = pull(J, M, l.o, l.i, { way: l.way }), u = pullOn(s); return { s, ...momentArms(cx, J.C, M, u), L: s.L, dir: u.dir }; };
   const nm = cx.an.glenoid.pre.n; // direction into the socket is -normal
   for (const ang of ABD) {
     const M = poseAt(cx, plan, { ghAbd: ang }), acc = {};

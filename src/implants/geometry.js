@@ -2,7 +2,7 @@
 // surfaces that matter for size, seating, impingement and overlap on the images), not manufacturer CAD.
 import { add, sub, mul, madd, cross, unit, dot, perpTo, rotAxis, mvec, RAD } from '../shoulder/vec.js';
 import { val } from './catalogue.js';
-import { glenoidShapes, humeralShapes, humeralSkin } from './shapes.js';
+import { eachSkin, glenoidShapes, humeralShapes, humeralSkin } from './shapes.js';
 
 /** Join rings of equal point count into a closed tube. rings: arrays of [x,y,z]. */
 export function loft(rings, { caps = [true, true] } = {}) {
@@ -111,6 +111,8 @@ export function humeralMeshes(h) {
 
 /** Points spread over the surface of the stem and its body, in space. */
 export function stemPoints(h) { const s = humeralSkin(h, { stemOnly: true }); if (s) return s; const P = stemMesh(h).positions, o = []; for (let i = 0; i < P.length; i += 3) o.push([P[i], P[i + 1], P[i + 2]]); return o; }
+/** eachSkin, on the plain stem where a design is missing. */
+export function skinEach(h, fn, opts) { if (!eachSkin(h, fn, opts)) { const P = stemMesh(h).positions; for (let i = 0; i < P.length; i += 3) fn(P[i], P[i + 1], P[i + 2]); } }
 export { humeralSkin };
 
 /** Stem: metaphyseal funnel from the cut plane blending into the diaphyseal shaft. */

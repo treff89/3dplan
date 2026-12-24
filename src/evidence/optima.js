@@ -64,7 +64,7 @@ export const OPTIMA = {
    ],
    [
     "Tray",
-    "7 mm tray ecc 3.5, offset mostly inside to front"
+    "7 mm tray ecc 3.5, offset mostly inside to back"
    ],
    [
     "Cut",
@@ -256,7 +256,7 @@ export const OPTIMA = {
    ],
    [
     "Tray",
-    "Ecc 3.5 +0, offset mostly inside to front"
+    "Ecc 3.5 +0, offset mostly inside to back"
    ],
    [
     "Cut",
@@ -316,7 +316,7 @@ export const OPTIMA = {
    ],
    [
     "Tray",
-    "Ecc 3.5 +0, offset mostly inside to front"
+    "Ecc 3.5 +0, offset mostly inside to back"
    ],
    [
     "Cut",

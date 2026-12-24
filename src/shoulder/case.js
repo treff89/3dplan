@@ -5,6 +5,7 @@ import { autoPlan as basePlan, contactMap, evaluate, evalGlenoid, placeHumerus, 
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { faceFits, fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
+import { protrusion, OUTSIDE } from './protrusion.js';
 import { romContext, romTable, elevationTable, romMap, poseMatrix, poseSwing, armMatrix, swingAngles, armLimits, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { armPose, loadSetup } from './load.js';
 import { AUTO, tune } from './optimise.js';
@@ -75,7 +76,7 @@ export function summary(cx) {
     joint: { subluxation: r1(an.subluxation), csa: r1(an.csa), ahd: r1(an.acromion.ahd), acromion: r1(an.acromion.thickness), gap: r1(an.headOffset.gap) },
     posture: { ...Object.fromEntries(Object.entries(an.posture).map(([k, v]) => [k, r1(v)])), type: cx.postureType },
     density: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, r1(v)])), bone: boneWarnings(cx), muscles: cx.quality,
-    frame: an.frame, fossa: an.fossa, lm: an.lm, est: an.est, quality: an.quality, native,
+    frame: an.frame, fossa: an.fossa, lm: an.lm, est: an.est, quality: an.quality, native, headFit: headFit(h),
     scan: scanWarnings(cx),
   };
 }
@@ -112,7 +113,8 @@ export function evaluatePlan(cx, plan, { meshes = true } = {}) {
   } else { add_('headSizeDiff', ev.hemi.headDiff); add_('corDev', ev.hemi.corDev); add_('headHeightAboveGT', ev.hemi.aboveGT); }
   if (ev.stem && num(ev.stem.fill)) add_('canalFill', ev.stem.fill);
   const out = { m: rate(plan, m), extra: extras(cx, plan, ev), pose: { C: ev.C, Hc: ev.h.centre, T: ev.T }, sites: sites(cx, plan, ev), warnings: planWarnings(cx, plan, ev), ctx: context(cx, plan, ev) };
-  if (meshes) { out.meshes = planMeshes(cx, plan, ev); if (ev.ge) out.contact = contactMap(cx, ev.ge.g); }
+  const texts = outsideTexts(plan, ev), lip = ev.hemi && ev.hemi.cover; if (texts.length) out.outside = { texts, marks: [] };
+  if (meshes) { out.meshes = planMeshes(cx, plan, ev); const x = texts.length && protrusion(cx, ev, out.meshes.filter((q) => q.side === 'humerus')); if (x) { out.outside.marks = x.marks; if (x.mesh) out.meshes.push(x.mesh); } if (lip && lip.max > OVERHANG) out.outside.marks.push({ where: 'head', mm: r1(lip.max), side: lip.side, p: lip.p, out: lip.dir, word: 'overhang' }); if (ev.ge) out.contact = contactMap(cx, ev.ge.g); }
   return { ev, out };
 }
 /** Traffic light against the evidence targets. */
@@ -133,12 +135,23 @@ function sites(cx, plan, ev) {
   const an = cx.an; s.angles = { sgt: an.glenoid.supTub, acr: an.lm.ACL || an.lm.AL, gtLat: ev.rmove.gtLat, gtTop: ev.rmove.gtTop }; // points of the LSA and DSA, arm hanging
   return s;
 }
+const OVERHANG = 1.5; // mm of a hemi head beyond the native bone that is marked
+/** The sphere that fits the native humeral head best: the one before the disease where the shape model could tell, otherwise the scanned surface. */
+export const headFit = (h) => { const p = h.headPre && h.headPre.rms < 1.5 ? h.headPre : null, q = p || h.head; return { c: q.c, r: q.r, before: !!p }; };
+/** The humeral component outside the bone, in words. */
+function outsideTexts(plan, ev) {
+  const b = ev.breach, w = [], lip = ev.hemi && ev.hemi.cover; if (lip && lip.max > OVERHANG) w.push(`The head overhangs the native bone by ${r1(lip.max)} mm on the ${lip.side} side: take a smaller head or turn its offset.`); if (!b) return w; const cup = plan.kind === 'reverse' && !ev.h.onlay;
+  if (b.top.mm >= OUTSIDE) w.push(`The ${cup ? 'cup' : 'top of the stem'} comes through the bone below the cut: ${r1(b.top.mm)} mm on the ${b.top.side} side. Move it, change the size, or cut higher.`);
+  if (b.shaft.mm >= OUTSIDE) w.push(`The stem comes through the shaft: ${r1(b.shaft.mm)} mm on the ${b.shaft.side} side. Choose another size, or move or tilt it.`);
+  return w;
+}
 function planWarnings(cx, plan, ev) {
   const w = [], g = ev.ge;
   if (g) {
     if (!ev.sizeMatch) w.push('The polyethylene does not match the glenosphere diameter.');
     else if (!pairs(g.g.sphere, ev.h.insert)) w.push(g.g.sphere.poly ? 'A polyethylene glenosphere needs a metal liner.' : 'A metal liner needs a polyethylene glenosphere.');
     if (!fits(g.g.plate, g.g.sphere)) w.push('The maker does not combine this glenosphere with this baseplate.');
+    if (ev.h.tray && ev.h.tray.stems && ev.h.stem && !ev.h.tray.stems.includes(ev.h.stem.item.variant)) w.push(`The ${ev.h.tray.label.toLowerCase()} does not go with this stem.`);
     if (ev.h.tray && ev.h.tray.only && !ev.h.tray.only(ev.h.insert)) w.push('This offset is made with the medium and long 0° metal inserts only.');
     { const f = ev.h.sys.faceDeg.find((x) => x.id === plan.hum.face), st = (ev.h.sys.stems || []).find((x) => x.id === plan.hum.stem); if (f && ev.h.insert.angle == null && !faceFits(f, 2 * g.g.R, st)) w.push(`The ${f.label} is not made for this ${f.takes && !f.takes.includes(2 * g.g.R) ? 'sphere size' : 'stem'}.`); }
     if (ev.h.sys.matched && Math.abs(ev.h.face - ev.h.sys.matched) > 0.6) w.push(`The maker pairs the angles of stem and insert so that they give ${ev.h.sys.matched}°; this pair gives ${r1(ev.h.face)}°.`);
@@ -151,8 +164,9 @@ function planWarnings(cx, plan, ev) {
     for (const s of g.screws) if (s.on && s.exit) w.push(`The ${holeName(g.g.screws.find((q) => q.id === s.id)).toLowerCase()} screw projects more than 3 mm beyond the far cortex.`);
     if (g.seat.reamMax > 7) w.push(`Reaming reaches ${r1(g.seat.reamMax)} mm deep: consider an augment, a graft or less correction.`);
   }
-  if (ev.stem) { if (ev.stem.tight > 1.12) w.push('The stem is wider than the narrowest part of the canal: choose a smaller stem or ream.'); if (ev.breach && ev.breach.shaft.mm > 2) w.push(`The stem leaves the bone by ${r1(ev.breach.shaft.mm)} mm on the ${ev.breach.shaft.side} side: choose another size or move it.`); if (ev.breach && ev.breach.top.mm > 2.5) w.push(`Just below the cut, the ${plan.kind === 'reverse' && !ev.h.onlay ? 'cup' : 'top'} of the stem is ${r1(ev.breach.top.mm)} mm wider than the bone on the ${ev.breach.top.side} side: check the rim there, or move the stem.`); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }
-  if (ev.hemi && ev.hemi.cover.max > 3) w.push('The head overhangs the cut bone by more than 3 mm.');
+  w.unshift(...outsideTexts(plan, ev));
+  if (ev.stem) { if (ev.stem.press > 1.2) w.push(`The stem reaches ${r1(ev.stem.press)} mm into the inner cortex: choose a smaller stem, move it, or ream.`); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }
+  if (ev.hemi && ev.hemi.proud > 1.5) w.push(`The head stands ${r1(ev.hemi.proud)} mm proud of the native joint surface: take a smaller head or cut lower.`);
   return w;
 }
 

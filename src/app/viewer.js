@@ -16,6 +16,23 @@ const geometry = (m) => { const g = new THREE.BufferGeometry(); g.setAttribute('
 /** Row-major 3x3 M about `from`, landing on `to`: x -> M (x - from) + to. */
 const rigid = (M, from, to) => { const t = [0, 1, 2].map((a) => to[a] - M[3 * a] * from[0] - M[3 * a + 1] * from[1] - M[3 * a + 2] * from[2]); return new THREE.Matrix4().set(M[0], M[1], M[2], t[0], M[3], M[4], M[5], t[1], M[6], M[7], M[8], t[2], 0, 0, 0, 1); };
 
+/** Best-fit sphere of the native head: a faint ball, its outline as a circle that always faces the viewer, and its centre. */
+function fitSphere({ c, r }) {
+  const g = new THREE.Group(), col = 0x45d6e8, ball = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.1, depthWrite: false }));
+  const front = { color: col, transparent: true, depthTest: false, depthWrite: false }, ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.28, r + 0.28, 128), new THREE.MeshBasicMaterial({ ...front, opacity: 0.95, side: THREE.DoubleSide })), dot = new THREE.Mesh(new THREE.SphereGeometry(1.1, 14, 10), new THREE.MeshBasicMaterial(front));
+  const w = new THREE.Matrix4(); ring.onBeforeRender = (_r, _s, cam) => { // turned to the camera, whatever the arm does; also in the mirrored space of a left shoulder
+    w.copy(g.matrixWorld).invert().multiply(cam.matrixWorld); const X = new THREE.Vector3().setFromMatrixColumn(w, 0).normalize(), Y = new THREE.Vector3().setFromMatrixColumn(w, 1).normalize(), Z = X.clone().cross(Y); ring.matrix.makeBasis(X, Y, Z); ring.matrixWorld.multiplyMatrices(g.matrixWorld, ring.matrix); ring.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, ring.matrixWorld); };
+  ring.matrixAutoUpdate = false; ball.renderOrder = 20; ring.renderOrder = 34; dot.renderOrder = 34; for (const o of [ball, ring, dot]) { o.raycast = () => {}; g.add(o); } g.position.set(c[0], c[1], c[2]); g.userData = { fit: true, own: true }; return g;
+}
+/** A red mark at the point where the implant comes out of the bone, always in front, with a line to it. */
+function alarm(k) {
+  const g = new THREE.Group(), W = 480, H = 96, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), tx = `${k.mm.toFixed(1)} mm ${k.word || 'outside'}`;
+  c.font = '600 44px system-ui, sans-serif'; const w = Math.min(W - 4, c.measureText(tx).width + 118); c.translate((W - w) / 2, 0); c.fillStyle = '#ff2d20'; c.beginPath(); c.roundRect(2, 6, w - 4, H - 12, 42); c.fill(); c.lineWidth = 4; c.strokeStyle = '#fff'; c.stroke();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(48, H / 2, 28, 0, 7); c.fill(); c.fillStyle = '#ff2d20'; c.font = '800 46px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', 48, H / 2 + 3); c.fillStyle = '#fff'; c.font = '600 44px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText(tx, 90, H / 2 + 3);
+  const p = v3(k.p), at = p.clone().addScaledVector(v3(k.out), 24), map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true })); s.scale.set(48, 9.6, 1); s.position.copy(at); s.renderOrder = 42;
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, at]), new THREE.LineBasicMaterial({ color: 0xff2d20, depthTest: false, transparent: true })), dot = new THREE.Mesh(new THREE.SphereGeometry(1.3, 14, 10), new THREE.MeshBasicMaterial({ color: 0xff2d20, depthTest: false, transparent: true })); dot.position.copy(p); line.renderOrder = 40; dot.renderOrder = 41;
+  for (const o of [line, dot, s]) { o.raycast = () => {}; g.add(o); } g.userData = { part: 'mark', own: true }; return g;
+}
 export class PlanViewer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -31,7 +48,7 @@ export class PlanViewer {
     this.root.add(this.fixed, this.arm, this.overlay, this.muscles, this.lines);
     this.gizmo = new THREE.Group(); this.gizmo.matrixAutoUpdate = false; this.root.add(this.gizmo); this._giz = null;
     this.bones = new Map(); this.planBones = new Map(); this.opacity = { scapula: 1, humerus: 1 };
-    this.mode = 'plan'; this.apart = 0; this.needsRender = true; this.pose = null; this.sel = null; this.anim = null; this.shapes = new Map(); this.env = roomLight(this.renderer);
+    this.mode = 'plan'; this.fit = null; this.fitOn = true; this.apart = 0; this.needsRender = true; this.pose = null; this.sel = null; this.anim = null; this.shapes = new Map(); this.env = roomLight(this.renderer);
     this.controls = null; this._controlsFor(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), 600);
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     canvas.addEventListener('dblclick', (e) => { const h = this._ray(e).intersectObjects(this._solid(), true)[0]; if (h) { this.controls.target.copy(h.point); this.requestRender(); } });
@@ -46,6 +63,8 @@ export class PlanViewer {
     requestAnimationFrame(loop);
   }
   requestRender() { this.needsRender = true; }
+  /** The sphere that fits the native head best, on the humerus. */
+  showFit(on) { this.fitOn = on; this.applyMode(); }
 
   /** OrbitControls fixes its "up" when created: make new controls whenever the view's up direction changes. */
   _controlsFor(target, dir, up, dist) {
@@ -68,6 +87,7 @@ export class PlanViewer {
     this.bones.clear(); this.planBones.clear(); this.setGizmo(null); this.case = a; this.out = null; this.pose = null; this.apart = 0;
     this.root.scale.set(a.summary.side === 'L' ? -1 : 1, 1, 1); this.root.updateMatrixWorld(true);
     for (const m of a.meshes) { const mesh = new THREE.Mesh(geometry(m), boneMat(m.part)); mesh.userData = { bone: m.part }; this.bones.set(m.part, mesh); (m.part === 'humerus' ? this.arm : this.fixed).add(mesh); }
+    const f = a.summary.headFit; this.fit = f ? fitSphere(f) : null; if (this.fit) { this.fit.visible = this.fitOn; this.arm.add(this.fit); }
     this.setArm(null); this.applyMode(); this.view('front');
   }
   /** Standard views in the scapular frame. */
@@ -102,10 +122,12 @@ export class PlanViewer {
     const used = new Set();
     for (const m of out.meshes) {
       if (m.bone) { const mesh = new THREE.Mesh(geometry(m), boneMat(m.part)); mesh.userData = { planBone: m.part }; this.planBones.set(m.part, mesh); (m.part === 'humerus' ? this.arm : this.fixed).add(mesh); continue; }
+      if (m.part === 'outside') { const red = new THREE.Mesh(geometry(m), new THREE.MeshStandardMaterial({ color: 0xff1f12, emissive: 0xc01208, emissiveIntensity: 0.75, metalness: 0, roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 })); red.userData = { part: 'outside', own: true }; red.renderOrder = 7; red.raycast = () => {}; this.arm.add(red); continue; }
       const poly = m.part === 'liner', mat = new THREE.MeshStandardMaterial({ color: PART_COLOR[m.part] || 0xaaaaaa, metalness: poly || m.part === 'head' ? 0.05 : 0.55, roughness: poly ? 0.6 : m.part === 'glenosphere' ? 0.18 : 0.38, side: poly ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: m.part === 'tray' || m.part === 'stem', polygonOffsetFactor: 2, polygonOffsetUnits: 8 }); // where the liner lies on the tray, the liner is drawn
       if (m.mat) { used.add(m.key); (m.side === 'humerus' ? this.arm : this.fixed).add(this._implant(m)); continue; }
       const mesh = new THREE.Mesh(geometry(m), mat); mesh.userData = { part: m.part, id: m.id || null }; (m.side === 'humerus' ? this.arm : this.fixed).add(mesh);
     }
+    for (const k of (out.outside && out.outside.marks) || []) this.arm.add(alarm(k)); // follows the arm
     if (this.shapes.size > 120) for (const [k, s] of this.shapes) if (!used.has(k)) { s.geo.dispose(); if (s.lines) s.lines.geometry.dispose(); this.shapes.delete(k); }
     if (this.isolate && !out.sites.glen && !HUMERAL.includes(this.isolate)) this.unface();
     this.restM = rigid(out.pose.rest, out.pose.Hc, out.pose.C);
@@ -125,7 +147,7 @@ export class PlanViewer {
     for (const [k, m] of this.bones) m.visible = (pre || !this.planBones.has(k)) && !(k === 'clavicle' && hide.clavicle);
     for (const m of this.planBones.values()) m.visible = !pre;
     for (const g of [this.fixed, this.arm]) for (const c of g.children) if (c.userData.part) c.visible = !pre && !(c.userData.part === 'glenosphere' && (iso === 'baseplate' || iso === 'screws'));
-    this.fixed.visible = !hide.glenoid && !hum; this.arm.visible = !hide.humerus && !(iso && !hum); this.muscles.visible = !pre; this.lines.visible = !pre;
+    this.fixed.visible = !hide.glenoid && !hum; this.arm.visible = !hide.humerus && !(iso && !hum); this.muscles.visible = !pre; this.lines.visible = !pre; if (this.fit) this.fit.visible = this.fitOn && this.mode !== 'motion';
     let M = pre ? new THREE.Matrix4() : (this.mode === 'motion' && this.pose) || this.restM || new THREE.Matrix4();
     if (!pre && this.mode === 'plan' && this.apart) { const L = this.case.summary.frame.L, o = new THREE.Matrix4().makeTranslation(L[0] * this.apart, L[1] * this.apart, L[2] * this.apart); M = o.multiply(M); }
     for (const c of this.fixed.children) if (['baseplate', 'post'].includes(c.userData.part)) { const see = iso === 'screws'; Object.assign(c.material, { transparent: see, opacity: see ? 0.3 : 1, depthWrite: !see, needsUpdate: true }); c.renderOrder = see ? 6 : 0; }
@@ -168,11 +190,11 @@ export class PlanViewer {
   /** Implant part under the cursor, or null; opaque bone in front hides it. */
   hitImplant(e) {
     if (this.mode === 'before' || !this.out) return null; const rc = this._ray(e), vis = [];
-    for (const g of this._solid()) for (const c of g.children) if (c.visible && c.material.opacity >= 0.999 && (c.userData.part || c.userData.bone || c.userData.planBone)) vis.push(c);
+    for (const g of this._solid()) for (const c of g.children) if (c.visible && !c.userData.own && c.material.opacity >= 0.999 && (c.userData.part || c.userData.bone || c.userData.planBone)) vis.push(c);
     const h = rc.intersectObjects(vis, false)[0]; return h && h.object.userData.part ? { part: h.object.userData.part, comp: PICK[h.object.userData.part], id: h.object.userData.id, point: h.point } : null;
   }
   select(comp) { this.sel = comp; this._tint(); }
-  _tint() { for (const g of [this.fixed, this.arm]) for (const c of g.children) if (c.userData.part) c.material.emissive.setHex(this.sel && PICK[c.userData.part] === this.sel ? 0x5a3608 : 0x000000); this.requestRender(); }
+  _tint() { for (const g of [this.fixed, this.arm]) for (const c of g.children) if (c.userData.part && !c.userData.own) c.material.emissive.setHex(this.sel && PICK[c.userData.part] === this.sel ? 0x5a3608 : 0x000000); this.requestRender(); }
 
   // ── handles ──
   /** spec: { pivot, arm: bool, handles: [{ id, type: 'move' | 'turn', dir, color, r }] } in right-shoulder space (arm: scanned humerus). */
@@ -241,5 +263,5 @@ const HUMERAL = ['stem', 'liner', 'head'];
 const boneMat = (part) => new THREE.MeshStandardMaterial({ color: PART_COLOR[part] || 0xcccccc, roughness: 0.82, metalness: 0.02 });
 /** Frame [origin, X, Y, Z] of a component as a matrix. */
 const frameMatrix = ([o, X, Y, Z]) => new THREE.Matrix4().set(X[0], Y[0], Z[0], o[0], X[1], Y[1], Z[1], o[1], X[2], Y[2], Z[2], o[2], 0, 0, 0, 1);
-function remove(o) { if (o.parent) o.parent.remove(o); if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.material) o.material.dispose(); }
+function remove(o) { if (o.parent) o.parent.remove(o); if (o.isGroup) clear(o); if (o.geometry && !o.userData.shared) o.geometry.dispose(); if (o.material) o.material.dispose(); }
 function clear(g) { for (const c of [...g.children]) { c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); g.remove(c); } }

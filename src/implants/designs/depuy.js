@@ -11,12 +11,12 @@ export const xtendGlenoid = {
   screw: (l, d, kind) => screw(l, d, { head: 'ball', hd: 7.2, core: kind === 'central' ? 0.62 : 0.66, pitch: 1.9 }), screwMat: () => 'polished',
 };
 export const xtend = {
-  ...xtendGlenoid,
+  ...xtendGlenoid, follows: true, // the epiphysis is a part of its own and may be eccentric
   stem(c) {
     const r = c.d / 2, mono = c.stem.cemented, D = c.metaD, s = c.seat;
     if (mono) { const J = s[2] - 22, w = 2 * r * 0.95, bowl = goblet(c, { rim: D, wall: 8, join: J - 14, w: w + 1.2, mid: 0.36, pinch: 0.42 }).cut(hollow(c, D - 3.6, 9, { floor: D - 8 })), fin = bladeHoleSet([[-w * 0.4, J + 6], [-w * 0.5 - 6.5, J + 8], [-w * 0.5 - 5, J - 6], [-w * 0.5 - 0.6, J - 22], [0, J - 22]], 2, 0, [[-w * 0.5 - 3.6, J + 3.4], [-w * 0.5 - 3, J - 2], [-w * 0.5 - 2.4, J - 7.4]], 2.2); return [{ mat: 'polished', solid: union(underCut(c, bowl), fin) }, { mat: 'polished', solid: shaft(J - 13.7, c.tip, w / 2 + 0.6, r * 0.8).cut(flutes(4, r * 0.95, 1.4, 0.6, c.tip + 10, J - 34, 45)) }]; }
     const J = s[2] - 14.5, p = 0.9 + 0.035 * (c.d - 10), neck = J - 28, coat = J - Math.abs(c.tip - J) * 0.4; // flat top at J; the epiphysis sits on it
-    const bowl = hull(onFace(c, cyl(7, D / 2 - 1.2, D / 2).at(0, 0, -7)), prism(oval(19, 17, 2.4), 0.5).at(1.5, 0, J)).cut(hollow(c, D - 3.6, 9, { floor: D - 8, bore: 7, boreH: 5 }), onFace(c, [0, 180].map((a) => box(3, 5, 3).at(D / 2 - 1, 0, -2).turn(0, 0, a + 90)))), ring = onFace(c, lathe([[D / 2 - 2, -1.6], [D / 2, -1.6], [D / 2, 0], [D / 2 - 2, 0]], 72));
+    const off = (s) => s.at(c.q[0], c.q[1], 0), bowl = hull(onFace(c, off(cyl(7, D / 2 - 1.2, D / 2).at(0, 0, -7))), prism(oval(19, 17, 2.4), 0.5).at(1.5, 0, J)).cut(onFace(c, off(cyl(10, (D - 8) / 2, (D - 3.6) / 2).at(0, 0, -9))), onFace(c, cyl(5, 3.5).at(0, 0, -13.5)), onFace(c, [0, 180].map((a) => off(box(3, 5, 3).at(D / 2 - 1, 0, -2).turn(0, 0, a + 90))))), ring = onFace(c, off(lathe([[D / 2 - 2, -1.6], [D / 2, -1.6], [D / 2, 0], [D / 2 - 2, 0]], 72)));
     const st = silhouette([[J, -6.6 * p, 13.6 * p, 15 * p, 3], [J - 4, -6.5 * p, 12.2 * p, 14.8 * p, 2.8], [J - 12, -6.3 * p, 8.8 * p, 13.8 * p, 2.5], [neck, -6 * p, 6.1 * p, 12.4 * p, 2.2], [coat, -r * 1.06, r * 1.06, 2.12 * r], [c.tip + r, -r * 0.84, r * 0.84, 1.68 * r], [c.tip + r * 0.35, -r * 0.62, r * 0.62, 1.24 * r], [c.tip, -r * 0.2, r * 0.2, 0.4 * r]]), fins = [90, 180, 270].map((a) => blade([[2, J - 1], [8.6 * p, J - 1], [7.4 * p, J - 18], [4, J - 24]], 1.6, a));
     return [{ part: 'body', mat: 'ha', solid: underCut(c, bowl, 1.5) }, { part: 'body', mat: 'polished', solid: ring }, { mat: 'ha', solid: union(above(st, coat), fins, cyl(1.6, 1.8).at(-4 * p, 0, J - 0.4)) }, { mat: 'polished', solid: below(st, coat).cut(flutes(6, r * 0.98, 1.5, 0.75, c.tip + r + 2, coat - 5)) }];
   },
