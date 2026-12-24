@@ -30,6 +30,18 @@ export function components(mask, dims) {
   return { lab, size };
 }
 
+/** The scapula and humerus that make a shoulder, out of the pieces the network found ({ vox, c: centre in mm }, voxels of 3 mm). */
+export function bestPair(scapulae, humeri, clavicles, side = null) {
+  const apart = (a, b) => Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1], a.c[2] - b.c[2]), collar = (s) => clavicles.some((o) => o.vox > 300 && o.c[2] > s.c[2] - 40 && apart(o, s) < 140);
+  let best = null; for (const s of scapulae) for (const h of humeri) {
+    const dd = apart(s, h); if (dd > 220) continue;
+    const sd = h.c[0] < s.c[0] ? 'R' : 'L'; // the humerus lies lateral to the scapula
+    // in a scan of the whole body the hip looks like a shoulder too, and is bigger: size counts up to that of a whole scapula and an upper humerus, and a collar bone nearby speaks for the shoulder
+    const score = Math.min(s.vox, 3500) + Math.min(h.vox, 3000) + (collar(s) ? 2500 : 0) - 10 * dd - (side && sd !== side ? 1e6 : 0);
+    if (!best || score > best.score) best = { s, h, score, side: sd };
+  } return best;
+}
+
 /** Coarse stage: network on the whole region, one connected scapula and humerus, side of the body. */
 export async function locate(volume, { side = null } = {}, onProgress = () => {}) {
   const box = volumeBox(volume);
@@ -52,14 +64,7 @@ export async function locate(volume, { side = null } = {}, onProgress = () => {}
     return { lab: cc.lab, list: out };
   };
   const sc = pick(SCAP), hu = pick(HUM), cl = pick(CLAV);
-  let best = null;
-  for (const s of sc.list) for (const h of hu.list) {
-    const dd = Math.hypot(s.c[0] - h.c[0], s.c[1] - h.c[1], s.c[2] - h.c[2]);
-    if (dd > 220) continue;
-    const sd = h.c[0] < s.c[0] ? 'R' : 'L'; // the humerus lies lateral to the scapula
-    const score = Math.min(s.vox, 9000) + Math.min(h.vox, 9000) - 10 * dd - (side && sd !== side ? 1e6 : 0);
-    if (!best || score > best.score) best = { s, h, score, side: sd };
-  }
+  const best = bestPair(sc.list, hu.list, cl.list, side);
   if (!best) {
     const e = new Error(sc.list.length ? 'A scapula was found but no humerus: is the glenohumeral joint inside the scan?' : 'No shoulder was recognised in this scan. The CT should cover the whole scapula and the proximal humerus.');
     e.code = 'no-shoulder'; throw e;

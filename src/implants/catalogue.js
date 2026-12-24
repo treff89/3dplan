@@ -56,6 +56,7 @@ export const SOURCES = {
   tmrST: { t: 'TMR+ baseplate and glenosphere surgical technique 1423.2', url: 'https://www.zimmerbiomet.com/content/dam/zb-corporate/en/education-resources/surgical-techniques/specialties/shoulder/trabecular-metal-reverse-plus-shoulder-system/1423.2-GLBL-en%20TM%20Reverse%20Plus%20Shoulder%20System%20Surgical%20Technique-Digital1.pdf' },
   eqPreK: { t: '510(k) K162726, Equinoxe Preserve stem', url: 'https://www.accessdata.fda.gov/cdrh_docs/pdf16/K162726.pdf' },
   medEcc: { t: '510(k) K210207, Medacta eccentric reverse metaphysis', url: 'https://www.accessdata.fda.gov/cdrh_docs/pdf21/K210207.pdf' },
+  bauer24: { t: 'Bauer et al., computer model of Ascend Flex and Perform on 22 shoulders, JSES Int 2024', url: 'https://doi.org/10.1016/j.jseint.2023.11.015' },
   pycReview: { t: 'Stemmed pyrocarbon hemiarthroplasty, systematic review and meta-analysis, J Shoulder Elb Arthroplast 2026', url: 'https://doi.org/10.1016/j.jsea.2026.100108' },
   primaPage: { t: 'PRIMA Short Stem product page, side view of the stem with its metal insert', url: 'https://enovis-surgical.com/en/products/304/prima-short-stem.html' },
   eqHat: { t: 'Equinoxe humeral augmented tray addendum OPTECH-000165', url: 'https://advita.com/wp-content/uploads/2026/10/OPTECH-000165_RevB_Advita_Ortho_Equinoxe_Humeral_Augmented_Tray_Operative_Technique_Addendum_US_Web.pdf' },
@@ -616,6 +617,7 @@ const flexTrays = [0, 1.5, 3.5].flatMap((e) => [0, 6, 12].map((p) => tray(`${e}-
 const flexTips = [
   tip('Stem angle A/B/C (127.5/132.5/137.5°) combines with 17.5/12.5/7.5° inserts to give 145°.', 'gudid'),
   tip('Choose eccentric trays (1.5 / 3.5 mm) to centre the tray on the resection surface.', 'gudid'),
+  tip('For the reversed tray the cut is often lowered until the top of the tray is level with the greater tuberosity, and the 3.5 mm eccentric tray turned towards the inner side.', 'bauer24'),
   tip('With Perform glenoid, plan the baseplate at the inferior glenoid; a 10° inferior tilt pin handle is available.', 'performRev'),
 ];
 const hFlex = {

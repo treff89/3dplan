@@ -19,6 +19,7 @@ Example scan: TotalSegmentator dataset, CC BY 4.0, with made-up age and size.
 | --- | --- |
 | **Scan** | Reads DICOM (including JPEG 2000 and JPEG-LS), picks the bone series, fills in age, sex, height and weight from the header. If both shoulders are in the scan, you choose the side. |
 | **Bones** | A small neural network finds the scapula, humerus and clavicle; the edges are then refined on the full-resolution scan. |
+| **Unusual scans** | A dislocated or high head, loose fragments in front of the glenoid, metal, a broken shaft, a scan that ends too early or shows something other than a shoulder: each gets a red warning at the top of the plan. |
 | **Anatomy** | Glenoid version and inclination (also before wear), RSA angle, wear pattern, subluxation, critical shoulder angle, neck-shaft angle, head size, canal, scapular posture. |
 | **Native humeral version** | Measured when the elbow is in the scan. Otherwise estimated from the shape of the proximal humerus, with its uncertainty. You can type your own value. |
 | **Bone quality** | Density of the glenoid, head, metaphysis and tuberosities, cortical thickness and cysts, with warnings for poor bone. |
@@ -76,6 +77,7 @@ Scans never leave your device. The page has no server and its security policy (`
 | Check | Result |
 | --- | --- |
 | Bone outlines, 16 shoulders of 8 people not used for training | overlap (Dice) about 0.96 humerus, 0.88 scapula, 0.91 clavicle |
+| 127 more shoulders from general CT scans, among them a fracture dislocation, a fractured shaft, two joint replacements, a plated humerus and high-riding heads; five implants each | no crash; in the 51 whole joints no stem or cup came further than 3.1 mm out of the bone, and in 243 of 255 plans less than 1 mm ([details](research/other-scans.md)) |
 | Native humeral version without the elbow, 234 bones, cross-validated | mean error 6° with 140 mm of humerus (7° with less), against 11° when one value is assumed for everyone |
 | Same, 33 bones from CT scans of other people | mean error 8°, median 6° |
 | Version measured at the elbow, 20 bones | mean error 1° |
@@ -110,12 +112,13 @@ Both use the app's own direction of the head and the same way of finding the epi
 
 **The estimated native humeral version is the least certain number**: treat it as ± 10° and check rotation against the forearm in theatre. If you can, include the elbow in the scan.
 
-These are small test sets of general CT scans, not of shoulders waiting for surgery, and no surgeon has read the same scans for comparison. Severe arthritis, fractures and metal are the likeliest causes of
+These are general CT scans, not of shoulders waiting for surgery, and no surgeon has read the same scans for comparison. No open collection of arthritic, cuff-deficient or fractured shoulders was found. Severe arthritis, fractures and metal are the likeliest causes of
 a wrong result, so check the bone outlines under *Slices* before using a plan.
 
 ## Limits
 
 - Motion stops at contact of bone or implant. Muscles, capsule and scars are not simulated, so real motion is smaller.
+- Arm lengthening is given for an arm that hangs beside the body. Programs that keep the arm as it lay in the scanner show less, by 5 to 10 mm: compare [the test against a published simulation](research/other-scans.md#lengthening-of-the-arm-compared-with-a-published-simulation).
 - A CT is taken lying down. Standing posture is suggested from the scapula, not measured.
 - Muscle and bone load results are estimates from a generic model fitted to the patient: useful to compare plans, not to predict strength or a fracture. The trapezius, capsule and scars are not in it. Published studies disagree on whether glenoid lateralisation loads the acromion; this model says it does, by about 0.6% per mm, less than most of the studies that found an effect.
 - CT density is not calibrated and differs between scanners.

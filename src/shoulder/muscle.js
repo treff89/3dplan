@@ -91,14 +91,14 @@ export function jointState(cx, ev = null, scapField = null, vox = undefined) {
 
 /** String from o to i around the obstacles. M: humeral rotation about the joint centre; way: route() of its muscle. It is laid on the muscle's own side of the
  *  scapula and pulled tight in small steps; a step or a stretch between two points that would cross the scapula is not taken. Returns { P, L, hum, sca } with contact flags. */
-export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null } = {}) {
+export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null, lift = 0 } = {}) {
   const Mt = transpose(M), C = J.C, Hc = J.Hc, end = add(mvec(M, sub(i, Hc)), C), toH = (p) => add(mvec(Mt, sub(p, C)), Hc), side = way ? way.side : null, gate = way && way.gate, deep = way && !way.under ? side : null, skinS = (way && way.skin) || skin, lies = way && way.lies;
   const dh = (p) => Math.min(fieldAt(J.hf, toH(p)), dist(p, C) - J.ball.r), ds = (p) => fieldAt(J.sf, p);
   const grad = (f, p) => { const e = 0.8, g = [f([p[0] + e, p[1], p[2]]) - f([p[0] - e, p[1], p[2]]), f([p[0], p[1] + e, p[2]]) - f([p[0], p[1] - e, p[2]]), f([p[0], p[1], p[2] + e]) - f([p[0], p[1], p[2] - e])]; const l = len(g); return l > 1e-6 ? mul(g, 1 / l) : unit(sub(p, C)); };
   // an arc bulging away from the joint, and towards the muscle's side, so that the string slides on from outside; the cuff goes by way of its gate
   const from = gate || o, mid = mul(add(from, end), 0.5), chord = unit(sub(end, from)); let out = perpTo(sub(mid, C), chord); const ol = len(out);
   out = ol > 3 ? mul(out, 1 / ol) : unit(perpTo(mul(J.cx.an.fossa, 1), chord)); if (side) { const q = add(out, mul(perpTo(side, chord), 1.2)); out = len(q) > 0.2 ? unit(perpTo(q, chord)) : unit(perpTo(side, chord)); }
-  const bulge = Math.max(0, J.ball.r + 10 - Math.max(0, dot(sub(mid, C), out))) + 4, cut = gate ? Math.max(0.2, Math.min(0.6, dist(o, gate) / (dist(o, gate) + dist(gate, end) + 1))) : 0;
+  const bulge = Math.max(0, J.ball.r + 10 - Math.max(0, dot(sub(mid, C), out))) + 4 + lift, cut = gate ? Math.max(0.2, Math.min(0.6, dist(o, gate) / (dist(o, gate) + dist(gate, end) + 1))) : 0;
   // attachments sit on bone: the clearance tapers off there (t: 0 at the scapula, 1 at the humerus)
   const ease = (t) => Math.min(1, t / 0.17, (1 - t) / 0.17), clearS = (t, p) => (skinS === skin || (lies && !lies(p)) ? skin * ease(t) : skinS * Math.min(1, t / 0.08)), half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   /** A new point is brought off the scapula, on the right side of it. */
@@ -112,7 +112,7 @@ export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null } 
     for (let it = 0; it < (m === n ? iters : Math.min(24, iters)); it++) for (let pass = 0; pass < 2; pass++) for (let k = 1 + ((it + pass) & 1); k < m; k += 2) {
       const t = k / m; let p = mul(add(P[k - 1], P[k + 1]), 0.5);
       const s = skin * ease(t), a = dh(p); if (a < s) p = madd(p, grad(dh, p), Math.min(s - a, 6));
-      const z = clearS(t, p), b = ds(p); if (b < z) p = madd(p, b < -2.5 && deep ? deep : grad(ds, p), Math.min(z - b, 6));
+      const z = clearS(t, p), b = ds(p); if (b < z) p = madd(p, b < -1 && deep ? deep : grad(ds, p), Math.min(z - b, 6));
       if (b < 12 || (looks.length > 1 && b < 30)) { // close to the scapula: neither the step nor the stretches to the neighbours may cross it
         for (const q of [P[k - 1], P[k + 1]]) { let d = 99, h = null, f = 0.5; for (const v of looks) { const x = v === 0.5 ? half(p, q) : add(mul(p, 1 - v), mul(q, v)), e = ds(x); if (e < d) { d = e; h = x; f = v; } } const lim = 0.6 * z; if (d < lim) p = madd(p, d < (looks.length > 1 ? -1 : -2.5) && deep ? deep : grad(ds, h), Math.min((lim - d) * (0.5 / (1 - f)), 6)); }
         if (b < 6 && ds(half(P[k], p)) < -0.5 && ds(P[k]) >= 0) continue;
@@ -123,6 +123,10 @@ export function pull(J, M, o, i, { n = 24, skin = 2.5, iters = 60, way = null } 
   }
   let L = 0; const hum = [], sca = [];
   for (let k = 0; k <= n; k++) { const t = k / n; if (k) L += dist(P[k], P[k - 1]); hum.push(k > 0 && (k === n || dh(P[k]) < skin * ease(t) + 0.45)); sca.push(k < n && (k === 0 || ds(P[k]) < clearS(t, P[k]) + 0.45)); }
+  if (side && !way.under) { // caught on the wrong side of a process of bone (the coracoid): once more from further out, and the better one counts
+    const caught = (Q) => { let m = 0; for (let k = 1; k <= n; k++) for (const v of [0.25, 0.5, 0.75, 1]) { if (k === n && v > 0.5) continue; if (ds(add(mul(Q[k - 1], 1 - v), mul(Q[k], v))) < -1) m++; } return m; }, c = caught(P);
+    if (c) { if (lift >= 24) return { P, L, hum, sca, caught: c }; const r = pull(J, M, o, i, { n, skin, iters, way, lift: lift + 12 }); if ((r.caught || 0) < c) return r; return { P, L, hum, sca, caught: c }; }
+  }
   return { P, L, hum, sca };
 }
 

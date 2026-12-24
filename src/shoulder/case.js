@@ -5,6 +5,7 @@ import { autoPlan as basePlan, contactMap, evaluate, evalGlenoid, placeHumerus, 
 import { glenoidMeshes, humeralMeshes } from '../implants/geometry.js';
 import { faceFits, fits, pairs, holeName, trayFor } from '../implants/catalogue.js';
 import { boneField, meshField } from './mesh.js';
+import { cutAtTop, dropLoose, metal } from './loose.js';
 import { protrusion, OUTSIDE } from './protrusion.js';
 import { romContext, romTable, elevationTable, romMap, poseMatrix, poseSwing, armMatrix, swingAngles, armLimits, poseContacts, thoraxFrame, armRotation, humeralBasis, ROM_DEFAULTS, POSTURE_PRESETS, SHARA_VERTICAL } from './rom.js';
 import { armPose, loadSetup } from './load.js';
@@ -23,9 +24,10 @@ export const HARA_MEAN = 12;
 /** Build the case. demo: { age, sex, heightCm, weightKg, contrast }. */
 export function buildCase(seg, demo = {}, onProgress = () => {}, volume = null) {
   onProgress(0.1, 'Finding the landmarks');
-  const an = analyzeAnatomy(seg), cx = { seg, an, sex: demo.sex || null, demo };
+  let an = analyzeAnatomy(seg); const loose = dropLoose(seg, an.glenoid); if (loose) { seg.loose = (seg.loose || 0) + loose; if (loose > 0.2) an = analyzeAnatomy(seg); } seg.metal ||= metal(seg);
+  const cx = { seg, an, sex: demo.sex || null, demo };
   onProgress(0.55, 'Judging the native version of the humerus');
-  try { cx.version = nativeVersion(seg, an.humerus, volume); } catch { cx.version = { deg: NATIVE_RETRO, sd: 11, mae: VERSION_CONST.mae, method: 'assumed', label: 'population mean: it could not be judged from this scan' }; }
+  try { cx.version = nativeVersion(seg, an.humerus, volume); if (cx.version.method === 'estimated' && !(cx.version.deg >= -10 && cx.version.deg <= 65)) cx.version = { ...cx.version, deg: NATIVE_RETRO, sd: 11, mae: VERSION_CONST.mae, method: 'assumed', label: `population mean: the shape of the bone gave ${cx.version.deg}°, which is not believable` }; } catch { cx.version = { deg: NATIVE_RETRO, sd: 11, mae: VERSION_CONST.mae, method: 'assumed', label: 'population mean: it could not be judged from this scan' }; }
   onProgress(0.6, 'Measuring bone density');
   cx.density = boneDensity(cx);
   onProgress(0.7, 'Assessing the muscles');
@@ -81,10 +83,21 @@ export function summary(cx) {
   };
 }
 function scanWarnings(cx) {
-  const { an, seg } = cx, w = [];
-  if (an.est.TS || an.est.AI) w.push('The medial border or the tip of the scapula is outside the scan: the scapular plane and the version were estimated from a shape model (usually within a few degrees). Check them.');
-  if (an.humerus.shaftLen < 75) w.push('Only a short piece of the humeral shaft was scanned: the stem axis and size are uncertain.');
-  if (an.quality.scapulaRms > 1.6) w.push('The scapula differs from the shape model more than usual: check the landmarks and the bone separation.');
+  const { an, seg } = cx, w = [], q = an.quality;
+  if (q.humerusRms > 2 || q.scapulaRms > 3) w.push({ level: 'bad', text: q.humerusRms > 2 && q.scapulaRms > 2.8 ? 'What was found here does not look like a shoulder: possibly the hip in a scan of the whole body, or metal. Do not use this plan. Try the other side, or load a scan of the shoulder alone.' : `The ${q.humerusRms > 2 ? 'humerus' : 'scapula'} differs strongly from a normal one: a fracture, severe wear or a fault in the separation of the bones. Check the outlines on the slices before using anything here.` });
+  if (q.scapulaSeen < 0.6) w.push({ level: 'bad', text: `Only about ${Math.round(10 * q.scapulaSeen) * 10}% of the scapula is in this scan: the plane of the scapula, version, inclination and everything built on them are not reliable.` });
+  else if (an.est.TS || an.est.AI) w.push('The medial border or the tip of the scapula is outside the scan: the scapular plane and the version were estimated from a shape model (usually within a few degrees). Check them.');
+  const o = an.headOffset, off = Math.hypot(o.post, o.sup, Math.max(0, o.gap - 4)), way = Math.abs(o.sup) >= Math.max(Math.abs(o.post), o.gap - 4) ? (o.sup > 0 ? 'above' : 'below') : Math.abs(o.post) > o.gap - 4 ? (o.post > 0 ? 'behind' : 'in front of') : 'away from';
+  if (q.scapulaSeen < 0.6) { /* the joint cannot be placed */ } else if (off > 9 && way === 'above') w.push(`The head stands ${Math.round(o.sup)} mm too high in the socket, as with a large cuff tear. Lengthening is calculated from its normal place, so the arm will gain more than that against today.`);
+  else if (off > 13 && !(q.humerusRms > 2 && q.scapulaRms > 2.8)) w.push({ level: 'bad', text: `The head is out of the socket in this scan: its centre lies ${Math.round(off)} mm ${way} its place. Lengthening and motion are calculated from a reduced joint; the comparison of the muscles with the own shoulder means nothing here.` });
+  if (seg.loose > 0.2) w.push({ level: 'bad', text: `Loose pieces of bone (${r1(seg.loose)} ml) lie in front of the glenoid: a fracture of the rim or loose bodies. They were left out, and the baseplate is planned on the bone behind them. Check the slices.` });
+  const cutTop = cutAtTop(seg, HUM, an.humerus.head.c, an.humerus.head.r + 6); if (cutTop > 60) w.push({ level: 'bad', text: 'The scan starts below the top of the humeral head: head, tuberosity and cut are guessed there.' });
+  else if (!num(an.acromion.ahd) || cutAtTop(seg, SCAP) > 60) w.push('The top of the acromion or scapula is outside the scan: motion upwards, muscle lines and the load on the acromion are not reliable.');
+  if (seg.metal.humerus > 0.25 || seg.metal.scapula > 0.25) w.push({ level: 'bad', text: `Metal, or a vein full of contrast medium, lies in or beside the ${seg.metal.humerus > 0.25 && seg.metal.scapula > 0.25 ? 'humerus and the scapula' : seg.metal.humerus > 0.25 ? 'humerus' : 'scapula'} (${r1(seg.metal.humerus + seg.metal.scapula)} ml). Bone edges, density and sizes near it are not reliable. A plate, nail or joint replacement is not removed in the plan.` });
+  if (an.humerus.shaftLen >= 60 && !an.humerus.axisFromModel && an.humerus.axisRms > 1.8) w.push({ level: 'bad', text: 'The humeral shaft is not straight: a fracture, a healed one or a strong bow. Check the axis of the stem on the slices and the X-ray.' });
+  if (an.humerus.shaftLen < 40) w.push({ level: 'bad', text: 'The humeral shaft is missing from this scan, or cut off along its side: its direction is a guess from the shape of the head, and with it stem, size and version. Only the glenoid side can be planned from this scan.' });
+  else if (an.humerus.shaftLen < 75) w.push('Only a short piece of the humeral shaft was scanned: the stem axis and size are uncertain.');
+  if (q.scapulaRms > 1.6 && q.scapulaRms <= 3) w.push('The scapula differs from the shape model more than usual: check the landmarks and the bone separation.');
   if (seg.grid.voxel > 1.05) w.push('Low resolution scan: small measurements are uncertain.');
   if (an.humerus.head.rms > 1.4) w.push('The humeral head is not round (collapse, fracture or osteophytes): the native centre is an estimate.');
   return w;
@@ -124,7 +137,7 @@ export function rate(plan, m) {
 }
 function extras(cx, plan, ev) {
   const e = { global: r1(ev.lateralisation), anterior: r1(ev.anterior), gtAcromion: r1(ev.tension.acromion), stem: ev.stem ? { fill: ev.stem.fill, canal: ev.stem.canal, canalMm: r1(ev.stem.canalMm), beyondScan: ev.stem.beyondScan, breach: ev.breach ? r1(ev.breach.mm) : null, cortex: r1(ev.stem.cortex) } : null };
-  if (ev.ge) { const g = ev.ge; Object.assign(e, { reamMl: r1(g.seat.reamMl), reamMax: r1(g.seat.reamMax), seatHU: Math.round(g.seat.hu), screws: g.screws.map((s) => ({ ...s, inside: r1(s.inside), hu: Math.round(s.hu), angle: Math.round(s.angle) })), post: g.post && { inside: g.post.inside, exit: g.post.exit }, central: g.central, corrV: r1(g.correctionV), corrT: r1(g.correctionT), corMedial: r1(g.lateral), sizeMatch: ev.sizeMatch, plateLow: r1(g.plateLow) }); }
+  if (ev.ge) { const g = ev.ge; Object.assign(e, { reamMl: r1(g.seat.reamMl), reamMax: r1(g.seat.reamMax), seatHU: Math.round(g.seat.hu), screws: g.screws.map((s) => ({ ...s, inside: r1(s.inside), hu: Math.round(s.hu), angle: Math.round(s.angle) })), post: g.post && { inside: g.post.inside, exit: g.post.exit }, central: g.central, corrV: r1(g.correctionV), corrT: r1(g.correctionT), corMedial: r1(g.lateral), scanLong: r1(ev.scanMove.distal), sizeMatch: ev.sizeMatch, plateLow: r1(g.plateLow) }); }
   else Object.assign(e, { hemi: Object.fromEntries(Object.entries(ev.hemi).map(([k, v]) => [k, typeof v === 'number' ? r1(v) : v])) });
   return e;
 }
@@ -162,7 +175,7 @@ function planWarnings(cx, plan, ev) {
     if (g.central && g.central.inside < 0.7) w.push('Much of the central screw lies outside bone.');
     if (g.screws.filter((s) => s.on && s.inside > 14).length < 2) w.push('Fewer than two peripheral screws hold more than 14 mm of bone.');
     for (const s of g.screws) if (s.on && s.exit) w.push(`The ${holeName(g.g.screws.find((q) => q.id === s.id)).toLowerCase()} screw projects more than 3 mm beyond the far cortex.`);
-    if (g.seat.reamMax > 7) w.push(`Reaming reaches ${r1(g.seat.reamMax)} mm deep: consider an augment, a graft or less correction.`);
+    if (g.seat.reamMax > 7) { const d = g.seat.reamDir, where = Math.abs(d) < 45 ? 'upper' : Math.abs(d) > 135 ? 'lower' : d > 0 ? 'front' : 'back'; w.push(`Reaming reaches ${r1(g.seat.reamMax)} mm deep at the ${where} edge: consider ${g.g.plate.wedge ? 'a larger augment' : 'an augment'}, a graft or less correction.`); }
   }
   w.unshift(...outsideTexts(plan, ev));
   if (ev.stem) { if (ev.stem.press > 1.2) w.push(`The stem reaches ${r1(ev.stem.press)} mm into the inner cortex: choose a smaller stem, move it, or ream.`); if (ev.stem.beyondScan) w.push('The stem tip lies beyond the scanned part of the humerus: its fit there is unknown.'); }

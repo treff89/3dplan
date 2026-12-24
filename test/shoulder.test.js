@@ -51,7 +51,7 @@ test('hemi flex-pyc: the head is recentred when the neck direction is right', ()
   const h = an.humerus, n = truth.headN;
   const sound = { ...cx, an: { ...an, humerus: { ...h, neck: { ...h.neck, n }, headDir: unit(perpTo(n, h.axis)), nsa: truth.nsa } } };
   const dev = K.evaluate(sound, K.autoPlan(sound, 'flex-pyc')).hemi.corDev;
-  assert.ok(dev < 2, `centre of rotation off by ${dev}`);
+  assert.ok(dev < 2.5, `centre of rotation off by ${dev}`); // 3 mm is the published limit; the stem also has to stay in the middle of the canal
 });
 
 test('implant meshes are closed and have positive volume', () => {

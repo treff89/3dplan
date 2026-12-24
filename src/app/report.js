@@ -225,7 +225,7 @@ export function buildReport(d) {
       ['Fit on cut bone', h.cover ? `largest ${way(h.cover.max, 'overhang', 'shortfall', mm, 'flush')}` : NONE],
     ];
   }
-  const warnings = [...(out.warnings || []), ...(s.bone || []).filter((b) => b.level === 'warn').map((b) => (cite(b.refs), b.text)), ...(s.scan || [])];
+  const warnings = [...(out.warnings || []), ...(s.bone || []).filter((b) => b.level === 'warn').map((b) => (cite(b.refs), b.text)), ...(s.scan || []).map((w) => w.text || w)];
   if (warnings.length) { doc.heading('Warnings', 11, 24); bullets(warnings); }
   doc.heading('Key positions', 11, 110);
   pair([glenTitle, glenRows.map(([a, b]) => [{ t: a, color: GREY }, b])], ['Humerus', humRows.map(([a, b]) => [{ t: a, color: GREY }, b])], { labelW: [88, 100] });

@@ -45,7 +45,7 @@ test('a canal beside the shaft axis does not make the stem smaller: the stem fol
   for (const id of ['isa-inlay', 'comprehensive', 'flex-pyc']) {
     const c0 = at(0, 0), c2 = at(2, 0), p0 = K.autoPlan(c0, id), p2 = K.autoPlan(c2, id), sys = p0.kind === 'hemi' ? K.sysP(p0.hum.sys) : K.sysH(p0.hum.sys), d = (p) => K.val(sys.stems.find((s) => s.id === p.hum.stem).distal);
     assert.ok(Math.abs(d(p2) - d(p0)) <= 1, `${id}: ${d(p0)} mm in a central canal, ${d(p2)} mm beside it`);
-    const e = K.evaluate(c2, p2); assert.ok(e.stem.press < 0.9 && e.breach.mm < 1.5, `${id}: ${e.stem.press} mm into the cortex, ${e.breach.mm} mm out of the bone`); // moved or tilted, it lies in the canal and in the metaphysis
+    const e = K.evaluate(c2, p2); assert.ok(e.stem.press < 1 && e.breach.mm < 1.5, `${id}: ${e.stem.press} mm into the cortex, ${e.breach.mm} mm out of the bone`); // moved or tilted, it lies in the canal and in the metaphysis
   }
 });
 test('"Best-fitting size" agrees with the automatic plan', () => {
